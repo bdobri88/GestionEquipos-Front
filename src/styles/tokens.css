@@ -1,0 +1,68 @@
+:root {
+  /* ==========================================================================
+     Paleta Oficial Institucional - Ministerio de Seguridad (PBA)
+     ========================================================================== */
+  --pba-teal-dark: #005662;
+  --pba-teal-header: #007485;       /* Color exacto de la barra superior del Ministerio */
+  --pba-teal-primary: #008ea6;      /* Color de títulos y tarjetas principales (INGRESOS) */
+  --pba-teal-accent: #00a5bc;       /* Color de cintas y resaltados (Subsecretarías) */
+  --pba-teal-light: #e4f3f6;        /* Fondos suaves y badges */
+  --pba-teal-hover: #006675;
+
+  /* Fondos y Superficies */
+  --bg-main: #edf4f6;              /* Fondo de página institucional limpio */
+  --bg-surface: #ffffff;           /* Fondo blanco puro para tarjetas */
+  --bg-surface-hover: #f8fafc;
+  --bg-card: #ffffff;
+  --bg-card-border: #d4e5ea;
+  --bg-glass: rgba(255, 255, 255, 0.95);
+  --bg-glass-border: #c8dee4;
+
+  /* Mapeo de Colores Primarios */
+  --primary: var(--pba-teal-primary);
+  --primary-hover: var(--pba-teal-dark);
+  --primary-light: var(--pba-teal-light);
+  --primary-glow: rgba(0, 142, 166, 0.25);
+  --accent-cyan: #00a5bc;
+  --accent-cyan-light: rgba(0, 165, 188, 0.12);
+  --accent-purple: #007485;
+
+  /* Estados Operativos de Equipos */
+  --status-operativo: #0d9488;      /* Verde azulado institucional */
+  --status-operativo-bg: #e6f7f5;
+  --status-mantenimiento: #d97706;  /* Ámbar institucional */
+  --status-mantenimiento-bg: #fef3c7;
+  --status-fueraservicio: #dc2626;  /* Rojo */
+  --status-fueraservicio-bg: #fee2e2;
+  --status-revision: #0284c7;       /* Azul técnico */
+  --status-revision-bg: #e0f2fe;
+
+  /* Texto y Contrastes */
+  --text-primary: #1e293b;          /* Gris oscuro para máxima legibilidad */
+  --text-secondary: #475569;        /* Gris medio */
+  --text-muted: #64748b;
+  --text-inverse: #ffffff;
+  --text-heading: var(--pba-teal-primary); /* Títulos en el teal característico */
+
+  /* Bordes, Sombras y Elevación */
+  --border-subtle: #d7e6eb;
+  --border-focus: var(--pba-teal-primary);
+  --shadow-sm: 0 1px 3px rgba(0, 86, 98, 0.08);
+  --shadow-md: 0 4px 16px rgba(0, 86, 98, 0.1);
+  --shadow-lg: 0 10px 30px rgba(0, 86, 98, 0.14);
+  --shadow-glow: 0 0 20px rgba(0, 142, 166, 0.2);
+
+  /* Radio y Espaciado */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  /* Tipografía */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+  /* Transiciones */
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}

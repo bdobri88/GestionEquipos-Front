@@ -1,0 +1,21 @@
+.efectivos-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.jerarquia-badge {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  background: rgba(0, 119, 136, 0.1);
+  color: var(--pba-teal-primary, #007788);
+  border: 1px solid rgba(0, 119, 136, 0.2);
+  border-radius: var(--radius-sm, 6px);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.btn-sm {
+  padding: 0.35rem 0.65rem !important;
+  font-size: 0.8rem !important;
+}

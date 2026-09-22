@@ -1,0 +1,222 @@
+.pba-app-wrapper {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-main);
+}
+
+/* Barra Superior Institucional (Teal Oficial de PBA) */
+.pba-navbar {
+  background-color: var(--pba-teal-header);
+  border-bottom: 2px solid var(--pba-teal-dark);
+  box-shadow: 0 2px 10px rgba(0, 86, 98, 0.2);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.pba-navbar-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0.65rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.pba-mobile-toggle {
+  display: none;
+  background: none;
+  border: none;
+  color: #ffffff;
+  font-size: 1.6rem;
+  cursor: pointer;
+}
+
+/* Enlaces del Menú Central (Como en la barra del screenshot: "Ministerio", "Denuncias", etc.) */
+.pba-nav-center {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.pba-nav-link {
+  color: #ffffff;
+  padding: 0.55rem 0.95rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.pba-nav-link:hover {
+  background-color: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+
+.pba-nav-link.active {
+  background-color: rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 -3px 0 #00d2eb;
+  color: #ffffff;
+}
+
+.pba-nav-link.disabled {
+  color: rgba(255, 255, 255, 0.45);
+  cursor: not-allowed;
+}
+
+/* Panel de Usuario a la Derecha */
+.pba-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.pba-user-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+}
+
+.pba-user-name {
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pba-user-roles {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.pba-role-pill {
+  font-size: 0.65rem;
+  font-weight: 800;
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--radius-full);
+  text-transform: uppercase;
+}
+
+.pba-logout-btn {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.pba-logout-btn:hover {
+  background: rgba(239, 68, 68, 0.8);
+  border-color: #ef4444;
+}
+
+/* Sub-barra de Estado del Sistema */
+.pba-subbar {
+  background-color: #e2eff2;
+  border-bottom: 1px solid var(--pba-teal-light);
+  padding: 0.4rem 1.5rem;
+  font-size: 0.78rem;
+  color: var(--pba-teal-dark);
+}
+
+.pba-subbar-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pba-subbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.pba-status-bullet {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--status-operativo);
+  display: inline-block;
+}
+
+.pba-subbar-divider {
+  opacity: 0.4;
+}
+
+/* Área Principal de Contenido */
+.pba-main-content {
+  flex: 1;
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+.pba-container {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* Pie Institucional */
+.pba-footer {
+  background-color: var(--pba-teal-dark);
+  color: #ffffff;
+  padding: 1.75rem 1.5rem;
+  border-top: 3px solid var(--pba-teal-accent);
+}
+
+.pba-footer-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.82rem;
+}
+
+.pba-footer-left p {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.75rem;
+  margin-top: 0.2rem;
+}
+
+.pba-footer-right {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* Responsive */
+@media (max-width: 992px) {
+  .pba-mobile-toggle {
+    display: block;
+  }
+  .pba-nav-center {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background-color: var(--pba-teal-dark);
+    flex-direction: column;
+    padding: 1rem;
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+  }
+  .pba-nav-center.open {
+    display: flex;
+  }
+  .pba-user-badge {
+    display: none;
+  }
+}

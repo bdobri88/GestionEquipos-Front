@@ -1,0 +1,43 @@
+.pba-auth-wrapper {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-main);
+}
+
+.pba-auth-topbar {
+  background-color: var(--pba-teal-header);
+  border-bottom: 2px solid var(--pba-teal-dark);
+  padding: 0.85rem 1.5rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.pba-auth-topbar-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.pba-auth-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.5rem;
+}
+
+.pba-auth-footer {
+  background-color: #ffffff;
+  border-top: 1px solid var(--border-subtle);
+  padding: 1.25rem 1.5rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.pba-auth-footer span {
+  font-weight: 700;
+  color: var(--pba-teal-dark);
+}
