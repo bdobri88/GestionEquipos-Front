@@ -64,7 +64,7 @@ export const SeguridadView: React.FC = () => {
               <div>
                 <strong>Control Basado en Roles (RBAC):</strong>
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  Evaluación estricta de claims para Admin, Técnico y Operador en frontend y backend.
+                  Evaluación estricta de claims para Admin y User en frontend y backend.
                 </p>
               </div>
             </li>

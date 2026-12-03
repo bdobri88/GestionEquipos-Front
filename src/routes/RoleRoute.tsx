@@ -1,4 +1,6 @@
 import React from 'react';
+import { Navigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import type { UserRole } from '../types/auth.types';
 
 interface RoleRouteProps {
@@ -6,7 +8,8 @@ interface RoleRouteProps {
   allowedRoles?: UserRole[];
 }
 
-export const RoleRoute: React.FC<RoleRouteProps> = ({ children }) => {
-  // Todos tienen acceso de Administrador en esta fase para evaluar todas las vistas libremente
+export const RoleRoute: React.FC<RoleRouteProps> = ({ children, allowedRoles }) => {
+  const { hasRole } = useAuth();
+  if (allowedRoles?.length && !hasRole(allowedRoles)) return <Navigate to="/unauthorized" replace />;
   return <>{children}</>;
 };

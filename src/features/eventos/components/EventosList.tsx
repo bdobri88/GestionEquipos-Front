@@ -1,0 +1,43 @@
+import { CatalogPage } from '../../../components/common/CatalogPage';
+import { eventosService } from '../services/eventosService';
+import type { IEvento } from '../../../types/evento.types';
+
+// Calendar dates must not be shifted by the browser's timezone.
+function calendarDate(value?: string | null): string {
+  return value?.slice(0, 10) || '';
+}
+
+function displayDate(value?: string | null): string {
+  const date = calendarDate(value);
+  if (!date) return 'Sin fecha definida';
+  const [year, month, day] = date.split('-');
+  return day + '/' + month + '/' + year;
+}
+
+export function EventosList() {
+  return <CatalogPage<IEvento>
+    title="Eventos" singular="evento"
+    removalMode="deactivate"
+    fields={[
+      { name: 'descripcion', label: 'Descripción', required: true, maxLength: 255 },
+      { name: 'desde', label: 'Fecha de inicio', type: 'date', required: true },
+      { name: 'hasta', label: 'Fecha de finalización (opcional)', type: 'date' },
+    ]}
+    list={eventosService.list} remove={eventosService.deactivate}
+    id={item => item.idEvento} label={item => item.descripcion}
+    values={item => ({ descripcion: item?.descripcion || '', desde: calendarDate(item?.desde), hasta: calendarDate(item?.hasta) })}
+    details={item => <><p>Inicio: {displayDate(item.desde)}</p><p>Finalización: {item.hasta ? displayDate(item.hasta) : 'Sin fecha de finalización'}</p></>}
+    save={async (values, target, activo) => {
+      const desde = new Date(values.desde);
+      const hasta = values.hasta ? new Date(values.hasta) : null;
+      if (Number.isNaN(desde.getTime()) || (hasta && Number.isNaN(hasta.getTime()))) {
+        throw new Error('Ingresá fechas válidas.');
+      }
+      if (hasta && hasta < desde) throw new Error('La fecha de finalización debe ser mayor o igual a la fecha de inicio.');
+      if (target?.hasta && !hasta) throw new Error('La API no permite quitar una fecha de finalización ya guardada. Podés modificarla.');
+      const data = { descripcion: values.descripcion, desde: values.desde + 'T00:00:00', hasta: values.hasta ? values.hasta + 'T00:00:00' : null };
+      if (target) await eventosService.update(target.idEvento, { ...data, idEvento: target.idEvento, activo });
+      else await eventosService.create(data);
+    }}
+  />;
+}

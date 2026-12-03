@@ -1,3 +1,4 @@
+import { parseApiError } from '../../services/errorHandler';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -10,6 +11,7 @@ export const DashboardView: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [equipos, setEquipos] = useState<IEquipo[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -17,12 +19,16 @@ export const DashboardView: React.FC = () => {
       try {
         const data = await equiposService.getEquipos();
         setEquipos(data);
+      } catch (err) {
+        setError(parseApiError(err).message);
       } finally {
         setLoading(false);
       }
     };
     loadData();
   }, []);
+
+  if (error) return <div className="alert alert-error" role="alert">{error}</div>;
 
   const total = equipos.length;
   const operativos = equipos.filter((e) => e.idEstado === 1).length;
@@ -35,6 +41,7 @@ export const DashboardView: React.FC = () => {
 
   return (
     <div className="dashboard-container">
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
       {/* Encabezado Estándar Institucional */}
       <PageHeader
         title="PANEL DE CONTROL DE RADIOCOMUNICACIÓN POLICIAL"

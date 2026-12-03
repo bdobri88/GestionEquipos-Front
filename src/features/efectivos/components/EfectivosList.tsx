@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '../../../context/AuthContext';
+import { parseApiError } from '../../../services/errorHandler';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { PageHeader } from '../../../components/common/PageHeader';
 import { EfectivoModal } from './EfectivoModal';
 import { efectivosService, JERARQUIAS_PBA } from '../services/efectivosService';
@@ -8,10 +10,15 @@ import type { IDependencia } from '../../../types/dependencia.types';
 import './EfectivosList.css';
 
 export const EfectivosList: React.FC = () => {
+  const { hasRole } = useAuth();
+  const canModify = hasRole('Admin');
   const [efectivos, setEfectivos] = useState<IEfectivo[]>([]);
   const [dependencias, setDependencias] = useState<IDependencia[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [busquedaInput, setBusquedaInput] = useState('');
   const [busqueda, setBusqueda] = useState('');
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [filtroJerarquia, setFiltroJerarquia] = useState<string>('Todas');
   const [filtroDependencia, setFiltroDependencia] = useState<number | 'Todas'>('Todas');
 
@@ -32,11 +39,12 @@ export const EfectivosList: React.FC = () => {
       const data = await dependenciasService.getDependencias();
       setDependencias(data);
     } catch {
-      // Ignorar fallback
+      setError('No se pudieron cargar las dependencias.');
     }
   }, []);
 
   const cargarEfectivos = useCallback(async () => {
+    setError(null);
     setLoading(true);
     try {
       const data = await efectivosService.getEfectivos({
@@ -44,7 +52,32 @@ export const EfectivosList: React.FC = () => {
         jerarquia: filtroJerarquia,
         idDependencia: filtroDependencia,
       });
-      setEfectivos(data);
+
+      // Filtrado cliente como respaldo (por si el backend devuelve sin filtrar)
+      let result = data;
+
+      if (busqueda.trim()) {
+        const q = busqueda.toLowerCase().trim();
+        result = result.filter(
+          (ef) =>
+            ef.apellido.toLowerCase().includes(q) ||
+            ef.nombres.toLowerCase().includes(q) ||
+            ef.jerarquia.toLowerCase().includes(q) ||
+            (ef.cargo || '').toLowerCase().includes(q) ||
+            (ef.dependenciaNombre || '').toLowerCase().includes(q) ||
+            String(ef.legajo).includes(q)
+        );
+      }
+
+      if (filtroJerarquia && filtroJerarquia !== 'Todas') {
+        result = result.filter((ef) => ef.jerarquia === filtroJerarquia);
+      }
+
+      if (filtroDependencia && filtroDependencia !== 'Todas') {
+        result = result.filter((ef) => ef.idDependencia === filtroDependencia);
+      }
+
+      setEfectivos(result);
     } finally {
       setLoading(false);
     }
@@ -59,16 +92,19 @@ export const EfectivosList: React.FC = () => {
   }, [cargarEfectivos]);
 
   const handleOpenCreate = () => {
+    if (!canModify) return;
     setEditTarget(null);
     setModalOpen(true);
   };
 
   const handleOpenEdit = (ef: IEfectivo) => {
+    if (!canModify) return;
     setEditTarget(ef);
     setModalOpen(true);
   };
 
   const handleModalSubmit = async (dto: IEfectivoCreateDto) => {
+    if (!canModify) throw new Error('No tenés permisos para modificar registros.');
     if (editTarget) {
       await efectivosService.updateEfectivo(editTarget.idEfectivo, {
         ...dto,
@@ -83,6 +119,7 @@ export const EfectivosList: React.FC = () => {
   };
 
   const handleReactivar = async (ef: IEfectivo) => {
+    if (!canModify) throw new Error('No tenés permisos para modificar registros.');
     setReactivatingId(ef.idEfectivo);
     try {
       await efectivosService.activarEfectivo(ef.idEfectivo, ef);
@@ -96,12 +133,15 @@ export const EfectivosList: React.FC = () => {
   };
 
   const handleDelete = async (id: number) => {
+    if (!canModify) throw new Error('No tenés permisos para modificar registros.');
     setDeleting(true);
     try {
       await efectivosService.deleteEfectivo(id);
       setDeleteConfirmId(null);
       await cargarEfectivos();
       showToast('Efectivo dado de baja del sistema central.');
+    } catch (err) {
+      setError(parseApiError(err).message);
     } finally {
       setDeleting(false);
     }
@@ -109,11 +149,12 @@ export const EfectivosList: React.FC = () => {
 
   return (
     <div className="efectivos-container">
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
       <PageHeader
         title="NÓMINA DE EFECTIVOS POLICIALES"
         subtitle="Registro de legajos oficiales, jerarquías y oficiales a cargo del equipamiento tecnológico de la Policía PBA"
         actions={
-          <button className="btn btn-primary" onClick={handleOpenCreate}>
+          <button className="btn btn-primary" disabled={!canModify} onClick={handleOpenCreate}>
             + Nuevo Efectivo Policial
           </button>
         }
@@ -127,8 +168,13 @@ export const EfectivosList: React.FC = () => {
             type="text"
             className="form-input search-input"
             placeholder="Buscar por Legajo, Apellido, Nombre, Cargo o Dependencia..."
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
+            value={busquedaInput}
+            onChange={(e) => {
+              const val = e.target.value;
+              setBusquedaInput(val);
+              if (debounceRef.current) clearTimeout(debounceRef.current);
+              debounceRef.current = setTimeout(() => setBusqueda(val), 350);
+            }}
           />
         </div>
 
@@ -181,7 +227,7 @@ export const EfectivosList: React.FC = () => {
             <span style={{ fontSize: '2.5rem' }}>👮‍♂️</span>
             <h3>No se encontraron efectivos policiales</h3>
             <p>Ajusta los filtros de búsqueda o da de alta un nuevo legajo.</p>
-            <button className="btn btn-primary" onClick={handleOpenCreate}>
+            <button className="btn btn-primary" disabled={!canModify} onClick={handleOpenCreate}>
               + Registrar Primer Efectivo
             </button>
           </div>
@@ -238,6 +284,7 @@ export const EfectivosList: React.FC = () => {
                         <div style={{ display: 'flex', gap: '0.5rem' }}>
                           <button
                             className="btn btn-secondary btn-sm"
+                            disabled={!canModify}
                             onClick={() => handleOpenEdit(ef)}
                           >
                             ✏️ Editar
@@ -247,7 +294,7 @@ export const EfectivosList: React.FC = () => {
                             <button
                               className="btn btn-success btn-sm"
                               onClick={() => handleReactivar(ef)}
-                              disabled={reactivatingId === ef.idEfectivo}
+                              disabled={!canModify || reactivatingId === ef.idEfectivo}
                             >
                               {reactivatingId === ef.idEfectivo ? '...' : '✅ Alta'}
                             </button>
@@ -256,7 +303,7 @@ export const EfectivosList: React.FC = () => {
                               <button
                                 className="btn btn-danger btn-sm"
                                 onClick={() => handleDelete(ef.idEfectivo)}
-                                disabled={deleting}
+                                disabled={!canModify || deleting}
                               >
                                 {deleting ? '...' : 'Sí, baja'}
                               </button>
@@ -270,6 +317,7 @@ export const EfectivosList: React.FC = () => {
                           ) : (
                             <button
                               className="btn btn-danger btn-sm"
+                              disabled={!canModify}
                               onClick={() => setDeleteConfirmId(ef.idEfectivo)}
                             >
                               🗑️ Baja

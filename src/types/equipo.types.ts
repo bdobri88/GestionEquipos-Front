@@ -29,6 +29,11 @@ export interface EstadoEquipoNet {
  * Modelo adaptado 1:1 con la entidad C# .NET "Equipo" del Ministerio de Seguridad
  */
 export interface IEquipo {
+  marcaModelo?: string | null;
+  modelo?: string | null;
+  idTipoInstalacion: number;
+  tipoInstalacion?: string | null;
+  estado?: string | null;
   idEquipo: number;
   serie?: string | null;
   idModelo?: number | null;
@@ -53,7 +58,7 @@ export interface IEquipo {
   propietario?: string | null;       // Entidad propietaria (ej: "Ministerio de Seguridad PBA")
 
   // Campos de auditoría PostgreSQL
-  activo?: boolean;
+  activo: boolean;
   fechaCreacion?: string;
   fechaModificacion?: string | null;
   creadoPor?: number | null;
@@ -65,6 +70,20 @@ export interface IEquipo {
   idCustodiaNavigation?: IDependencia | null;
   idCargoNavigation?: IDependencia | null;
 }
+
+export interface IEquipoCreateDto {
+  serie: string;
+  idModelo: number;
+  identiLogico: number | null;
+  alias: string;
+  programacion: string;
+  idTipoInstalacion: number;
+  idPropietario: number;
+  idCustodia: number | null;
+  idCargo: number | null;
+}
+export type IEquipoUpdateDto = Partial<IEquipoCreateDto> & { idEquipo: number; activo?: boolean };
+export interface ITipoInstalacion { idTipoInstalacion: number; descripcion: string }
 
 export type TipoInstalacionDesc = 'Handy / Portátil' | 'Base Móvil (Patrulla)' | 'Base Fija (Comisaría)' | 'Repetidora';
 

@@ -1,0 +1,12 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Configura la URL base de tu backend .NET aquí
+        VITE_API_BASE_URL: https://localhost:44334/api
+    container_name: gestion_equipos_frontend
+    ports:
+      - "80:80"
+    restart: unless-stopped

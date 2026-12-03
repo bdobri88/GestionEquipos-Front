@@ -1,0 +1,189 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { PageHeader } from '../../../components/common/PageHeader';
+import '../../../components/common/CatalogPage.css';
+import { parseApiError } from '../../../services/errorHandler';
+import { usuariosService } from '../services/usuariosService';
+import { efectivosService } from '../../efectivos/services/efectivosService';
+import type { IUsuario } from '../../../types/usuario.types';
+import type { IEfectivo } from '../../../types/efectivo.types';
+
+const nombre = (usuario: IUsuario) => usuario.nombreCompleto || `Usuario #${usuario.idUsuario}`;
+
+export function UsuariosList() {
+  const [usuarios, setUsuarios] = useState<IUsuario[]>([]);
+  const [efectivos, setEfectivos] = useState<IEfectivo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busqueda, setBusqueda] = useState('');
+  const [estado, setEstado] = useState('todos');
+  const [target, setTarget] = useState<IUsuario | null>(null);
+  const [baja, setBaja] = useState<IUsuario | null>(null);
+  const [idEfectivo, setIdEfectivo] = useState('');
+  const [rol, setRol] = useState('User');
+  const [activo, setActivo] = useState(true);
+  const [password, setPassword] = useState('');
+  const [confirmacion, setConfirmacion] = useState('');
+  const [formError, setFormError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const formDialog = useRef<HTMLDialogElement>(null);
+  const bajaDialog = useRef<HTMLDialogElement>(null);
+  const request = useRef({ version: 0 });
+
+  const cargar = useCallback(async () => {
+    const version = ++request.current.version;
+    setLoading(true);
+    setError('');
+    try {
+      const [users, personnel] = await Promise.all([usuariosService.list(), efectivosService.getEfectivos()]);
+      if (version === request.current.version) {
+        setUsuarios(users);
+        setEfectivos(personnel);
+      }
+    } catch (err) {
+      if (version === request.current.version) setError(parseApiError(err).message);
+    } finally {
+      if (version === request.current.version) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const pending = request.current;
+    const version = ++pending.version;
+    Promise.all([usuariosService.list(), efectivosService.getEfectivos()]).then(([users, personnel]) => {
+      if (version === pending.version) { setUsuarios(users); setEfectivos(personnel); }
+    }).catch(err => {
+      if (version === pending.version) setError(parseApiError(err).message);
+    }).finally(() => {
+      if (version === pending.version) setLoading(false);
+    });
+    return () => { pending.version++; };
+  }, []);
+
+  const disponibles = efectivos.filter(ef => !usuarios.some(u => u.idEfectivo === ef.idEfectivo));
+  const visibles = usuarios.filter(u =>
+    `${nombre(u)} ${u.legajo ?? ''} ${u.rol ?? ''}`.toLocaleLowerCase('es').includes(busqueda.trim().toLocaleLowerCase('es')) &&
+    (estado === 'todos' || (estado === 'activos' ? u.activo === true : u.activo === false))
+  );
+
+  function abrir(usuario: IUsuario | null) {
+    setTarget(usuario);
+    setIdEfectivo('');
+    setRol(usuario?.rol ?? 'User');
+    setActivo(usuario?.activo === true);
+    setPassword('');
+    setConfirmacion('');
+    setFormError('');
+    setNotice('');
+    formDialog.current?.showModal();
+  }
+
+  function cerrar() {
+    formDialog.current?.close();
+    setPassword('');
+    setConfirmacion('');
+  }
+
+  async function guardar(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setFormError('');
+    if (!target && !disponibles.some(ef => ef.idEfectivo === Number(idEfectivo))) {
+      setFormError('Seleccioná un efectivo sin cuenta asignada.');
+      return;
+    }
+    if ((!target || password !== '') && (password.length < 6 || !password.trim())) {
+      setFormError('La contraseña debe tener al menos 6 caracteres y no puede contener solo espacios.');
+      return;
+    }
+    if (password !== confirmacion) { setFormError('Las contraseñas no coinciden.'); return; }
+    if (!['User', 'Admin'].includes(rol)) { setFormError('Seleccioná un rol válido.'); return; }
+    setBusy(true);
+    try {
+      if (target) {
+        await usuariosService.update(target.idUsuario, {
+          idUsuario: target.idUsuario, rol: rol.trim(), activo,
+          ...(password !== '' ? { nuevaContraseña: password } : {}),
+        });
+      } else {
+        await usuariosService.create({ idEfectivo: Number(idEfectivo), rol: rol.trim(), contraseña: password });
+      }
+      cerrar();
+      setNotice('Usuario guardado correctamente.');
+      await cargar();
+    } catch (err) { setFormError(parseApiError(err).message); }
+    finally { setBusy(false); }
+  }
+
+  async function desactivar() {
+    if (!baja || busy) return;
+    setBusy(true);
+    setFormError('');
+    try {
+      await usuariosService.remove(baja.idUsuario);
+      bajaDialog.current?.close();
+      setNotice('Usuario desactivado correctamente.');
+      await cargar();
+    } catch (err) { setFormError(parseApiError(err).message); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="catalog-page">
+    <PageHeader title="Usuarios" subtitle="Cuentas de acceso asociadas al personal policial" actions={
+      <button className="btn btn-primary" disabled={loading || busy || !!error || !disponibles.length} onClick={() => abrir(null)}>Agregar usuario</button>
+    } />
+    <div className="catalog-toolbar glass-card">
+      <label>Buscar<input className="form-input" value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Nombre, legajo o rol" /></label>
+      <label>Estado<select className="form-select" value={estado} onChange={e => setEstado(e.target.value)}><option value="todos">Todos</option><option value="activos">Activos</option><option value="inactivos">Inactivos</option></select></label>
+      <button className="btn btn-secondary" disabled={loading || busy} onClick={() => void cargar()}>Actualizar</button>
+    </div>
+    {notice && <p role="status">{notice}</p>}
+    {error && <div className="alert alert-error" role="alert">{error} Usá Actualizar para reintentar.</div>}
+    {loading ? <p role="status">Cargando…</p> : !error && <>
+      {!disponibles.length && <p>No hay efectivos sin cuenta. Registrá un efectivo en Personal Policial para crear otro usuario. Las cuentas inactivas se reactivan desde Editar.</p>}
+      <p>{visibles.length} usuarios</p>
+      {!visibles.length && <p className="glass-card catalog-empty">No hay usuarios para mostrar.</p>}
+      <div className="catalog-grid">{visibles.map(u => <article className="glass-card catalog-item" key={u.idUsuario}>
+        <h2>{nombre(u)}</h2>
+        <span className={`badge ${u.activo === null ? '' : u.activo ? 'badge-operativo' : 'badge-fueraservicio'}`}>{u.activo === null ? 'Estado sin informar' : u.activo ? 'Activo' : 'Inactivo'}</span>
+        <div className="catalog-details"><p>Legajo: {u.legajo ?? 'Sin informar'}</p><p>Rol: {u.rol || 'Sin asignar'}</p></div>
+        <div className="catalog-actions">
+          <button className="btn btn-secondary" disabled={busy} onClick={() => abrir(u)}>Editar</button>
+          {u.activo === true && <button className="btn btn-danger" disabled={busy} onClick={() => { setBaja(u); setFormError(''); setNotice(''); bajaDialog.current?.showModal(); }}><span aria-hidden="true">🗑️</span> Dar de Baja</button>}
+        </div>
+      </article>)}</div>
+    </>}
+    <dialog ref={formDialog} className="catalog-dialog" aria-labelledby="usuario-title" onCancel={e => { if (busy) e.preventDefault(); else cerrar(); }} onClose={() => { setPassword(''); setConfirmacion(''); }}>
+      <h2 id="usuario-title">{target ? 'Editar usuario' : 'Agregar usuario'}</h2>
+      <form onSubmit={guardar}>
+        {target ? <p>{nombre(target)} · Legajo: {target.legajo ?? 'Sin informar'}</p> : <div className="form-group">
+          <label className="form-label" htmlFor="usuario-efectivo">Efectivo *</label>
+          <select id="usuario-efectivo" className="form-select" value={idEfectivo} onChange={e => setIdEfectivo(e.target.value)} required disabled={busy}>
+            <option value="">Seleccioná un efectivo</option>
+            {disponibles.map(ef => <option key={ef.idEfectivo} value={ef.idEfectivo}>{ef.legajo} — {ef.apellido}, {ef.nombres}</option>)}
+          </select>
+        </div>}
+        <div className="form-group"><label className="form-label" htmlFor="usuario-rol">Rol *</label>
+          <select id="usuario-rol" className="form-select" value={rol} onChange={e => setRol(e.target.value)} required disabled={busy}><option value="User">Usuario</option><option value="Admin">Administrador</option></select>
+        </div>
+        <div className="form-group"><label className="form-label" htmlFor="usuario-password">{target ? 'Nueva contraseña (opcional)' : 'Contraseña *'}</label>
+          <input id="usuario-password" className="form-input" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required={!target} minLength={6} disabled={busy} />
+          {target && <p>Dejá los campos de contraseña vacíos para conservar la actual.</p>}
+        </div>
+        <div className="form-group"><label className="form-label" htmlFor="usuario-confirmacion">Confirmar contraseña</label>
+          <input id="usuario-confirmacion" className="form-input" type="password" autoComplete="new-password" value={confirmacion} onChange={e => setConfirmacion(e.target.value)} required={!target || !!password} disabled={busy} />
+        </div>
+        {target && <label><input type="checkbox" checked={activo} onChange={e => setActivo(e.target.checked)} disabled={busy} /> Activo</label>}
+        {formError && <div className="alert alert-error" role="alert">{formError}</div>}
+        <div className="catalog-actions"><button className="btn btn-secondary" type="button" disabled={busy} onClick={cerrar}>Cancelar</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button></div>
+      </form>
+    </dialog>
+    <dialog ref={bajaDialog} className="catalog-dialog" aria-labelledby="usuario-baja-title" onCancel={e => { if (busy) e.preventDefault(); }}>
+      <h2 id="usuario-baja-title">Dar de baja al usuario</h2>
+      <p>¿Querés desactivar la cuenta de {baja && nombre(baja)}? Podrás reactivarla desde Editar.</p>
+      {formError && <div className="alert alert-error" role="alert">{formError}</div>}
+      <div className="catalog-actions"><button className="btn btn-secondary" disabled={busy} onClick={() => bajaDialog.current?.close()}>Cancelar</button><button className="btn btn-danger" disabled={busy} onClick={() => void desactivar()}>{busy ? 'Desactivando…' : 'Confirmar baja'}</button></div>
+    </dialog>
+  </section>;
+}

@@ -38,7 +38,7 @@ export function parseApiError(error: unknown): ParsedApiError {
   // Si la respuesta es de tipo RFC 7807 (ProblemDetails / ValidationProblemDetails)
   if (data && typeof data === 'object') {
     const title = data.title || 'Error en la solicitud';
-    const detail = data.detail;
+    const detail = data.detail || (typeof data.message === 'string' ? data.message : undefined);
     const fieldErrors = data.errors;
 
     // Si existen errores de validación de ModelState en .NET
@@ -74,6 +74,10 @@ export function parseApiError(error: unknown): ParsedApiError {
       return { status, message: 'Tu sesión ha expirado o no estás autorizado.' };
     case 403:
       return { status, message: 'No tienes permisos suficientes para realizar esta acción.' };
+    case 409:
+      return { status, message: 'La operación entra en conflicto con el estado actual del recurso.' };
+    case 429:
+      return { status, message: 'Demasiadas solicitudes. Esperá un minuto y volvé a intentar.' };
     case 404:
       return { status, message: 'El recurso solicitado no fue encontrado en el servidor.' };
     case 500:

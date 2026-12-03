@@ -31,5 +31,15 @@ export const API_CONFIG = {
       BASE: '/eventos',
       BY_ID: (id: number | string) => `/eventos/${id}`,
     },
+    LOCALIDADES: {
+      BASE: '/localidades',
+      BY_ID: (id: number | string) => `/localidades/${id}`,
+    },
+    MODELOS_MOVIL: { BASE: '/modelosmovil' },
+    MOVILES: { BASE: '/moviles' },
+    RECIBOS: { BASE: '/recibos' },
+    USUARIOS: { BASE: '/usuarios' },
+    OBSERVACIONES: { BASE: '/observaciones' },
+    MODELOS_EQUIPO: { BASE: '/modelosequipo' },
   },
 } as const;

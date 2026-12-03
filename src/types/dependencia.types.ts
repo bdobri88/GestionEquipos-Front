@@ -13,13 +13,12 @@ export interface IDependencia {
   partido?: string | null;        // Proyección desde Localidad.Partido
   activo?: boolean;               // Auditoría / estado activo
 
-  // Campos complementarios / compatibles con vistas y mocks
+  // Campos complementarios / compatibles con vistas
   codigo?: string | null;
   direccion?: string | null;
   telefono?: string | null;
   departamentoOJurisdiccion?: string | null;
   estado?: boolean | string | null;
-  observaciones?: string | null;
 }
 
 export interface IDependenciaCreateDto {
@@ -36,7 +35,6 @@ export interface IDependenciaCreateDto {
   partido?: string;
   telefono?: string;
   departamentoOJurisdiccion?: string;
-  observaciones?: string;
 }
 
 export interface IDependenciaUpdateDto extends Partial<IDependenciaCreateDto> {

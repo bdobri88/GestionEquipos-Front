@@ -1,4 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '../../../context/AuthContext';
+import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
+import { parseApiError } from '../../../services/errorHandler';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { PageHeader } from '../../../components/common/PageHeader';
 import { DependenciaModal } from './DependenciaModal';
 import { dependenciasService } from '../services/dependenciasService';
@@ -6,9 +9,14 @@ import type { IDependencia, IDependenciaCreateDto, IDependenciaFiltros } from '.
 import './DependenciasList.css';
 
 export const DependenciasList: React.FC = () => {
+  const { hasRole } = useAuth();
+  const canModify = hasRole('Admin');
   const [dependencias, setDependencias] = useState<IDependencia[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [busquedaInput, setBusquedaInput] = useState('');
   const [busqueda, setBusqueda] = useState('');
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<IDependencia | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
@@ -21,10 +29,13 @@ export const DependenciasList: React.FC = () => {
   };
 
   const cargar = useCallback(async (filtros?: IDependenciaFiltros) => {
+    setError(null);
     setLoading(true);
     try {
       const data = await dependenciasService.getDependencias(filtros);
       setDependencias(data);
+    } catch (err) {
+      setError(parseApiError(err).message);
     } finally {
       setLoading(false);
     }
@@ -37,6 +48,7 @@ export const DependenciasList: React.FC = () => {
   const [reactivatingId, setReactivatingId] = useState<number | null>(null);
 
   const handleReactivar = async (dep: IDependencia) => {
+    if (!canModify) throw new Error('No tenés permisos para modificar registros.');
     setReactivatingId(dep.idDependencia);
     try {
       await dependenciasService.activarDependencia(dep.idDependencia, dep);
@@ -50,16 +62,20 @@ export const DependenciasList: React.FC = () => {
   };
 
   const handleOpenCreate = () => {
+    if (!canModify) return;
     setEditTarget(null);
     setModalOpen(true);
   };
 
   const handleOpenEdit = (dep: IDependencia) => {
+    if (!canModify) return;
     setEditTarget(dep);
     setModalOpen(true);
   };
 
   const handleModalSubmit = async (dto: IDependenciaCreateDto) => {
+    if (!canModify) throw new Error('No tenés permisos para modificar registros.');
+    let savedId = editTarget?.idDependencia;
     if (editTarget) {
       await dependenciasService.updateDependencia(editTarget.idDependencia, {
         ...dto,
@@ -67,19 +83,23 @@ export const DependenciasList: React.FC = () => {
       });
       showToast(`Dependencia "${dto.nombre}" actualizada correctamente.`);
     } else {
-      await dependenciasService.createDependencia(dto);
+      savedId = await dependenciasService.createDependencia(dto);
       showToast(`Dependencia "${dto.nombre}" creada correctamente.`);
     }
     await cargar({ busqueda });
+    return savedId!;
   };
 
   const handleDelete = async (id: number) => {
+    if (!canModify) throw new Error('No tenés permisos para modificar registros.');
     setDeleting(true);
     try {
       await dependenciasService.deleteDependencia(id);
       setDeleteConfirmId(null);
       await cargar({ busqueda });
       showToast('Dependencia dada de baja en el sistema.');
+    } catch (err) {
+      setError(parseApiError(err).message);
     } finally {
       setDeleting(false);
     }
@@ -87,11 +107,12 @@ export const DependenciasList: React.FC = () => {
 
   return (
     <div className="dependencias-container">
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
       <PageHeader
         title="ABM DE DEPENDENCIAS POLICIALES"
         subtitle="Registro y control territorial de Comisarías, Comandos y DDI · Ministerio de Seguridad PBA"
         actions={
-          <button className="btn btn-primary" onClick={handleOpenCreate}>
+          <button className="btn btn-primary" disabled={!canModify} onClick={handleOpenCreate}>
             + Nueva Dependencia
           </button>
         }
@@ -105,8 +126,13 @@ export const DependenciasList: React.FC = () => {
             type="text"
             className="form-input search-input"
             placeholder="Buscar por nombre, código, calle, localidad o partido..."
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
+            value={busquedaInput}
+            onChange={(e) => {
+              const val = e.target.value;
+              setBusquedaInput(val);
+              if (debounceRef.current) clearTimeout(debounceRef.current);
+              debounceRef.current = setTimeout(() => setBusqueda(val), 350);
+            }}
           />
         </div>
         <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
@@ -125,7 +151,7 @@ export const DependenciasList: React.FC = () => {
           <span style={{ fontSize: '2.5rem' }}>🏛️</span>
           <h3>No se encontraron dependencias</h3>
           <p>Ajusta los filtros de búsqueda o registra una nueva dependencia.</p>
-          <button className="btn btn-primary" onClick={handleOpenCreate}>
+          <button className="btn btn-primary" disabled={!canModify} onClick={handleOpenCreate}>
             + Registrar Primera Dependencia
           </button>
         </div>
@@ -180,16 +206,13 @@ export const DependenciasList: React.FC = () => {
                     </div>
                   )}
 
-                  {dep.observaciones && (
-                    <div className="dep-observaciones">
-                      <span>{dep.observaciones}</span>
-                    </div>
-                  )}
                 </div>
 
                 <div className="dep-card-actions">
+                  <ObservacionesButton tipoEntidad="Dependencia" entidadId={dep.idDependencia} nombre={dep.nombre} />
                   <button
                     className="btn btn-secondary"
+                    disabled={!canModify}
                     onClick={() => handleOpenEdit(dep)}
                   >
                     ✏️ Editar
@@ -199,7 +222,7 @@ export const DependenciasList: React.FC = () => {
                     <button
                       className="btn btn-success"
                       onClick={() => handleReactivar(dep)}
-                      disabled={reactivatingId === dep.idDependencia}
+                      disabled={!canModify || reactivatingId === dep.idDependencia}
                     >
                       {reactivatingId === dep.idDependencia ? 'Activando...' : '✅ Dar de Alta'}
                     </button>
@@ -209,7 +232,7 @@ export const DependenciasList: React.FC = () => {
                       <button
                         className="btn btn-danger"
                         onClick={() => handleDelete(dep.idDependencia)}
-                        disabled={deleting}
+                        disabled={!canModify || deleting}
                       >
                         {deleting ? '...' : 'Sí, baja'}
                       </button>
@@ -223,6 +246,7 @@ export const DependenciasList: React.FC = () => {
                   ) : (
                     <button
                       className="btn btn-danger"
+                      disabled={!canModify}
                       onClick={() => setDeleteConfirmId(dep.idDependencia)}
                     >
                       🗑️ Dar de Baja

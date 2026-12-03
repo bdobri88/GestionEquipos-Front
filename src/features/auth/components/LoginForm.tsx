@@ -43,19 +43,6 @@ export const LoginForm: React.FC = () => {
     }
   };
 
-  const handleQuickLogin = async (demoLegajo: string) => {
-    setLegajo(demoLegajo);
-    setPassword('admin123');
-    setLocalError(null);
-    clearError();
-    try {
-      await login({ legajo: Number(demoLegajo), password: 'admin123', rememberMe: true });
-      navigate(targetRoute, { replace: true });
-    } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Error de autenticación.');
-    }
-  };
-
   const displayedError = localError || error;
 
   return (
@@ -151,56 +138,6 @@ export const LoginForm: React.FC = () => {
           )}
         </button>
       </form>
-
-      <div className="login-divider">
-        <span>O prueba perfiles oficiales preconfigurados</span>
-      </div>
-
-      <div className="demo-accounts-grid">
-        <button
-          type="button"
-          onClick={() => handleQuickLogin('1001')}
-          className="demo-btn demo-btn-admin"
-          disabled={isLoading}
-        >
-          <span className="demo-badge">ADMIN</span>
-          <span className="demo-email">Legajo: 1001</span>
-          <small className="demo-role-desc">Comisario Mayor (Acceso Total)</small>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleQuickLogin('1002')}
-          className="demo-btn demo-btn-tecnico"
-          disabled={isLoading}
-        >
-          <span className="demo-badge">TÉCNICO</span>
-          <span className="demo-email">Legajo: 1002</span>
-          <small className="demo-role-desc">Oficial Inspector (Taller / Equipos)</small>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleQuickLogin('1003')}
-          className="demo-btn demo-btn-operador"
-          disabled={isLoading}
-        >
-          <span className="demo-badge">OPERADOR</span>
-          <span className="demo-email">Legajo: 1003</span>
-          <small className="demo-role-desc">Sargento (Despacho / Consulta)</small>
-        </button>
-      </div>
-
-      <div style={{ marginTop: '1.25rem', textAlign: 'center' }}>
-        <button
-          type="button"
-          onClick={() => navigate('/dashboard')}
-          className="btn btn-secondary"
-          style={{ width: '100%', fontSize: '0.85rem' }}
-        >
-          🚀 Explorar Vistas Directamente (Sin Login) →
-        </button>
-      </div>
 
       <div className="backend-connection-info">
         <div className="connection-status-dot"></div>

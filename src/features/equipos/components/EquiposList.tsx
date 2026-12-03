@@ -1,266 +1,118 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CatalogPage } from '../../../components/common/CatalogPage';
+import type { CatalogValues } from '../../../components/common/CatalogPage';
+import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
+import { modelosEquipoService } from '../../modelosEquipo/services/modelosEquipoService';
+import { dependenciasService } from '../../dependencias/services/dependenciasService';
+import { equiposService } from '../services/equiposService';
+import type { IEquipo, IEquipoCreateDto, ITipoInstalacion } from '../../../types/equipo.types';
+import type { IModeloEquipo } from '../../../types/modeloEquipo.types';
+import type { IDependencia } from '../../../types/dependencia.types';
+import { parseApiError } from '../../../services/errorHandler';
 import { useAuth } from '../../../context/AuthContext';
-import {
-  equiposService,
-  MODELOS_MOTOROLA,
-  ESTADOS_EQUIPO,
-  TIPOS_INSTALACION,
-} from '../services/equiposService';
-import { PageHeader } from '../../../components/common/PageHeader';
-import type { IEquipo } from '../../../types/equipo.types';
-import './EquiposList.css';
+import { AccionesEquipoButton } from '../../movimientos/AccionesEquipoButton';
 
-export const EquiposList: React.FC = () => {
+export function EquiposList() {
   const { hasRole } = useAuth();
-  const [equipos, setEquipos] = useState<IEquipo[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [busqueda, setBusqueda] = useState<string>('');
-  const [filtroModelo, setFiltroModelo] = useState<number | 'Todos'>('Todos');
-  const [filtroTipo, setFiltroTipo] = useState<number | 'Todos'>('Todos');
-  const [filtroEstado, setFiltroEstado] = useState<number | 'Todos'>('Todos');
-  const [updatingId, setUpdatingId] = useState<number | null>(null);
-
-  const canModify = hasRole(['Admin', 'Tecnico']);
-
-  const cargarEquipos = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await equiposService.getEquipos({
-        busqueda,
-        idModelo: filtroModelo,
-        tipoInst: filtroTipo,
-        idEstado: filtroEstado,
-      });
-      setEquipos(data);
-    } finally {
-      setLoading(false);
+  const [modelos, setModelos] = useState<IModeloEquipo[]>([]);
+  const [dependencias, setDependencias] = useState<IDependencia[]>([]);
+  const [tipos, setTipos] = useState<(ITipoInstalacion & { disabled?: boolean })[]>([]);
+  const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [estados, setEstados] = useState<{ value: string; label: string }[]>([]);
+  const list = useCallback(async () => {
+    setReady(false);
+    setLoadError('');
+    const results = await Promise.allSettled([
+      equiposService.list(), modelosEquipoService.list(), dependenciasService.getDependencias(), equiposService.getTiposInstalacion(),
+    ]);
+    const [equiposResult, modelosResult, dependenciasResult, tiposResult] = results;
+    const equipos = equiposResult.status === 'fulfilled' ? equiposResult.value : [];
+    const modelosList = modelosResult.status === 'fulfilled' ? modelosResult.value : [];
+    const dependenciasList = dependenciasResult.status === 'fulfilled' ? dependenciasResult.value : [];
+    const tiposList = tiposResult.status === 'fulfilled' ? tiposResult.value : [];
+    const problems: string[] = [];
+    for (const [label, result] of [['Modelos', modelosResult], ['Dependencias', dependenciasResult], ['Tipos de instalación', tiposResult]] as const) {
+      if (result.status === 'rejected') problems.push(label + ': ' + parseApiError(result.reason).message);
+      else if (!result.value.length) problems.push(label + ': la API devolvió una lista vacía.');
     }
-  }, [busqueda, filtroModelo, filtroTipo, filtroEstado]);
+    if (modelosList.length && !modelosList.some(m => m.activo)) problems.push('No hay modelos activos para registrar equipos.');
+    if (dependenciasList.length && !dependenciasList.some(d => d.activo !== false)) problems.push('No hay dependencias activas para registrar equipos.');
+    setModelos(modelosList);
+    setDependencias(dependenciasList);
+    setEstados(Array.from(new Map(equipos.map(e => [String(e.idEstado), { value: String(e.idEstado), label: e.estado || 'Sin información' }])).values()));
+    setTipos([...tiposList, ...equipos.filter((e, i, all) => !tiposList.some(t => t.idTipoInstalacion === e.idTipoInstalacion) && all.findIndex(other => other.idTipoInstalacion === e.idTipoInstalacion) === i)
+      .map(e => ({ idTipoInstalacion: e.idTipoInstalacion, descripcion: (e.tipoInstalacion || 'Tipo #' + e.idTipoInstalacion) + ' (inactivo)', disabled: true }))]);
+    setLoadError(problems.join(' '));
+    setReady([modelosResult, dependenciasResult, tiposResult].every(result => result.status === 'fulfilled'));
+    if (equiposResult.status === 'rejected') throw equiposResult.reason;
+    return equipos;
+  }, []);
 
-  useEffect(() => {
-    cargarEquipos();
-  }, [cargarEquipos]);
-
-  const handleCambiarEstado = async (idEquipo: number, nuevoIdEstado: number) => {
-    if (!canModify) return;
-    setUpdatingId(idEquipo);
-    try {
-      const updated = await equiposService.updateEstado(idEquipo, nuevoIdEstado);
-      setEquipos((prev) => prev.map((e) => (e.idEquipo === updated.idEquipo ? updated : e)));
-    } finally {
-      setUpdatingId(null);
+  async function save(values: CatalogValues, target: IEquipo | null, activo: boolean) {
+    if (!ready) throw new Error('Actualizá el listado para cargar los modelos, tipos y dependencias antes de guardar.');
+    for (const [key, label] of [['identiLogico', 'Identificador lógico'], ['idCustodia', 'Custodia'], ['idCargo', 'Cargo']] as const) {
+      if (target?.[key] != null && !values[key]) throw new Error(label + ' ya tiene un valor. Por el momento puede cambiarse, pero no dejarse vacío.');
     }
-  };
-
-  const getStatusBadgeClass = (idEstado?: number | null) => {
-    switch (idEstado) {
-      case 1:
-        return 'badge-operativo';
-      case 2:
-        return 'badge-mantenimiento';
-      case 3:
-        return 'badge-fueraservicio';
-      case 4:
-        return 'badge-revision';
-      default:
-        return '';
+    const identiLogico = values.identiLogico ? Number(values.identiLogico) : null;
+    if (identiLogico !== null && (!Number.isSafeInteger(identiLogico) || identiLogico <= 0)) throw new Error('El identificador lógico debe ser un entero positivo válido.');
+    const data: IEquipoCreateDto = {
+      serie: values.serie, alias: values.alias, programacion: values.programacion, identiLogico,
+      idModelo: Number(values.idModelo), idTipoInstalacion: Number(values.idTipoInstalacion),
+      idPropietario: Number(values.idPropietario), idCustodia: values.idCustodia ? Number(values.idCustodia) : null,
+      idCargo: values.idCargo ? Number(values.idCargo) : null,
+    };
+    if (data.idModelo !== target?.idModelo && !modelos.some(m => m.idModelo === data.idModelo && m.activo)) throw new Error('Seleccioná un modelo activo.');
+    if (data.idTipoInstalacion !== target?.idTipoInstalacion && !tipos.some(t => t.idTipoInstalacion === data.idTipoInstalacion && !t.disabled)) throw new Error('Seleccioná un tipo de instalación activo.');
+    for (const key of ['idPropietario', 'idCustodia', 'idCargo'] as const) {
+      if (data[key] !== null && data[key] !== target?.[key] && !dependencias.some(d => d.idDependencia === data[key] && d.activo !== false)) throw new Error('Seleccioná dependencias activas para las nuevas asignaciones.');
     }
-  };
+    if (target) {
+      // El backend valida que el tipo sea activo solo cuando se lo envía.
+      const { idTipoInstalacion, ...rest } = data;
+      await equiposService.update(target.idEquipo, { ...rest, ...(idTipoInstalacion !== target.idTipoInstalacion ? { idTipoInstalacion } : {}), idEquipo: target.idEquipo, activo });
+    } else return await equiposService.create(data);
+  }
 
-  return (
-    <div className="equipos-container">
-      {/* Encabezado Estándar Institucional */}
-      <PageHeader
-        title="INVENTARIO DE RADIOCOMUNICACIÓN POLICIAL"
-        subtitle="Registro de Handys Motorola (APX/XTS), Bases Móviles (XTL) y Fijas · Red P25 Digital PBA"
-        actions={
-          <button
-            className="btn btn-primary"
-            onClick={() => alert('Formulario de alta listo para vincular con endpoint POST /api/equipos (.NET)')}
-          >
-            + Registrar Equipo Motorola
-          </button>
-        }
-      />
-
-      {/* Barra de Filtros para Equipos de Comunicación */}
-      <div className="glass-card filtros-bar">
-        <div className="filtro-busqueda">
-          <span className="search-icon">🔍</span>
-          <input
-            type="text"
-            className="form-input search-input"
-            placeholder="Buscar por N° Serie, ID Lógico, Alias, Codeplug o Custodia..."
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-          />
-        </div>
-
-        <div className="filtros-selects">
-          {/* Filtro por Modelo Motorola */}
-          <div className="filtro-select-group">
-            <label className="filtro-label">Modelo:</label>
-            <select
-              className="form-select"
-              value={filtroModelo}
-              onChange={(e) =>
-                setFiltroModelo(e.target.value === 'Todos' ? 'Todos' : Number(e.target.value))
-              }
-            >
-              <option value="Todos">Todos los Modelos</option>
-              {Object.values(MODELOS_MOTOROLA).map((m) => (
-                <option key={m.idModelo} value={m.idModelo}>
-                  {m.modelo || m.nombre} ({m.marca})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Filtro por Tipo de Instalación */}
-          <div className="filtro-select-group">
-            <label className="filtro-label">Tipo:</label>
-            <select
-              className="form-select"
-              value={filtroTipo}
-              onChange={(e) =>
-                setFiltroTipo(e.target.value === 'Todos' ? 'Todos' : Number(e.target.value))
-              }
-            >
-              <option value="Todos">Todos los Tipos</option>
-              <option value="1">Handy / Portátil</option>
-              <option value="2">Base Móvil (Patrullero)</option>
-              <option value="3">Base Fija (Comisaría)</option>
-            </select>
-          </div>
-
-          {/* Filtro por Estado */}
-          <div className="filtro-select-group">
-            <label className="filtro-label">Estado:</label>
-            <select
-              className="form-select"
-              value={filtroEstado}
-              onChange={(e) =>
-                setFiltroEstado(e.target.value === 'Todos' ? 'Todos' : Number(e.target.value))
-              }
-            >
-              <option value="Todos">Todos los Estados</option>
-              {Object.values(ESTADOS_EQUIPO).map((est) => (
-                <option key={est.idEstadoEquipo || est.idEstado} value={est.idEstadoEquipo || est.idEstado}>
-                  {est.descripcion || est.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Grilla Oficial de Radios y Handys */}
-      <div className="glass-card table-wrapper">
-        {loading ? (
-          <div className="table-loading">
-            <div className="spinner"></div>
-            <p>Sincronizando flota de comunicaciones...</p>
-          </div>
-        ) : equipos.length === 0 ? (
-          <div className="table-empty">
-            <span style={{ fontSize: '2.5rem' }}>📻</span>
-            <h3>No se encontraron equipos de comunicación</h3>
-            <p>Ajusta los filtros de búsqueda o consulta la base central de radiocomunicaciones.</p>
-          </div>
-        ) : (
-          <div className="table-responsive">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>N° Serie / ID</th>
-                  <th>Modelo & Marca</th>
-                  <th>Tipo Instalación</th>
-                  <th>Alias / Asignación</th>
-                  <th>Programación (Codeplug)</th>
-                  <th>Custodia / Cargo</th>
-                  <th>Estado</th>
-                  <th>Acción Rápida</th>
-                </tr>
-              </thead>
-              <tbody>
-                {equipos.map((equipo) => {
-                  const modelo =
-                    equipo.idModeloNavigation ||
-                    (equipo.idModelo ? MODELOS_MOTOROLA[equipo.idModelo] : null);
-                  const estado =
-                    equipo.idEstadoNavigation ||
-                    (equipo.idEstado ? ESTADOS_EQUIPO[equipo.idEstado] : null);
-                  const tipoNombre =
-                    equipo.tipoInst && TIPOS_INSTALACION[equipo.tipoInst]
-                      ? TIPOS_INSTALACION[equipo.tipoInst]
-                      : 'No especificado';
-                  const idLogico = equipo.identiLogico ?? equipo.idLog;
-                  const custodiaNombre = equipo.idCustodiaNavigation?.nombre || equipo.custodia || 'En Parque';
-                  const cargoNum = equipo.cargo ?? equipo.idCargo;
-
-                  return (
-                    <tr key={equipo.idEquipo}>
-                      <td>
-                        <strong className="codigo-tag">{equipo.serie || 'S/N'}</strong>
-                        <div className="serie-text">
-                          ID: #{equipo.idEquipo}
-                          {idLogico ? ` · Lógico: ${idLogico}` : ''}
-                        </div>
-                      </td>
-                      <td>
-                        <div className="equipo-nombre">
-                          {modelo ? `${modelo.marca || 'Motorola'} ${modelo.modelo || modelo.nombre}` : 'Motorola'}
-                        </div>
-                        <div className="equipo-marca">{modelo?.tipo || 'Radiocomunicación'}</div>
-                      </td>
-                      <td>
-                        <span className="categoria-pill">{tipoNombre}</span>
-                      </td>
-                      <td>
-                        <strong style={{ color: 'var(--text-primary)', fontSize: '0.88rem' }}>
-                          {equipo.alias || 'Sin alias'}
-                        </strong>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          {equipo.propietario || 'Ministerio de Seguridad PBA'}
-                        </div>
-                      </td>
-                      <td>
-                        <span className="codeplug-tag">{equipo.programacion || 'P25 Estándar'}</span>
-                      </td>
-                      <td>
-                        <div className="ubicacion-text">{custodiaNombre}</div>
-                        {cargoNum && (
-                          <div className="serie-text">Cargo: #{cargoNum}</div>
-                        )}
-                      </td>
-                      <td>
-                        <span className={`badge ${getStatusBadgeClass(equipo.idEstado)}`}>
-                          {estado?.descripcion || estado?.nombre || 'Desconocido'}
-                        </span>
-                      </td>
-                      <td>
-                        <select
-                          className="form-select accion-estado-select"
-                          value={equipo.idEstado || 1}
-                          disabled={updatingId === equipo.idEquipo}
-                          onChange={(e) =>
-                            handleCambiarEstado(equipo.idEquipo, Number(e.target.value))
-                          }
-                        >
-                          <option value={1}>Operativo</option>
-                          <option value={2}>Mantenimiento</option>
-                          <option value={3}>Fuera de Servicio</option>
-                          <option value={4}>Calibración / Taller</option>
-                        </select>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
+  const opcionesDependencias = dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.activo === false ? ' (inactiva)' : ''), disabled: d.activo === false }));
+  return <CatalogPage<IEquipo>
+    belowHeader={<div><Link className="btn btn-primary" to="/equipos/seleccion">Seleccionar varios equipos</Link></div>}
+    title="Equipos" singular="equipo" tipoObservaciones="Equipo" removalMode="deactivate"
+    lookup={{ label: 'Número de serie / lectora de código de barras', field: 'serie', maxLength: 50, find: equiposService.findBySerie }}
+    formReady={ready} formLoadError={loadError}
+    list={list} save={save} remove={equiposService.deactivate} activate={equiposService.activate}
+    id={item => item.idEquipo} label={item => item.serie || 'Equipo #' + item.idEquipo}
+    filters={[
+      { name: 'modelo', label: 'Modelo', options: modelos.map(m => ({ value: String(m.idModelo), label: m.marca + ' ' + m.modelo })), value: item => String(item.idModelo) },
+      { name: 'tipo', label: 'Tipo de instalación', options: tipos.map(t => ({ value: String(t.idTipoInstalacion), label: t.descripcion })), value: item => String(item.idTipoInstalacion) },
+      { name: 'estado', label: 'Estado del equipo', options: estados, value: item => String(item.idEstado) },
+    ]}
+    formHint="Los equipos nuevos se registran como Disponibles. El identificador lógico, la custodia y el cargo, una vez asignados, pueden cambiarse pero por el momento no pueden vaciarse."
+    fields={[
+      { name: 'serie', label: 'Número de serie', required: true, maxLength: 50 },
+      { name: 'idModelo', label: 'Modelo', type: 'select', required: true, options: modelos.map(m => ({ value: String(m.idModelo), label: m.marca + ' ' + m.modelo + (m.activo ? '' : ' (inactivo)'), disabled: !m.activo })) },
+      { name: 'idTipoInstalacion', label: 'Tipo de instalación', type: 'select', required: true, options: tipos.map(t => ({ value: String(t.idTipoInstalacion), label: t.descripcion, disabled: t.disabled })) },
+      { name: 'identiLogico', label: 'Identificador lógico', type: 'number', min: 1, max: Number.MAX_SAFE_INTEGER },
+      { name: 'alias', label: 'Alias', maxLength: 50 },
+      { name: 'programacion', label: 'Programación', maxLength: 50 },
+      { name: 'idPropietario', label: 'Dependencia propietaria', type: 'select', required: true, options: opcionesDependencias },
+      { name: 'idCustodia', label: 'Dependencia en custodia', type: 'select', options: opcionesDependencias },
+      { name: 'idCargo', label: 'Dependencia a cargo', type: 'select', options: opcionesDependencias },
+    ]}
+    values={item => ({ serie: item?.serie ?? '', idModelo: String(item?.idModelo ?? ''), idTipoInstalacion: String(item?.idTipoInstalacion ?? ''), identiLogico: String(item?.identiLogico ?? ''), alias: item?.alias ?? '', programacion: item?.programacion ?? '', idPropietario: String(item?.idPropietario ?? ''), idCustodia: String(item?.idCustodia ?? ''), idCargo: String(item?.idCargo ?? '') })}
+    searchText={item => [item.serie, item.identiLogico, item.alias, item.programacion, item.marcaModelo, item.modelo, item.tipoInstalacion, item.estado, item.propietario, item.custodia, item.cargo].join(' ')}
+    details={item => <>
+      <p><strong>Modelo:</strong> {[item.marcaModelo, item.modelo].filter(Boolean).join(' ') || 'Sin información'}</p>
+      <p><strong>Instalación:</strong> {item.tipoInstalacion || 'Sin información'}</p>
+      <p><strong>Estado:</strong> {item.estado || 'Sin información'}</p>
+      <p><strong>ID lógico:</strong> {item.identiLogico ?? 'Sin cargar'}</p>
+      <p><strong>Alias:</strong> {item.alias || 'Sin cargar'}</p>
+      <p><strong>Programación:</strong> {item.programacion || 'Sin cargar'}</p>
+      <p><strong>Propietario:</strong> {item.propietario || 'Sin información'}</p>
+      <p><strong>Custodia:</strong> {item.custodia || 'Sin asignar'}</p>
+      <p><strong>Cargo:</strong> {item.cargo || 'Sin asignar'}</p>
+    </>}
+    extraActions={(item, reload) => <><Link className="btn btn-secondary" to={`/equipos/${item.idEquipo}/historial-moviles`}>Historial de móviles</Link> <ObservacionesButton tipoEntidad="Equipo" entidadId={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} />{hasRole('Admin') && <> <AccionesEquipoButton onRegistrado={() => void reload(true)} idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} /></>}</>}
+  />;
+}

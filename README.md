@@ -1,32 +1,43 @@
-# React + TypeScript + Vite
+# GestiónEquipos Front
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Frontend en React y TypeScript para administrar equipos de comunicaciones, móviles, dependencias, accesorios, recibos e historial. Consume la API .NET de GestiónEquipos.
 
-Currently, two official plugins are available:
+## Estado y pendientes
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Ver [Estado del proyecto al 21/11/2026](docs/estado-proyecto.md): funcionalidades implementadas, diferencias con los contratos actuales del back, prioridades, verificaciones y guía de prueba manual.
 
-## React Compiler
+La interfaz principal está desarrollada. Falta integrar las opciones de estado al completar recibos, registrar movimientos sin recibo y completar el circuito general de stock de accesorios, entre otros pendientes detallados allí.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Ejecutar en desarrollo
 
-## Expanding the Oxlint configuration
+Se necesitan Node.js compatible con Vite instalado (la versión actual de Vite admite `^20.19.0 || >=22.12.0`), npm y la API .NET ejecutándose.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+En la primera preparación del proyecto, instalar dependencias con `npm ci`. Configurar `.env` a partir de `.env.example` ajustando `VITE_API_BASE_URL` a la URL real del backend; el valor del ejemplo no necesariamente coincide con Visual Studio.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```powershell
+cd C:\Users\Usuario\source\repos\GestionEquipos-front
+npm run dev -- --host localhost --port 3000 --strictPort
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Abrir `http://localhost:3000/` y mantener la terminal abierta. El back debe admitir ese origen en CORS. Si el puerto está ocupado, verificar si ya hay una instancia del proyecto antes de iniciar otra. No confundirlo con otro proyecto que esté usando 5173.
+
+## Verificaciones
+
+```powershell
+npm run build
+npm run lint
+node --test tests/accesorios.test.mjs tests/recibos.test.mjs
+```
+
+Las pruebas actuales verifican reglas y contratos con respuestas simuladas; no sustituyen las pruebas de navegador contra la API. Los resultados y limitaciones de la última revisión están en el documento de estado.
+
+## Organización
+
+- `src/features`: pantallas y servicios por funcionalidad.
+- `src/components/common`: componentes compartidos, incluido el catálogo genérico.
+- `src/routes`, `src/context`, `src/services`: navegación, sesión e integración HTTP.
+- `src/types`: contratos compartidos de datos.
+- `tests`: pruebas automatizadas actuales.
+- `docs`: estado funcional y pendientes.
+
+Existen archivos de Docker y Nginx para compilar y servir la aplicación. Su configuración de API, HTTPS y CORS debe verificarse para cada entorno antes de publicar.

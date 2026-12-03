@@ -1,0 +1,33 @@
+.recibos-page { display: flex; flex-direction: column; gap: 1.25rem; }
+.recibo-fields { border: 0; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.recibo-fields label { display: grid; gap: .4rem; }
+.recibo-modal { width: min(680px, calc(100% - 2rem)); }
+.recibo-header { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; padding: 1.25rem; }
+.recibo-header dt { color: var(--text-secondary); }
+.recibo-header dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
+.recibo-block { padding: 1.25rem; }
+.recibo-inline { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; }
+.recibo-inline label { flex: 1; min-width: 180px; }
+.recibo-table { overflow-x: auto; }
+.recibo-table table { width: 100%; border-collapse: collapse; }
+.recibo-table th, .recibo-table td { padding: .75rem; text-align: left; border-bottom: 1px solid var(--border-subtle); }
+.recibo-impresion { display: none; }
+@media print {
+  @page { size: A4; margin: 15mm; }
+  body:has(> .recibo-impresion) { background: white !important; color: black !important; margin: 0; }
+  body:has(> .recibo-impresion) > :not(.recibo-impresion) { display: none !important; }
+  .recibo-impresion { display: block; font: 11pt Arial, sans-serif; color: #000; line-height: 1.4; }
+  .recibo-impresion h1 { font-size: 20pt; margin: 0 0 8pt; }
+  .recibo-impresion h2 { font-size: 13pt; margin: 16pt 0 8pt; break-after: avoid; }
+  .recibo-impresion header { border-bottom: 2px solid #333; padding-bottom: 8pt; }
+  .recibo-impresion dl { margin: 12pt 0; }
+  .recibo-impresion dl > div { margin-bottom: 6pt; break-inside: avoid; }
+  .recibo-impresion dt { font-weight: bold; }
+  .recibo-impresion dd { margin: 0; }
+  .recibo-impresion table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .recibo-impresion thead { display: table-header-group; }
+  .recibo-impresion tr { break-inside: avoid; }
+  .recibo-impresion th, .recibo-impresion td { border: 1px solid #777; padding: 6pt; text-align: left; overflow-wrap: anywhere; }
+  .recibo-impresion th:first-child { width: 10%; }
+  .recibo-impresion footer { margin-top: 14pt; font-size: 9pt; }
+}

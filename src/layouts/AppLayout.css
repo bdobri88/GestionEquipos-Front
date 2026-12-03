@@ -36,7 +36,8 @@
 
 /* Enlaces del Menú Central (Como en la barra del screenshot: "Ministerio", "Denuncias", etc.) */
 .pba-nav-center {
-  display: flex;
+    display: flex;
+    flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
 }

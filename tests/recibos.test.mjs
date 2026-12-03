@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+
+function load(file, imports = {}) {
+  const exports = {};
+  const source = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  vm.runInNewContext(code, { exports, require: name => {
+    if (!(name in imports)) throw new Error('Import no preparado: ' + name);
+    return imports[name];
+  } });
+  return exports;
+}
+const rules = load('src/features/recibos/reciboRules.ts');
+const valid = { idTipoRecibo: 1, numeroExterno: null, idDependenciaOrigen: 1, idDependenciaDestino: 2, idEfectivoEntrega: null, equiposIds: [101, 102] };
+
+test('estados editables y bloqueo de completado o desconocido', () => {
+  assert.equal(rules.puedeEditarRecibo('Pendiente'), true);
+  assert.equal(rules.puedeEditarRecibo('EnProceso'), true);
+  assert.equal(rules.puedeEditarRecibo('Completado'), false);
+  assert.equal(rules.puedeEditarRecibo('Desconocido'), false);
+});
+test('alta válida con efectivos y número externo opcionales', () => {
+  assert.equal(rules.validarRecibo(valid), null);
+  assert.equal(rules.validarRecibo({ ...valid, idEfectivoEntrega: 4, numeroExterno: 'MAN-001' }), null);
+});
+for (const [name, patch] of [
+  ['sin equipos', { equiposIds: [] }], ['equipos duplicados', { equiposIds: [1, 1] }],
+  ['origen igual a destino', { idDependenciaDestino: 1 }], ['tipo inválido', { idTipoRecibo: 0 }],
+  ['ID fraccionario', { equiposIds: [1.5] }], ['efectivo inválido', { idEfectivoEntrega: -1 }],
+  ['número externo extenso', { numeroExterno: 'X'.repeat(51) }],
+]) test('rechaza ' + name, () => assert.ok(rules.validarRecibo({ ...valid, ...patch })));
+
+function serviceFixture(responder) {
+  const calls = [];
+  let response = { success: true, data: 17 };
+  const apiClient = Object.fromEntries(['get', 'post', 'delete'].map(method => [method, async (...args) => { calls.push([method, ...args]); return { data: responder ? responder(method, ...args) : response }; }]));
+  const { unwrapResponse } = load('src/services/apiResponse.ts');
+  const { recibosService } = load('src/features/recibos/services/recibosService.ts', {
+    '../../../services/apiClient': { apiClient }, '../../../services/apiResponse': { unwrapResponse },
+    '../../../config/api.config': { API_CONFIG: { ENDPOINTS: { RECIBOS: { BASE: '/recibos' }, EQUIPOS: { BY_ID: id => '/equipos/' + id } } } },
+  });
+  return { service: recibosService, calls, setResponse: value => { response = value; } };
+}
+test('contratos HTTP de creación, consulta, líneas y estados', async () => {
+  const { service, calls } = serviceFixture();
+  assert.equal(await service.create(valid), 17);
+  assert.equal('numeroSistema' in calls[0][2], false);
+  await service.tipos(); await service.get(17); await service.addEquipo(17, 101);
+  await service.removeEquipo(17, 101); await service.enProceso(17, 4); await service.completar(17, 8);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+    ['post', '/recibos', valid], ['get', '/recibos/tipos'], ['get', '/recibos/17'],
+    ['post', '/recibos/17/equipos', { idEquipo: 101 }], ['delete', '/recibos/17/equipos/101'],
+    ['post', '/recibos/17/en-proceso', { idEfectivoEntrega: 4 }], ['post', '/recibos/17/completar', { idEfectivoRecibe: 8 }],
+  ]);
+});
+test('consulta marca, modelo y movimiento desde el recibo sin pedir cada equipo', async () => {
+  const { service, calls, setResponse } = serviceFixture();
+  const recibo = { idRecibo: 17, equipos: [{
+    idEquipo: 101, serie: 'ABC123', alias: 'Handy 1', marca: 'Motorola', modelo: 'APX',
+    idMovimiento: 55, codigoMovimiento: '03', descripcionMovimiento: 'Cargo permanente',
+    fechaMovimiento: '2026-09-26T12:00:00',
+  }] };
+  setResponse({ success: true, data: recibo });
+  assert.deepEqual(await service.get(17), recibo);
+  assert.deepEqual(calls, [['get', '/recibos/17']]);
+});
+
+test('propaga rechazos de la API sin tratar la operación como exitosa', async () => {
+  const { service, setResponse } = serviceFixture();
+  setResponse({ success: false, message: 'El recibo ya está completado.' });
+  await assert.rejects(service.addEquipo(17, 101), /ya está completado/);
+  await assert.rejects(service.completar(17, 8), /ya está completado/);
+});
+
+test('no envía transiciones sin un efectivo válido', async () => {
+  const { service, calls } = serviceFixture();
+  for (const value of [undefined, null, 0, -1, 1.5]) {
+    await assert.rejects(service.enProceso(17, value));
+    await assert.rejects(service.completar(17, value));
+  }
+  assert.equal(calls.length, 0);
+});
+
+ test('completa el ID lógico y los datos faltantes desde equipo sin reemplazar los del recibo', async () => {
+ const { service, calls } = serviceFixture((method, url) => ({ success: true, data: url === '/recibos/17'
+ ? { equipos: [{ idEquipo: 101, marca: 'Marca del recibo', modelo: null }] }
+ : { idEquipo: 101, identiLogico: 9876, marcaModelo: 'Marca actual', modelo: 'APX' } }));
+ const result = await service.getParaMostrar(17);
+ assert.equal(result.equipos[0].identiLogico, 9876);
+ assert.equal(result.equipos[0].marca, 'Marca del recibo');
+ assert.equal(result.equipos[0].modelo, 'APX');
+ assert.equal(calls.length, 2);
+ });
+ test('no consulta equipos cuando el recibo incluye los datos, incluso ID lógico nulo', async () => {
+ const { service, calls, setResponse } = serviceFixture();
+ setResponse({ success: true, data: { equipos: [{ idEquipo: 101, identiLogico: null, marca: 'Motorola', modelo: 'APX' }] } });
+ const result = await service.getParaMostrar(17);
+ assert.equal(result.equipos[0].identiLogico, null);
+ assert.equal(calls.length, 1);
+ });
+ test('conserva el recibo e informa si falla la consulta complementaria', async () => {
+ const { service } = serviceFixture((method, url) => {
+ if (url !== '/recibos/17') throw new Error('Sin conexión');
+ return { success: true, data: { equipos: [{ idEquipo: 101, serie: 'ABC' }] } };
+ });
+ const result = await service.getParaMostrar(17);
+ assert.equal(result.equipos[0].serie, 'ABC');
+ assert.equal(result.equipos[0].identiLogico, undefined);
+ assert.equal(result.equipos[0].datosNoDisponibles, true);
+ });

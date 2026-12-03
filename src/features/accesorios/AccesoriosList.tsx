@@ -1,0 +1,96 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { CatalogPage } from '../../components/common/CatalogPage';
+import { useAuth } from '../../context/AuthContext';
+import { parseApiError } from '../../services/errorHandler';
+import { DocumentoSelector } from '../documentos/DocumentoSelector';
+import { accesoriosService } from './accesoriosService';
+import type { Accesorio, TipoAccesorio } from './accesoriosService';
+export function AccesoriosList() {
+ const { hasRole } = useAuth();
+ const [qrtTarget, setQrtTarget] = useState<Accesorio | null>(null);
+ const [qrtDestino, setQrtDestino] = useState<'disponible' | 'baja'>('disponible');
+ const [qrtCantidad, setQrtCantidad] = useState('1');
+ const [qrtDocumento, setQrtDocumento] = useState('');
+ const [qrtBusy, setQrtBusy] = useState(false);
+ const [qrtError, setQrtError] = useState('');
+ const [qrtNotice, setQrtNotice] = useState('');
+ const [reloadKey, setReloadKey] = useState(0);
+ const qrtDialog = useRef<HTMLDialogElement>(null);
+ useEffect(() => {
+  if (qrtTarget && !qrtDialog.current?.open) qrtDialog.current?.showModal();
+  if (!qrtTarget && qrtDialog.current?.open) qrtDialog.current.close();
+ }, [qrtTarget]);
+ const [tipos, setTipos] = useState<TipoAccesorio[]>([]);
+ const [items, setItems] = useState<Accesorio[]>([]);
+ const [ready, setReady] = useState(false);
+ const [error, setError] = useState('');
+ const version = useRef(0);
+ const list = useCallback(async () => {
+  const current = ++version.current;
+  const [catalogo, opciones] = await Promise.allSettled([accesoriosService.list(), accesoriosService.tipos()]);
+  if (current === version.current) {
+   if (catalogo.status === 'fulfilled') setItems(catalogo.value);
+   if (opciones.status === 'fulfilled') { setTipos(opciones.value); setReady(true); setError(opciones.value.length ? '' : 'No hay tipos activos. Es necesario cargar un tipo en el sistema antes de crear accesorios.'); }
+   else { setReady(false); setError('No se pudieron cargar los tipos: ' + parseApiError(opciones.reason).message); }
+  }
+  if (catalogo.status === 'rejected') throw catalogo.reason;
+  return catalogo.value;
+ }, []);
+ const options = tipos.map(t => ({ value: String(t.idTipoAccesorio), label: t.descripcion }));
+ const historicos = items.filter(a => !tipos.some(t => t.idTipoAccesorio === a.tipo));
+ const inactive = [...new Map(historicos.map(a => [a.tipo, { value: String(a.tipo), label: (a.tipoDescripcion || 'Tipo ' + a.tipo) + ' (inactivo)', disabled: true }])).values()];
+ async function resolverQrt(event: FormEvent) {
+  event.preventDefault();
+  if (!qrtTarget || qrtBusy) return;
+  const cantidad = Number(qrtCantidad);
+  const idDocumento = Number(qrtDocumento);
+  if (!Number.isSafeInteger(cantidad) || cantidad <= 0 || cantidad > qrtTarget.cantidadQrt ||
+      !Number.isSafeInteger(idDocumento) || idDocumento <= 0) {
+   setQrtError('Indicá una cantidad QRT válida y seleccioná el documento de respaldo.'); return;
+  }
+  setQrtBusy(true); setQrtError('');
+  try {
+   await accesoriosService.resolverQrt(qrtTarget.idAccesorio, qrtDestino, cantidad, idDocumento);
+   setQrtTarget(null); setQrtNotice(qrtDestino === 'disponible' ? 'Reparación registrada.' : 'Baja definitiva registrada.');
+   setReloadKey(value => value + 1);
+  } catch (error) { setQrtError(parseApiError(error).message); }
+  finally { setQrtBusy(false); }
+ }
+ return <>
+ {qrtNotice && <p role="status" className="alert">{qrtNotice}</p>}
+ <CatalogPage<Accesorio> key={reloadKey} title="Accesorios" singular="accesorio" list={list}
+  removalMode="deactivate" remove={accesoriosService.deactivate} canEdit={a => a.activo} showActiveField={false}
+  deactivationHint="Se conservarán las cantidades, asociaciones e historial. Esta baja afecta al catálogo, no a las unidades del stock. No se podrá editar ni reactivar el accesorio."
+  formReady={ready && tipos.length > 0} formLoadError={error}
+  formHint="Las cantidades se administran mediante ingresos y movimientos. Al crear un accesorio comienzan en cero."
+  id={a => a.idAccesorio} label={a => [a.tipoDescripcion, a.marca, a.modelo].filter(Boolean).join(' · ') || 'Accesorio'}
+  fields={[{ name: 'tipo', label: 'Tipo', type: 'select', required: true, options: [...options, ...inactive] }, { name: 'marca', label: 'Marca', maxLength: 50 }, { name: 'modelo', label: 'Modelo', maxLength: 50 }, { name: 'detalle', label: 'Detalle', type: 'textarea' }]}
+  values={a => ({ tipo: a ? String(a.tipo) : '', marca: a?.marca || '', modelo: a?.modelo || '', detalle: a?.detalle || '' })}
+  searchText={a => [a.tipoDescripcion, a.marca, a.modelo, a.detalle].join(' ')}
+  filters={[{ name: 'tipo', label: 'Tipo de accesorio', options: [...options, ...inactive], value: a => String(a.tipo) }]}
+  details={a => <><p style={{ whiteSpace: 'pre-wrap' }}>{a.detalle || 'Sin detalle'}</p><dl><dt>Total</dt><dd>{a.cantidadTotal}</dd><dt>Operativa</dt><dd>{a.cantidadOperativa}</dd><dt>Disponible</dt><dd>{a.cantidadDisponible}</dd><dt>QRT</dt><dd>{a.cantidadQrt}</dd><dt>Sumariado</dt><dd>{a.cantidadSumariado}</dd><dt>Baja</dt><dd>{a.cantidadBaja}</dd></dl></>}
+  extraActions={a => hasRole('Admin') && a.cantidadQrt > 0 ? <button className="btn btn-secondary" onClick={() => { setQrtTarget(a); setQrtCantidad('1'); setQrtDocumento(''); setQrtDestino('disponible'); setQrtError(''); setQrtNotice(''); }}>Resolver QRT</button> : null}
+  save={async (values, target) => {
+   const data = { tipo: Number(values.tipo), marca: values.marca, modelo: values.modelo, detalle: values.detalle };
+   if (target && !target.activo) throw new Error('No se puede editar un accesorio dado de baja.');
+   if (!tipos.some(t => t.idTipoAccesorio === data.tipo)) throw new Error('Seleccioná un tipo activo.');
+   if (target) await accesoriosService.update(target.idAccesorio, data);
+   else return accesoriosService.create(data);
+  }}
+ />
+ <dialog ref={qrtDialog} className="catalog-dialog" aria-labelledby="qrt-title" onClose={() => setQrtTarget(null)}>
+ {qrtTarget && <>
+  <h2 id="qrt-title">Resolver QRT · {qrtTarget.tipoDescripcion} {qrtTarget.marca} {qrtTarget.modelo}</h2>
+  <p>QRT en centro: {qrtTarget.cantidadQrt}. La reparación vuelve al stock disponible; la baja queda registrada como definitiva.</p>
+  {qrtError && <p role="alert" className="alert alert-error">{qrtError}</p>}
+  <form onSubmit={e => void resolverQrt(e)} className="catalog-form">
+   <label>Resultado<select className="form-select" value={qrtDestino} onChange={e => setQrtDestino(e.target.value as 'disponible' | 'baja')}><option value="disponible">Reparado · disponible</option><option value="baja">Baja definitiva</option></select></label>
+   <label>Cantidad<input className="form-input" type="number" min="1" max={qrtTarget.cantidadQrt} step="1" required value={qrtCantidad} onChange={e => setQrtCantidad(e.target.value)} /></label>
+   <DocumentoSelector value={qrtDocumento} onChange={setQrtDocumento} disabled={qrtBusy} required />
+   <div className="catalog-actions"><button className="btn btn-primary" disabled={qrtBusy}>Registrar</button><button type="button" className="btn btn-secondary" disabled={qrtBusy} onClick={() => setQrtTarget(null)}>Cancelar</button></div>
+  </form>
+ </>}
+ </dialog>
+ </>;
+}

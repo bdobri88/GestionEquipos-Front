@@ -1,3 +1,4 @@
+import { parseApiError } from '../../../services/errorHandler';
 import React, { useState, useEffect } from 'react';
 import type { IEfectivo, IEfectivoCreateDto } from '../../../types/efectivo.types';
 import type { IDependencia } from '../../../types/dependencia.types';
@@ -20,12 +21,12 @@ export const EfectivoModal: React.FC<EfectivoModalProps> = ({
   dependencias,
 }) => {
   const [formData, setFormData] = useState<IEfectivoCreateDto>({
-    legajo: 1001,
-    jerarquia: 'Oficial Principal',
-    cargo: 'Oficial de Servicio',
+    legajo: 0,
+    jerarquia: '',
+    cargo: '',
     apellido: '',
     nombres: '',
-    idDependencia: dependencias[0]?.idDependencia || 1,
+    idDependencia: dependencias[0]?.idDependencia || 0,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,25 +36,25 @@ export const EfectivoModal: React.FC<EfectivoModalProps> = ({
 
     if (efectivoToEdit) {
       setFormData({
-        legajo: efectivoToEdit.legajo,
-        jerarquia: efectivoToEdit.jerarquia,
-        cargo: efectivoToEdit.cargo,
-        apellido: efectivoToEdit.apellido,
-        nombres: efectivoToEdit.nombres,
-        idDependencia: efectivoToEdit.idDependencia,
+        legajo: Number(efectivoToEdit.legajo) || 0,
+        jerarquia: efectivoToEdit.jerarquia || '',
+        cargo: efectivoToEdit.cargo || '',
+        apellido: efectivoToEdit.apellido || '',
+        nombres: efectivoToEdit.nombres || '',
+        idDependencia: Number(efectivoToEdit.idDependencia) || dependencias[0]?.idDependencia || 0,
       });
     } else {
       setFormData({
-        legajo: Math.floor(1000 + Math.random() * 90000),
-        jerarquia: 'Oficial Principal',
-        cargo: 'Oficial de Servicio',
+        legajo: 0,
+        jerarquia: '',
+        cargo: '',
         apellido: '',
         nombres: '',
-        idDependencia: dependencias[0]?.idDependencia || 1,
+        idDependencia: dependencias[0]?.idDependencia || 0,
       });
     }
     setError(null);
-  }, [efectivoToEdit, isOpen]);
+  }, [efectivoToEdit, isOpen, dependencias]);
 
   if (!isOpen) return null;
 
@@ -74,33 +75,42 @@ export const EfectivoModal: React.FC<EfectivoModalProps> = ({
     e.preventDefault();
     setError(null);
 
-    if (!formData.legajo || formData.legajo <= 0) {
+    const legajo = Number(formData.legajo);
+    const apellido = (formData.apellido || '').trim();
+    const nombres = (formData.nombres || '').trim();
+    const cargo = (formData.cargo || '').trim();
+    const idDependencia = Number(formData.idDependencia);
+
+    if (!legajo || legajo <= 0) {
       setError('El legajo debe ser un número mayor a 0.');
       return;
     }
-    if (!formData.apellido.trim()) {
+    if (!apellido) {
       setError('El apellido es obligatorio.');
       return;
     }
-    if (!formData.nombres.trim()) {
+    if (!nombres) {
       setError('Los nombres son obligatorios.');
       return;
     }
-    if (!formData.cargo.trim()) {
-      setError('El cargo o función policial es obligatorio.');
-      return;
-    }
-    if (!formData.idDependencia || formData.idDependencia <= 0) {
+    if (!idDependencia || idDependencia <= 0) {
       setError('Debe seleccionar una dependencia de destino válida.');
       return;
     }
 
     setLoading(true);
     try {
-      await onSubmit(formData);
+      await onSubmit({
+        ...formData,
+        legajo,
+        apellido,
+        nombres,
+        cargo,
+        idDependencia,
+      });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al guardar el efectivo.');
+      setError(parseApiError(err).message);
     } finally {
       setLoading(false);
     }
@@ -146,7 +156,7 @@ export const EfectivoModal: React.FC<EfectivoModalProps> = ({
                 min="1"
                 className="form-input"
                 placeholder="ej: 54890"
-                value={formData.legajo}
+                value={formData.legajo || ''}
                 onChange={handleChange}
                 disabled={loading}
                 required
@@ -166,6 +176,7 @@ export const EfectivoModal: React.FC<EfectivoModalProps> = ({
                 disabled={loading}
                 required
               >
+                <option value="">Seleccioná una jerarquía</option>
                 {JERARQUIAS_PBA.map((j) => (
                   <option key={j} value={j}>
                     {j}
@@ -217,7 +228,7 @@ export const EfectivoModal: React.FC<EfectivoModalProps> = ({
           {/* Fila 3: Cargo y Dependencia de Destino */}
           <div className="form-group">
             <label className="form-label" htmlFor="cargo">
-              Cargo / Función *
+              Cargo / Función
             </label>
             <input
               id="cargo"
@@ -225,11 +236,10 @@ export const EfectivoModal: React.FC<EfectivoModalProps> = ({
               type="text"
               maxLength={50}
               className="form-input"
-              placeholder="ej: Jefe de Guardia / Encargado de Radios"
+              placeholder="ej: Jefe de Guardia / Encargado de Radios (opcional)"
               value={formData.cargo}
               onChange={handleChange}
               disabled={loading}
-              required
             />
           </div>
 
@@ -246,7 +256,8 @@ export const EfectivoModal: React.FC<EfectivoModalProps> = ({
               disabled={loading}
               required
             >
-              {dependencias.map((d) => (
+              <option value="0">Seleccioná una dependencia</option>
+                {dependencias.map((d) => (
                 <option key={d.idDependencia} value={d.idDependencia}>
                   {d.nombre} {d.localidad ? `(${d.localidad})` : ''}
                 </option>

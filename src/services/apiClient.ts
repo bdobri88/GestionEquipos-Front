@@ -30,6 +30,7 @@ const notifyUnauthorized = () => {
 // Interceptor de Petición (Request): Inyección de Token JWT Bearer
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
+    if (config.url === API_CONFIG.ENDPOINTS.AUTH.LOGIN) return config;
     const token = tokenService.getToken();
 
     if (token) {

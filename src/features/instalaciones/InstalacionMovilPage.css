@@ -1,0 +1,14 @@
+.instalacion-page { display: grid; gap: 1.25rem; }
+.instalacion-block { padding: 1.25rem; }
+.instalacion-block h2 { margin-top: 0; }
+.instalacion-block ul { padding-left: 1.25rem; }
+.instalacion-block li { margin-bottom: .65rem; }
+.instalacion-block li button { margin-left: .75rem; }
+.instalacion-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-top: 1rem; }
+.instalacion-form label { display: grid; gap: .35rem; min-width: 170px; flex: 1; }
+.instalacion-form input, .instalacion-form select, .instalacion-form textarea, .instalacion-qrt input { padding: .55rem; border: 1px solid var(--border-subtle); border-radius: .35rem; background: var(--surface, #fff); color: inherit; }
+.instalacion-qrt { display: flex; align-items: center; gap: .5rem; margin: .65rem 0; }
+.instalacion-qrt input { width: 5rem; margin-left: auto; }
+.instalacion-scroll { overflow-x: auto; }
+.instalacion-scroll table { border-collapse: collapse; width: 100%; }
+.instalacion-scroll th, .instalacion-scroll td { padding: .65rem; border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: top; }

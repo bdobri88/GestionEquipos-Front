@@ -4,6 +4,75 @@
   gap: 1.5rem;
 }
 
+/* ── Barra de filtros ─────────────────────────────────────────── */
+.filtros-bar {
+  padding: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.filtro-busqueda {
+  position: relative;
+  flex: 1;
+  min-width: 260px;
+}
+
+.search-icon {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+.search-input {
+  padding-left: 2.35rem !important;
+}
+
+.filtros-selects {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.filtro-select-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.filtro-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* ── Tabla ────────────────────────────────────────────────────── */
+.table-wrapper {
+  overflow: hidden;
+  padding: 0;
+}
+
+.table-loading,
+.table-empty {
+  padding: 3.5rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.table-empty h3 { color: var(--text-primary); }
+
+/* ── Badges / Tags de tabla ───────────────────────────────────── */
 .jerarquia-badge {
   display: inline-block;
   padding: 0.25rem 0.65rem;
@@ -15,7 +84,70 @@
   font-weight: 600;
 }
 
+.codigo-tag {
+  display: inline-block;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.serie-text {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 0.15rem;
+}
+
+.ubicacion-text {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+/* ── Confirmación de baja inline ──────────────────────────────── */
+.delete-confirm-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--status-fueraservicio);
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+
+/* ── Toast de notificación ────────────────────────────────────── */
+.dep-toast {
+  position: fixed;
+  bottom: 1.75rem;
+  right: 1.75rem;
+  background: var(--pba-teal-dark);
+  color: #ffffff;
+  padding: 0.9rem 1.25rem;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  animation: slideUp 0.25s ease-out;
+  z-index: 300;
+}
+
+/* ── Utilidad de botones pequeños ─────────────────────────────── */
 .btn-sm {
   padding: 0.35rem 0.65rem !important;
   font-size: 0.8rem !important;
+}
+
+@media (max-width: 700px) {
+  .filtros-selects {
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+  }
+  .filtro-select-group {
+    width: 100%;
+  }
+  .filtro-select-group .form-select {
+    flex: 1;
+  }
 }

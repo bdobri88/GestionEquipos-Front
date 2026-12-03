@@ -106,69 +106,6 @@
   color: var(--pba-teal-dark);
 }
 
-.demo-accounts-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.65rem;
-}
-
-.demo-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 0.75rem 0.5rem;
-  background: #f8fafc;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.demo-btn:hover {
-  background: var(--pba-teal-light);
-  border-color: var(--pba-teal-primary);
-  transform: translateY(-2px);
-}
-
-.demo-badge {
-  font-size: 0.68rem;
-  font-weight: 800;
-  padding: 0.15rem 0.4rem;
-  border-radius: var(--radius-full);
-  margin-bottom: 0.35rem;
-  letter-spacing: 0.04em;
-}
-
-.demo-btn-admin .demo-badge {
-  background: var(--pba-teal-primary);
-  color: #ffffff;
-}
-
-.demo-btn-tecnico .demo-badge {
-  background: #d97706;
-  color: #ffffff;
-}
-
-.demo-btn-operador .demo-badge {
-  background: #0d9488;
-  color: #ffffff;
-}
-
-.demo-email {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  word-break: break-all;
-}
-
-.demo-role-desc {
-  font-size: 0.65rem;
-  color: var(--text-muted);
-  margin-top: 0.2rem;
-}
-
 .backend-connection-info {
   margin-top: 1.5rem;
   padding-top: 1rem;
@@ -193,8 +130,3 @@
   font-family: var(--font-mono);
 }
 
-@media (max-width: 480px) {
-  .demo-accounts-grid {
-    grid-template-columns: 1fr;
-  }
-}

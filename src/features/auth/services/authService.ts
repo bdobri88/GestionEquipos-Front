@@ -9,83 +9,6 @@ import type {
   BackendLoginResponseDto,
 } from '../../../types/auth.types';
 
-// Cuentas demo preconfiguradas con N° de Legajo oficial policial
-export const DEMO_USERS: Record<string, { user: User; token: string }> = {
-  '1001': {
-    user: {
-      id: 'usr-1001',
-      nombre: 'Carlos Gómez (Comisario Mayor)',
-      email: 'legajo_1001@pba.gov.ar',
-      legajo: 1001,
-      jerarquia: 'Comisario Mayor',
-      roles: ['Admin', 'Tecnico', 'Operador'],
-      departamento: 'Dirección Provincial de Comunicaciones · PBA',
-    },
-    token: 'mock-jwt-admin-token-with-full-access',
-  },
-  '1002': {
-    user: {
-      id: 'usr-1002',
-      nombre: 'Lucía Morales (Oficial Inspector)',
-      email: 'legajo_1002@pba.gov.ar',
-      legajo: 1002,
-      jerarquia: 'Oficial Inspector',
-      roles: ['Admin', 'Tecnico', 'Operador'],
-      departamento: 'Subsecretaría de Tecnologías Aplicadas · PBA',
-    },
-    token: 'mock-jwt-tecnico-token-with-maintenance-access',
-  },
-  '1003': {
-    user: {
-      id: 'usr-1003',
-      nombre: 'Martín Benítez (Sargento)',
-      email: 'legajo_1003@pba.gov.ar',
-      legajo: 1003,
-      jerarquia: 'Sargento',
-      roles: ['Admin', 'Tecnico', 'Operador'],
-      departamento: 'Centro de Despacho y Logística · PBA',
-    },
-    token: 'mock-jwt-operador-token-with-read-only-access',
-  },
-  // Alias de compatibilidad con correos demo anteriores
-  'admin@gestion.com': {
-    user: {
-      id: 'usr-1001',
-      nombre: 'Carlos Gómez (Comisario Mayor)',
-      email: 'admin@gestion.com',
-      legajo: 1001,
-      jerarquia: 'Comisario Mayor',
-      roles: ['Admin', 'Tecnico', 'Operador'],
-      departamento: 'Dirección Provincial de Comunicaciones · PBA',
-    },
-    token: 'mock-jwt-admin-token-with-full-access',
-  },
-  'tecnico@gestion.com': {
-    user: {
-      id: 'usr-1002',
-      nombre: 'Lucía Morales (Oficial Inspector)',
-      email: 'tecnico@gestion.com',
-      legajo: 1002,
-      jerarquia: 'Oficial Inspector',
-      roles: ['Admin', 'Tecnico', 'Operador'],
-      departamento: 'Subsecretaría de Tecnologías Aplicadas · PBA',
-    },
-    token: 'mock-jwt-tecnico-token-with-maintenance-access',
-  },
-  'operador@gestion.com': {
-    user: {
-      id: 'usr-1003',
-      nombre: 'Martín Benítez (Sargento)',
-      email: 'operador@gestion.com',
-      legajo: 1003,
-      jerarquia: 'Sargento',
-      roles: ['Admin', 'Tecnico', 'Operador'],
-      departamento: 'Centro de Despacho y Logística · PBA',
-    },
-    token: 'mock-jwt-operador-token-with-read-only-access',
-  },
-};
-
 export const authService = {
   /**
    * Autentica por N° de Legajo y Contraseña contra el backend .NET (POST /api/auth/login).
@@ -114,16 +37,17 @@ export const authService = {
           : (resData as BackendLoginResponseDto);
 
       const token = backendData.token;
+      if (!token || tokenService.isTokenExpired(token)) throw new Error('La API no devolvió un token válido.');
       tokenService.setToken(token, credentials.rememberMe ?? true);
 
       const mappedUser: User = {
         id: String(backendData.idUsuario),
         nombre: backendData.nombreCompleto || `Oficial Legajo ${backendData.legajo || legajoNum}`,
-        email: `legajo_${backendData.legajo || legajoNum}@pba.gov.ar`,
+        email: '',
         legajo: backendData.legajo || legajoNum,
         jerarquia: backendData.jerarquia || 'Oficial Policial',
         idDependencia: backendData.idDependencia || undefined,
-        roles: [backendData.rol as UserRole || 'Admin'],
+        roles: backendData.rol ? [backendData.rol as UserRole] : [],
         departamento: backendData.jerarquia ? `${backendData.jerarquia} · Policía PBA` : 'Ministerio de Seguridad PBA',
       };
 
@@ -138,6 +62,9 @@ export const authService = {
         const status = axiosErr.response?.status;
         const msg = axiosErr.response?.data?.message;
 
+        if (status === 429) {
+          throw new Error(msg || 'Demasiados intentos de inicio de sesión. Esperá un minuto y volvé a intentar.');
+        }
         if (status === 401) {
           throw new Error(msg || 'El legajo o la contraseña son incorrectos.');
         }
@@ -150,26 +77,14 @@ export const authService = {
         }
       }
 
-      // Si no hubo respuesta HTTP (el backend .NET está apagado o no responde en el puerto configurado)
-      // Permitimos acceso de contingencia local para no bloquear al desarrollador
-      const demoAccount = DEMO_USERS[String(legajoNum)];
-      if (demoAccount && (credentials.password === 'admin123' || credentials.password === '123456')) {
-        console.warn(`[Auth] Backend no disponible en ${API_CONFIG.BASE_URL}. Usando sesión demo offline.`);
-        tokenService.setToken(demoAccount.token, credentials.rememberMe ?? true);
-        return {
-          token: demoAccount.token,
-          user: demoAccount.user,
-        };
-      }
-
-      throw new Error(`No se pudo conectar con el backend .NET en ${API_CONFIG.BASE_URL}. ¿Está levantada la API?`);
+      throw err;
     }
   },
 
   async logout(): Promise<void> {
     try {
       const token = tokenService.getToken();
-      if (token && !token.startsWith('mock-')) {
+      if (token) {
         await apiClient.post(API_CONFIG.ENDPOINTS.AUTH.LOGOUT);
       }
     } catch {
@@ -181,15 +96,7 @@ export const authService = {
 
   async getProfile(): Promise<User | null> {
     const token = tokenService.getToken();
-    if (!token) {
-      return DEMO_USERS['1001'].user;
-    }
-
-    for (const key of Object.keys(DEMO_USERS)) {
-      if (DEMO_USERS[key].token === token) {
-        return DEMO_USERS[key].user;
-      }
-    }
+    if (!token) return null;
 
     try {
       const response = await apiClient.get<User>(API_CONFIG.ENDPOINTS.AUTH.ME);
@@ -199,7 +106,7 @@ export const authService = {
     }
   },
 
-  hasAnyRole(_user: User | null, _requiredRoles?: UserRole[]): boolean {
-    return true;
+  hasAnyRole(user: User | null, requiredRoles?: UserRole[]): boolean {
+    return !!user && (!requiredRoles?.length || requiredRoles.some(role => user.roles.includes(role)));
   },
 };

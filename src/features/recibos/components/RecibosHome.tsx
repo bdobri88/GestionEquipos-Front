@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { PageHeader } from '../../../components/common/PageHeader';
+import { recibosService } from '../services/recibosService';
+import { estadosRecibo } from '../reciboRules';
+import { parseApiError } from '../../../services/errorHandler';
+import type { EstadoRecibo, FiltrosRecibos, PaginaRecibos, TipoRecibo } from '../../../types/recibo.types';
+import './Recibos.css';
+
+export function RecibosHome() {
+  const [consulta, setConsulta] = useState<FiltrosRecibos>({ pageNumber: 1, pageSize: 20 });
+  const [result, setResult] = useState<{ consulta: FiltrosRecibos; data?: PaginaRecibos; error?: string } | null>(null);
+  const [tipos, setTipos] = useState<TipoRecibo[]>([]);
+  const [tiposError, setTiposError] = useState('');
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void recibosService.tipos().then(data => { if (active) { setTipos(data); setTiposError(''); } })
+      .catch(err => { if (active) setTiposError(parseApiError(err).message); });
+    return () => { active = false; };
+  }, [retry]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void recibosService.list(consulta, controller.signal).then(data => {
+      if (controller.signal.aborted) return;
+      if (data.totalPages > 0 && consulta.pageNumber > data.totalPages) {
+        setConsulta({ ...consulta, pageNumber: data.totalPages });
+        return;
+      }
+      setResult({ consulta, data });
+    }).catch(err => { if (!controller.signal.aborted) setResult({ consulta, error: parseApiError(err).message }); });
+    return () => controller.abort();
+  }, [consulta]);
+  const loading = result?.consulta !== consulta;
+  const pagina = !loading ? result?.data : undefined;
+  const error = !loading ? result?.error : undefined;
+
+  return <section className="recibos-page">
+    <PageHeader title="Recibos" subtitle="Preparación y seguimiento de entregas de equipos" actions={<Link className="btn btn-primary" to="/equipos/seleccion">Seleccionar equipos para un recibo</Link>} />
+    <div className="glass-card recibo-block recibo-inline">
+      <label>Estado<select className="form-select" value={consulta.estado || ''} onChange={e => setConsulta({ ...consulta, estado: (e.target.value || undefined) as EstadoRecibo | undefined, pageNumber: 1 })}><option value="">Todos</option>{Object.entries(estadosRecibo).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <label>Tipo<select className="form-select" value={consulta.idTipoRecibo || ''} onChange={e => setConsulta({ ...consulta, idTipoRecibo: e.target.value ? Number(e.target.value) : undefined, pageNumber: 1 })}><option value="">Todos</option>{tipos.map(t => <option key={t.idTipoRecibo} value={t.idTipoRecibo}>{t.codigo} · {t.descripcion}</option>)}</select></label>
+      <button className="btn btn-secondary" onClick={() => setConsulta({ pageNumber: 1, pageSize: consulta.pageSize })}>Limpiar filtros</button>
+      <button className="btn btn-secondary" disabled={loading} onClick={() => { setConsulta({ ...consulta }); setRetry(n => n + 1); }}>Actualizar</button>
+    </div>
+    {tiposError && <p className="alert alert-error" role="alert">No se pudieron cargar los tipos: {tiposError} <button className="btn btn-secondary" onClick={() => setRetry(n => n + 1)}>Reintentar tipos</button></p>}
+    {loading ? <p role="status">Cargando recibos…</p> : error ? <div className="alert alert-error" role="alert">{error} <button className="btn btn-secondary" onClick={() => setConsulta({ ...consulta })}>Reintentar</button></div> : pagina && <>
+      <p role="status">{pagina.totalCount} {pagina.totalCount === 1 ? 'recibo encontrado' : 'recibos encontrados'}</p>
+      <div className="glass-card recibo-block recibo-table">
+        {pagina.items.length ? <table><thead><tr><th>Número interno</th><th>Recibo manual</th><th>Fecha</th><th>Tipo</th><th>Origen</th><th>Destino</th><th>Estado</th><th>Equipos</th><th>Detalle</th></tr></thead><tbody>
+          {pagina.items.map(r => <tr key={r.idRecibo}><td>{r.numeroSistema}</td><td>{r.numeroExterno?.trim() || '—'}</td><td>{new Date(r.fechaCreacion).toLocaleString('es-AR')}</td><td>{r.codigoTipoRecibo} · {r.tipoRecibo}</td><td>{r.dependenciaOrigen || 'Sin indicar'}</td><td>{r.dependenciaDestino || 'Sin indicar'}</td><td><span className={'badge ' + (r.estado === 'Completado' ? 'badge-operativo' : 'badge-revision')}>{estadosRecibo[r.estado] || r.estado}</span></td><td>{r.cantidadEquipos}</td><td><Link className="btn btn-secondary" aria-label={'Ver recibo ' + r.numeroSistema} to={'/recibos/' + r.idRecibo}>Ver recibo</Link></td></tr>)}
+        </tbody></table> : <p>No hay recibos para los filtros seleccionados.</p>}
+      </div>
+      <nav className="recibo-inline" aria-label="Páginas de recibos">
+        <button className="btn btn-secondary" disabled={pagina.pageNumber <= 1} onClick={() => setConsulta({ ...consulta, pageNumber: pagina.pageNumber - 1 })}>Anterior</button>
+        <span>Página {pagina.pageNumber} de {Math.max(1, pagina.totalPages)}</span>
+        <button className="btn btn-secondary" disabled={pagina.pageNumber >= pagina.totalPages} onClick={() => setConsulta({ ...consulta, pageNumber: pagina.pageNumber + 1 })}>Siguiente</button>
+        <label>Por página<select className="form-select" value={consulta.pageSize} onChange={e => setConsulta({ ...consulta, pageNumber: 1, pageSize: Number(e.target.value) })}>{[10, 20, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
+      </nav>
+    </>}
+  </section>;
+}

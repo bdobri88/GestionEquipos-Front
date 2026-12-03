@@ -15,7 +15,7 @@ export const AppLayout: React.FC = () => {
   };
 
   const isAdmin = hasRole(['Admin']);
-  const isTecnico = hasRole(['Admin', 'Tecnico']);
+  const canAccessMaintenance = hasRole(['Admin']);
 
   return (
     <div className="pba-app-wrapper">
@@ -67,7 +67,31 @@ export const AppLayout: React.FC = () => {
               Personal Policial
             </NavLink>
 
-            {isTecnico ? (
+            <NavLink to="/eventos" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
+              Eventos
+            </NavLink>
+            <NavLink to="/localidades" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
+              Localidades
+            </NavLink>
+
+            <NavLink to="/moviles" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
+              Móviles
+            </NavLink>
+            <NavLink to="/modelos-movil" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
+              Modelos de móviles
+            </NavLink>
+            <NavLink to="/modelos-equipo" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
+              Modelos de equipos
+            </NavLink>
+
+            {isAdmin && <NavLink to="/usuarios" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
+              Usuarios
+            </NavLink>}
+            {isAdmin && <NavLink to="/recibos" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>Recibos</NavLink>}
+            <NavLink to="/accesorios" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>Accesorios</NavLink>
+            {isAdmin && <NavLink to="/movimientos" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>Movimientos</NavLink>}
+
+            {canAccessMaintenance ? (
               <NavLink
                 to="/mantenimientos"
                 className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`}
@@ -76,7 +100,7 @@ export const AppLayout: React.FC = () => {
                 Mantenimientos
               </NavLink>
             ) : (
-              <span className="pba-nav-link disabled" title="Requiere rol de Técnico">
+              <span className="pba-nav-link disabled" title="Requiere rol de Administrador">
                 Mantenimientos 🔒
               </span>
             )}
@@ -126,7 +150,7 @@ export const AppLayout: React.FC = () => {
             <span className="pba-status-bullet"></span>
             <span>Sistema Central de Seguridad y Control de Activos</span>
             <span className="pba-subbar-divider">|</span>
-            <small>Backend .NET Conectado</small>
+            <small>Gestión de equipos</small>
           </div>
           <div className="pba-subbar-right">
             <span>

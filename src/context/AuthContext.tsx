@@ -1,15 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import type { User, LoginCredentials, UserRole } from '../types/auth.types';
-import { authService, DEMO_USERS } from '../features/auth/services/authService';
+import { authService } from '../features/auth/services/authService';
 import { tokenService } from '../services/tokenService';
 import { onUnauthorized } from '../services/apiClient';
 import { parseApiError } from '../services/errorHandler';
 
-// Usuario administrador por defecto para permitir navegación libre e inmediata
-const DEFAULT_USER: User = DEMO_USERS['admin@gestion.com'].user;
-
 interface AuthContextType {
-  user: User;
+  user: User | null;
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -23,33 +20,18 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User>(() => {
-    const existing = tokenService.getUserFromToken();
-    return existing || DEFAULT_USER;
-  });
-  const [token, setToken] = useState<string | null>(() => tokenService.getToken() || 'mock-jwt-admin-token-with-full-access');
+  const [token, setToken] = useState<string | null>(() => tokenService.isTokenExpired() ? null : tokenService.getToken());
+  const [user, setUser] = useState<User | null>(() => tokenService.isTokenExpired() ? null : tokenService.getUserFromToken());
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Inicializar estado de sesión
   useEffect(() => {
-    const stored = tokenService.getToken();
-    if (!stored) {
-      tokenService.setToken('mock-jwt-admin-token-with-full-access', true);
-      setUser(DEFAULT_USER);
-    }
-  }, []);
-
-  // Suscribirse a eventos de desautorización (401) sólo para tokens reales no mock
-  useEffect(() => {
-    const unsubscribe = onUnauthorized(() => {
-      const currentToken = tokenService.getToken();
-      if (currentToken && !currentToken.startsWith('mock-')) {
-        setError('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
-      }
+    if (tokenService.isTokenExpired()) tokenService.clearTokens();
+    return onUnauthorized(() => {
+      setToken(null);
+      setUser(null);
+      setError('Tu sesión ha expirado. Iniciá sesión nuevamente.');
     });
-
-    return () => unsubscribe();
   }, []);
 
   const login = useCallback(async (credentials: LoginCredentials) => {
@@ -62,7 +44,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err) {
       const parsed = parseApiError(err);
       setError(parsed.message);
-      throw parsed;
+      throw new Error(parsed.message);
     } finally {
       setIsLoading(false);
     }
@@ -73,7 +55,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await authService.logout();
     } finally {
-      setUser(DEFAULT_USER);
+      setUser(null);
+      setToken(null);
       setError(null);
       setIsLoading(false);
     }
@@ -83,16 +66,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setError(null);
   }, []);
 
-  // Todos son admin actualmente según los requerimientos
-  const hasRole = useCallback((_roles: UserRole | UserRole[]): boolean => {
-    return true;
-  }, []);
+  const hasRole = useCallback((roles: UserRole | UserRole[]): boolean => {
+    return authService.hasAnyRole(user, Array.isArray(roles) ? roles : [roles]);
+  }, [user]);
 
   const value = useMemo(
     () => ({
       user,
       token,
-      isAuthenticated: true, // Siempre navegable en esta etapa
+      isAuthenticated: !!token && !!user,
       isLoading,
       error,
       login,

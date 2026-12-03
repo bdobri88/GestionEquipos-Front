@@ -14,6 +14,7 @@ class TokenService {
 
   setToken(token: string, remember: boolean = true): void {
     this.inMemoryToken = token;
+    sessionStorage.removeItem(API_CONFIG.TOKEN_KEY);
     if (remember) {
       localStorage.setItem(API_CONFIG.TOKEN_KEY, token);
     } else {
@@ -44,49 +45,26 @@ class TokenService {
 
   isTokenExpired(token?: string | null): boolean {
     const tokenToCheck = token || this.getToken();
-    if (!tokenToCheck) return false; // En fase de desarrollo/diseño no bloquear por token vacío
-
-    // Si es un token demo sintético, nunca expira
-    if (tokenToCheck.startsWith('mock-')) return false;
+    if (!tokenToCheck) return true;
 
     try {
       const decoded = jwtDecode<DecodedJwtPayload>(tokenToCheck);
-      if (!decoded.exp) return false;
+      if (!decoded.exp) return true;
       const currentTime = Math.floor(Date.now() / 1000);
       return decoded.exp <= currentTime + 30;
     } catch {
-      return false; // Evitar disparar 401 si el formato es de desarrollo
+      return true;
     }
   }
 
   decodeToken(token?: string | null): DecodedJwtPayload | null {
     const tokenToDecode = token || this.getToken();
-    if (!tokenToDecode) {
-      return {
-        unique_name: 'Carlos Admin',
-        email: 'admin@seguridad.gba.gob.ar',
-        role: ['Admin', 'Tecnico', 'Operador'],
-        exp: Math.floor(Date.now() / 1000) + 86400 * 365,
-      };
-    }
-
-    if (tokenToDecode.startsWith('mock-')) {
-      return {
-        unique_name: 'Carlos Admin',
-        email: 'admin@seguridad.gba.gob.ar',
-        role: ['Admin', 'Tecnico', 'Operador'],
-        exp: Math.floor(Date.now() / 1000) + 86400 * 365,
-      };
-    }
+    if (!tokenToDecode) return null;
 
     try {
       return jwtDecode<DecodedJwtPayload>(tokenToDecode);
     } catch {
-      return {
-        unique_name: 'Usuario Administrador',
-        email: 'admin@seguridad.gba.gob.ar',
-        role: ['Admin', 'Tecnico', 'Operador'],
-      };
+      return null;
     }
   }
 
@@ -94,12 +72,12 @@ class TokenService {
     const decoded = this.decodeToken(token);
     if (!decoded) return null;
 
-    const id = decoded.sub || decoded.nameid || 'usr-1';
+    const id = decoded.sub || decoded.nameid || '';
     const legajo = decoded.Legajo ? Number(decoded.Legajo) : undefined;
-    const nombre = decoded.NombreCompleto || decoded.unique_name || decoded.name || decoded['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || (legajo ? `Oficial Legajo ${legajo}` : 'Carlos Gómez');
-    const email = decoded.email || decoded['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'] || (legajo ? `legajo_${legajo}@pba.gov.ar` : 'legajo_1001@pba.gov.ar');
+    const nombre = decoded.NombreCompleto || decoded.unique_name || decoded.name || decoded['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name'] || (legajo ? `Oficial Legajo ${legajo}` : 'Usuario');
+    const email = decoded.email || decoded['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'] || '';
 
-    const rawRoles = decoded.role || decoded['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || ['Admin', 'Tecnico', 'Operador'];
+    const rawRoles = decoded.role || decoded['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || [];
     const rolesArray = Array.isArray(rawRoles) ? rawRoles : [rawRoles];
     const roles = rolesArray as UserRole[];
 
