@@ -49,6 +49,9 @@ interface Props<T> {
   searchText?: (item: T) => string;
   formHint?: string;
   belowHeader?: ReactNode;
+  /** Acciones secundarias de la página, a la izquierda de "Agregar". */
+  headerActions?: ReactNode;
+  subtitle?: string;
   formReady?: boolean;
   formLoadError?: string;
   lookup?: { label: string; field: string; maxLength: number; find: (value: string) => Promise<T | null> };
@@ -226,9 +229,10 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const irAPagina = (n: number) => { setPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   return <section className="catalog-page">
-    <PageHeader title={props.title} subtitle={`Administración de ${props.title.toLowerCase()}`} actions={
-      <button className="btn btn-primary" onClick={() => open(null)} disabled={busy || !canModify}>Agregar {props.singular}</button>
-    } />
+    <PageHeader title={props.title} subtitle={props.subtitle ?? `Administración de ${props.title.toLowerCase()}`} actions={<>
+      {props.headerActions}
+      {canModify && <button className="btn btn-primary" onClick={() => open(null)} disabled={busy}>Agregar {props.singular}</button>}
+    </>} />
     {props.belowHeader}
     <form className="catalog-filtros glass-card" role="search" onSubmit={e => { if (props.lookup) void lookup(e); else e.preventDefault(); }}>
       <div className="catalog-busqueda">
@@ -269,10 +273,13 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         <div className="catalog-details">{props.details(item)}</div>
         <div className="catalog-actions">
           {props.extraActions?.(item, reload)}
-          <button className="btn btn-secondary" disabled={busy || !canModify || (props.canEdit && !props.canEdit(item))} onClick={() => open(item)}>Editar</button>
-          {!item.activo && props.activate && <button className="btn btn-primary" disabled={busy || !canModify} onClick={() => void activate(item)}><span aria-hidden="true">✅</span> Dar de Alta</button>}
-          {(!deactivates || item.activo) && <button className="btn btn-danger" disabled={busy || !canModify} onClick={() => { setDeleteTarget(item); setFormError(''); setNotice(''); deletion.current?.showModal(); }}>{deactivates ? <><span aria-hidden="true">🗑️</span> Dar de Baja</> : 'Eliminar'}</button>}
+          {canModify && (!props.canEdit || props.canEdit(item)) && <button className="btn btn-secondary" disabled={busy} onClick={() => open(item)}>Editar</button>}
         </div>
+        {/* Alta y baja quedan aparte y discretas: no se confunden con las acciones de todos los días. */}
+        {canModify && ((!item.activo && props.activate) || !deactivates || item.activo) && <div className="catalog-acciones-estado">
+          {!item.activo && props.activate && <button className="catalog-accion-texto" disabled={busy} onClick={() => void activate(item)}>Dar de alta</button>}
+          {(!deactivates || item.activo) && <button className="catalog-accion-texto catalog-accion-peligro" disabled={busy} onClick={() => { setDeleteTarget(item); setFormError(''); setNotice(''); deletion.current?.showModal(); }}>{deactivates ? 'Dar de baja' : 'Eliminar'}</button>}
+        </div>}
       </article>)}</div>
       {filtered.length > TAMANOS_PAGINA[0] && <nav className="catalog-paginacion" aria-label={`Páginas de ${props.title.toLowerCase()}`}>
         <button className="btn btn-secondary" disabled={paginaActual <= 1} onClick={() => irAPagina(paginaActual - 1)}>Anterior</button>

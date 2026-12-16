@@ -37,7 +37,7 @@ export function TiposAccesorioAdmin({ onChanged }: { onChanged: () => void }) {
   }
 
   return <>
-    <div><button type="button" className="btn btn-secondary" onClick={abrir}>Administrar tipos de accesorio</button></div>
+    <button type="button" className="btn btn-secondary" onClick={abrir}>Tipos de accesorio</button>
     <dialog ref={dialog} className="catalog-dialog" aria-labelledby="tipos-accesorio-title">
       <h2 id="tipos-accesorio-title">Tipos de accesorio</h2>
       {loading && <p role="status">Cargando tipos…</p>}
