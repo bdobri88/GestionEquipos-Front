@@ -323,3 +323,13 @@
     display: none;
   }
 }
+
+/* En el menú hamburguesa, un enlace directo (sección de un solo ítem) se separa de la sección anterior. */
+@media (max-width: 1100px) {
+  .pba-nav-directo {
+    margin-top: 0.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 0;
+    padding-top: 0.85rem;
+  }
+}
