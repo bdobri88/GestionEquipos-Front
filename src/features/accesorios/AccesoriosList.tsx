@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../services/errorHandler';
 import { DocumentoSelector } from '../documentos/DocumentoSelector';
 import { accesoriosService } from './accesoriosService';
+import { TiposAccesorioAdmin } from './TiposAccesorioAdmin';
 import type { Accesorio, TipoAccesorio } from './accesoriosService';
 export function AccesoriosList() {
  const { hasRole } = useAuth();
@@ -59,6 +60,7 @@ export function AccesoriosList() {
  }
  return <>
  {qrtNotice && <p role="status" className="alert">{qrtNotice}</p>}
+  {hasRole('Admin') && <TiposAccesorioAdmin onChanged={() => setReloadKey(value => value + 1)} />}
  <CatalogPage<Accesorio> key={reloadKey} title="Accesorios" singular="accesorio" list={list}
   removalMode="deactivate" remove={accesoriosService.deactivate} canEdit={a => a.activo} showActiveField={false}
   deactivationHint="Se conservarán las cantidades, asociaciones e historial. Esta baja afecta al catálogo, no a las unidades del stock. No se podrá editar ni reactivar el accesorio."

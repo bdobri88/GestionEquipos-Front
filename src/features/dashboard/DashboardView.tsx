@@ -1,3 +1,4 @@
+import { contarPorGrupo } from './estadosEquipo';
 import { parseApiError } from '../../services/errorHandler';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -31,10 +32,11 @@ export const DashboardView: React.FC = () => {
   if (error) return <div className="alert alert-error" role="alert">{error}</div>;
 
   const total = equipos.length;
-  const operativos = equipos.filter((e) => e.idEstado === 1).length;
-  const enMantenimiento = equipos.filter((e) => e.idEstado === 2).length;
-  const fueraServicio = equipos.filter((e) => e.idEstado === 3).length;
-  const enCalibracion = equipos.filter((e) => e.idEstado === 4).length;
+  const porGrupo = contarPorGrupo(equipos);
+  const operativos = porGrupo.operativo;
+  const enMantenimiento = porGrupo.reparacion;
+  const fueraServicio = porGrupo.baja;
+  const enLaboratorio = porGrupo.laboratorio;
   const handys = equipos.filter((e) => e.tipoInst === 1).length;
   const bases = equipos.filter((e) => e.tipoInst === 2 || e.tipoInst === 3).length;
   const porcentajeOperatividad = total > 0 ? Math.round((operativos / total) * 100) : 0;
@@ -179,12 +181,12 @@ export const DashboardView: React.FC = () => {
 
         <div className="glass-card pba-stat-card">
           <div className="stat-card-body">
-            <span className="stat-label">Calibración / Laboratorio</span>
+            <span className="stat-label">Laboratorio / Bajas</span>
             <div className="stat-number" style={{ color: 'var(--status-revision)' }}>
-              {loading ? '...' : enCalibracion + fueraServicio}
+              {loading ? '...' : enLaboratorio + fueraServicio}
             </div>
             <span className="badge badge-revision">
-              {enCalibracion} Calibrando · {fueraServicio} Bajas
+              {enLaboratorio} En laboratorio · {fueraServicio} Bajas
             </span>
           </div>
           <div className="pba-ribbon">

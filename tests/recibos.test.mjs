@@ -114,3 +114,20 @@ test('no envía transiciones sin un efectivo válido', async () => {
  assert.equal(result.equipos[0].identiLogico, undefined);
  assert.equal(result.equipos[0].datosNoDisponibles, true);
  });
+
+test('recibos temporales (02 y 04) exigen evento; el evento sin fechas exige período', () => {
+  assert.equal(rules.esTipoTemporal('02'), true);
+  assert.equal(rules.esTipoTemporal('04'), true);
+  assert.equal(rules.esTipoTemporal('03'), false);
+  assert.equal(rules.validarRecibo({ ...valid, idEvento: 5, vigenciaDesde: '2026-12-10', vigenciaHasta: '2026-12-01' }), 'El fin de la vigencia no puede ser anterior al inicio.');
+  assert.equal(rules.validarRecibo({ ...valid, idEvento: 5, vigenciaDesde: '2026-12-01', vigenciaHasta: '2026-12-10' }), null);
+});
+
+test('el panel clasifica los estados por descripción, incluidos los nuevos 17 a 20', () => {
+  const { grupoDeEstado } = load('src/features/dashboard/estadosEquipo.ts');
+  const casos = { 'OPERATIVO': 'operativo', 'Operativo': 'operativo', 'QRT PARA REPARAR EN CDMDP': 'reparacion', 'QRT PARA REPARAR EN RADIOMOVIL': 'reparacion',
+    'QRT PARA REPARAR EN LABORATORIO LP': 'laboratorio', 'QRT DE TECNICA MDP': 'reparacion', 'REPARADO DE RADIOMOVIL': 'reparacion', 'QRT PARA BAJA': 'baja',
+    'BAJA REZAGO': 'baja', 'DISPONIBLE': 'otro', 'SUMARIO': 'otro' };
+  for (const [estado, grupo] of Object.entries(casos)) assert.equal(grupoDeEstado(estado), grupo, estado);
+  assert.equal(grupoDeEstado(null), 'otro');
+});
