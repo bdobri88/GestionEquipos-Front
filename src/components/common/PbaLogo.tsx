@@ -3,9 +3,11 @@ import React from 'react';
 interface PbaLogoProps {
   variant?: 'white' | 'teal';
   subtitle?: string;
+  /** Versión para la barra superior: escudo más chico y textos en un solo renglón. */
+  compact?: boolean;
 }
 
-export const PbaLogo: React.FC<PbaLogoProps> = ({ variant = 'white', subtitle = 'GESTIÓN DE EQUIPOS' }) => {
+export const PbaLogo: React.FC<PbaLogoProps> = ({ variant = 'white', subtitle = 'GESTIÓN DE EQUIPOS', compact = false }) => {
   const isWhite = variant === 'white';
   const primaryColor = isWhite ? '#ffffff' : '#007485';
   const secondaryColor = isWhite ? 'rgba(255, 255, 255, 0.85)' : '#475569';
@@ -18,8 +20,8 @@ export const PbaLogo: React.FC<PbaLogoProps> = ({ variant = 'white', subtitle = 
         src="/logo-escudo.jpeg"
         alt="Escudo Superintendencia de Comunicaciones - Policía de la Provincia de Buenos Aires"
         style={{
-          width: '46px',
-          height: '46px',
+          width: compact ? '40px' : '46px',
+          height: compact ? '40px' : '46px',
           borderRadius: '50%',
           objectFit: 'cover',
           border: isWhite ? '2px solid rgba(255,255,255,0.3)' : '2px solid #007485',
@@ -29,8 +31,8 @@ export const PbaLogo: React.FC<PbaLogoProps> = ({ variant = 'white', subtitle = 
         }}
       />
 
-      <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.1 }}>
-        <span
+      <div className="pba-logo-texto" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.1, whiteSpace: compact ? 'nowrap' : undefined }}>
+        <span className="pba-logo-ministerio"
           style={{
             fontSize: '0.68rem',
             letterSpacing: '0.08em',
@@ -41,9 +43,9 @@ export const PbaLogo: React.FC<PbaLogoProps> = ({ variant = 'white', subtitle = 
         >
           Ministerio de Seguridad
         </span>
-        <span
+        <span className="pba-logo-gobierno"
           style={{
-            fontSize: '0.92rem',
+            fontSize: compact ? '0.82rem' : '0.92rem',
             letterSpacing: '0.03em',
             textTransform: 'uppercase',
             color: primaryColor,

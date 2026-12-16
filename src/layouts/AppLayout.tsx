@@ -1,174 +1,170 @@
-import React, { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { PbaLogo } from '../components/common/PbaLogo';
 import './AppLayout.css';
 
+interface ItemMenu {
+  to: string;
+  label: string;
+  soloAdmin?: boolean;
+}
+
+interface SeccionMenu {
+  id: string;
+  label: string;
+  items: ItemMenu[];
+}
+
+/** Menú agrupado por sección. Los ítems que el rol no puede usar no se muestran. */
+const SECCIONES: SeccionMenu[] = [
+  {
+    id: 'inventario',
+    label: 'Inventario',
+    items: [
+      { to: '/equipos', label: 'Equipos' },
+      { to: '/accesorios', label: 'Accesorios' },
+      { to: '/moviles', label: 'Móviles' },
+    ],
+  },
+  {
+    id: 'operaciones',
+    label: 'Operaciones',
+    items: [
+      { to: '/movimientos', label: 'Movimientos', soloAdmin: true },
+      { to: '/recibos', label: 'Recibos', soloAdmin: true },
+      { to: '/eventos', label: 'Eventos' },
+      { to: '/mantenimientos', label: 'Mantenimientos', soloAdmin: true },
+    ],
+  },
+  {
+    id: 'catalogos',
+    label: 'Catálogos',
+    items: [
+      { to: '/dependencias', label: 'Dependencias' },
+      { to: '/efectivos', label: 'Personal policial' },
+      { to: '/localidades', label: 'Localidades' },
+      { to: '/modelos-equipo', label: 'Modelos de equipos' },
+      { to: '/modelos-movil', label: 'Modelos de móviles' },
+    ],
+  },
+  {
+    id: 'administracion',
+    label: 'Administración',
+    items: [
+      { to: '/usuarios', label: 'Usuarios', soloAdmin: true },
+      { to: '/seguridad', label: 'Auditoría', soloAdmin: true },
+    ],
+  },
+];
+
 export const AppLayout: React.FC = () => {
   const { user, logout, hasRole } = useAuth();
   const navigate = useNavigate();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const location = useLocation();
+  const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
+  const [seccionAbierta, setSeccionAbierta] = useState<string | null>(null);
+  const nav = useRef<HTMLElement>(null);
+
+  const isAdmin = hasRole(['Admin']);
+  const secciones = SECCIONES
+    .map(s => ({ ...s, items: s.items.filter(i => !i.soloAdmin || isAdmin) }))
+    .filter(s => s.items.length > 0);
+
+  const cerrarMenus = () => { setSeccionAbierta(null); setMenuMovilAbierto(false); };
+
+  // Clic afuera o Escape cierran el desplegable abierto.
+  useEffect(() => {
+    if (!seccionAbierta && !menuMovilAbierto) return;
+    const clicAfuera = (e: MouseEvent) => {
+      if (!nav.current?.contains(e.target as Node)) { setSeccionAbierta(null); setMenuMovilAbierto(false); }
+    };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSeccionAbierta(null); setMenuMovilAbierto(false); } };
+    document.addEventListener('mousedown', clicAfuera);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('mousedown', clicAfuera); document.removeEventListener('keydown', escape); };
+  }, [seccionAbierta, menuMovilAbierto]);
 
   const handleLogout = async () => {
     await logout();
     navigate('/login');
   };
 
-  const isAdmin = hasRole(['Admin']);
-  const canAccessMaintenance = hasRole(['Admin']);
+  const esActiva = (s: SeccionMenu) => s.items.some(i => location.pathname === i.to || location.pathname.startsWith(i.to + '/'));
 
   return (
     <div className="pba-app-wrapper">
-      {/* Barra Superior Institucional (Exacta a la imagen de referencia) */}
       <header className="pba-navbar">
         <div className="pba-navbar-inner">
-          <div className="pba-nav-left" onClick={() => navigate('/dashboard')} style={{ cursor: 'pointer' }}>
-            <PbaLogo variant="white" subtitle="GESTIÓN DE EQUIPOS" />
+          <div className="pba-nav-left" onClick={() => navigate('/dashboard')} role="link" tabIndex={0}
+            onKeyDown={e => { if (e.key === 'Enter') navigate('/dashboard'); }} aria-label="Ir al inicio">
+            <PbaLogo variant="white" subtitle="GESTIÓN DE EQUIPOS" compact />
           </div>
 
-          <button
-            className="pba-mobile-toggle"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Alternar menú"
-          >
-            ☰
-          </button>
-
-          <nav className={`pba-nav-center ${mobileMenuOpen ? 'open' : ''}`}>
-            <NavLink
-              to="/dashboard"
-              className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`}
-              onClick={() => setMobileMenuOpen(false)}
+          <nav ref={nav} className="pba-nav" aria-label="Menú principal">
+            <button
+              type="button"
+              className="pba-mobile-toggle"
+              onClick={() => setMenuMovilAbierto(v => !v)}
+              aria-label="Abrir menú"
+              aria-expanded={menuMovilAbierto}
             >
-              Dashboard
-            </NavLink>
+              ☰
+            </button>
 
-            <NavLink
-              to="/equipos"
-              className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Inventario Equipos
-            </NavLink>
-
-            <NavLink
-              to="/dependencias"
-              className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Dependencias
-            </NavLink>
-
-            <NavLink
-              to="/efectivos"
-              className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Personal Policial
-            </NavLink>
-
-            <NavLink to="/eventos" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
-              Eventos
-            </NavLink>
-            <NavLink to="/localidades" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
-              Localidades
-            </NavLink>
-
-            <NavLink to="/moviles" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
-              Móviles
-            </NavLink>
-            <NavLink to="/modelos-movil" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
-              Modelos de móviles
-            </NavLink>
-            <NavLink to="/modelos-equipo" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
-              Modelos de equipos
-            </NavLink>
-
-            {isAdmin && <NavLink to="/usuarios" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>
-              Usuarios
-            </NavLink>}
-            {isAdmin && <NavLink to="/recibos" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>Recibos</NavLink>}
-            <NavLink to="/accesorios" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>Accesorios</NavLink>
-            {isAdmin && <NavLink to="/movimientos" className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`} onClick={() => setMobileMenuOpen(false)}>Movimientos</NavLink>}
-
-            {canAccessMaintenance ? (
-              <NavLink
-                to="/mantenimientos"
-                className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`}
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Mantenimientos
-              </NavLink>
-            ) : (
-              <span className="pba-nav-link disabled" title="Requiere rol de Administrador">
-                Mantenimientos 🔒
-              </span>
-            )}
-
-            {isAdmin ? (
-              <NavLink
-                to="/seguridad"
-                className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`}
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Auditoría & RBAC
-              </NavLink>
-            ) : (
-              <span className="pba-nav-link disabled" title="Requiere rol de Administrador">
-                Auditoría 🔒
-              </span>
-            )}
+            <ul className={`pba-nav-center ${menuMovilAbierto ? 'open' : ''}`}>
+              <li>
+                <NavLink to="/dashboard" onClick={cerrarMenus} className={({ isActive }) => `pba-nav-link ${isActive ? 'active' : ''}`}>
+                  Inicio
+                </NavLink>
+              </li>
+              {secciones.map(s => (
+                <li key={s.id} className={`pba-nav-seccion ${seccionAbierta === s.id ? 'abierta' : ''}`}>
+                  <button
+                    type="button"
+                    className={`pba-nav-link pba-nav-grupo ${esActiva(s) ? 'active' : ''}`}
+                    aria-expanded={seccionAbierta === s.id}
+                    aria-controls={`menu-${s.id}`}
+                    onClick={() => setSeccionAbierta(actual => (actual === s.id ? null : s.id))}
+                  >
+                    {s.label} <span className="pba-nav-flecha" aria-hidden="true">▾</span>
+                  </button>
+                  <ul id={`menu-${s.id}`} className="pba-nav-desplegable">
+                    {s.items.map(i => (
+                      <li key={i.to}>
+                        <NavLink to={i.to} onClick={cerrarMenus} className={({ isActive }) => `pba-nav-item ${isActive ? 'active' : ''}`}>
+                          {i.label}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
           </nav>
 
           <div className="pba-nav-right">
             <div className="pba-user-badge">
               <span className="pba-user-name">{user?.nombre}</span>
-              <div className="pba-user-roles">
-                {user?.roles.map((r) => (
-                  <span key={r} className="pba-role-pill">
-                    {r}
-                  </span>
-                ))}
-              </div>
+              <span className="pba-user-detalle">
+                {user?.jerarquia ? `${user.jerarquia} · ` : ''}Legajo {user?.legajo ?? user?.email}
+                {user?.roles.map(r => <span key={r} className="pba-role-pill">{r}</span>)}
+              </span>
             </div>
 
-            <button
-              onClick={handleLogout}
-              className="pba-logout-btn"
-              title="Cerrar sesión de forma segura"
-            >
+            <button onClick={handleLogout} className="pba-logout-btn" title="Cerrar sesión">
               Salir
             </button>
           </div>
         </div>
       </header>
 
-      {/* Sub-barra de Estado del Sistema */}
-      <div className="pba-subbar">
-        <div className="pba-subbar-inner">
-          <div className="pba-subbar-left">
-            <span className="pba-status-bullet"></span>
-            <span>Sistema Central de Seguridad y Control de Activos</span>
-            <span className="pba-subbar-divider">|</span>
-            <small>Gestión de equipos</small>
-          </div>
-          <div className="pba-subbar-right">
-            <span>
-              {user?.jerarquia ? `${user.jerarquia} · ` : ''}
-              Legajo: <strong>#{user?.legajo || user?.email}</strong>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Área Principal de Contenido (Plantilla Unificada) */}
       <main className="pba-main-content">
         <div className="pba-container">
           <Outlet />
         </div>
       </main>
 
-      {/* Pie Institucional Oficial */}
       <footer className="pba-footer">
         <div className="pba-footer-inner">
           <div className="pba-footer-left">
@@ -176,7 +172,7 @@ export const AppLayout: React.FC = () => {
             <p>Subsecretaría de Tecnologías Aplicadas a la Seguridad</p>
           </div>
           <div className="pba-footer-right">
-            <span>Control de Equipamiento &middot; Arquitectura Segura JWT / RBAC</span>
+            <span>Control de Equipamiento</span>
           </div>
         </div>
       </footer>

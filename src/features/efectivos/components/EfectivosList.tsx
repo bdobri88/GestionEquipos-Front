@@ -7,6 +7,8 @@ import { efectivosService, JERARQUIAS_PBA } from '../services/efectivosService';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
 import type { IEfectivo, IEfectivoCreateDto } from '../../../types/efectivo.types';
 import type { IDependencia } from '../../../types/dependencia.types';
+import { SearchSelect } from '../../../components/common/SearchSelect';
+import { opcionesDependencia } from '../../dependencias/opcionesDependencia';
 import './EfectivosList.css';
 
 export const EfectivosList: React.FC = () => {
@@ -197,20 +199,13 @@ export const EfectivosList: React.FC = () => {
 
           <div className="filtro-select-group">
             <label className="filtro-label">Dependencia:</label>
-            <select
-              className="form-select"
-              value={filtroDependencia}
-              onChange={(e) =>
-                setFiltroDependencia(e.target.value === 'Todas' ? 'Todas' : Number(e.target.value))
-              }
-            >
-              <option value="Todas">Todas las Dependencias</option>
-              {dependencias.map((d) => (
-                <option key={d.idDependencia} value={d.idDependencia}>
-                  {d.nombre}
-                </option>
-              ))}
-            </select>
+            <SearchSelect
+              aria-label="Filtrar por dependencia"
+              value={filtroDependencia === 'Todas' ? '' : String(filtroDependencia)}
+              onChange={(v) => setFiltroDependencia(v === '' ? 'Todas' : Number(v))}
+              options={opcionesDependencia(dependencias)}
+              emptyLabel="Todas las Dependencias"
+            />
           </div>
         </div>
       </div>

@@ -2,6 +2,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { PageHeader } from './PageHeader';
+import { SearchSelect } from './SearchSelect';
+
+/** Desde este largo, los desplegables pasan a tener buscador. */
+const MIN_OPCIONES_BUSCADOR = 12;
 import { parseApiError } from '../../services/errorHandler';
 import './CatalogPage.css';
 import { observacionesService } from '../../features/observaciones/services/observacionesService';
@@ -208,7 +212,9 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
       <label>Estado<select className="form-select" value={status} onChange={e => setStatus(e.target.value)}><option value="todos">Todos</option><option value="activos">Activos</option><option value="inactivos">Inactivos</option></select></label>
       <button className="btn btn-secondary" onClick={() => void reload()} disabled={loading || busy}>Actualizar</button>
     </div>
-    {!!props.filters?.length && <div className="catalog-toolbar glass-card">{props.filters.map(filter => <label key={filter.name}>{filter.label}<select className="form-select" value={filters[filter.name] || ''} onChange={e => setFilters(prev => ({ ...prev, [filter.name]: e.target.value }))}><option value="">Todos</option>{filter.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>)}</div>}
+    {!!props.filters?.length && <div className="catalog-toolbar glass-card">{props.filters.map(filter => <label key={filter.name}>{filter.label}{filter.options.length > MIN_OPCIONES_BUSCADOR
+      ? <SearchSelect value={filters[filter.name] || ''} onChange={v => setFilters(prev => ({ ...prev, [filter.name]: v }))} options={filter.options} emptyLabel="Todos" />
+      : <select className="form-select" value={filters[filter.name] || ''} onChange={e => setFilters(prev => ({ ...prev, [filter.name]: e.target.value }))}><option value="">Todos</option>{filter.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>}</label>)}</div>}
     {notice && <p role="status">{notice}</p>}
     {actionError && <div className="alert alert-error" role="alert">{actionError}</div>}
     {error && <div className="alert alert-error" role="alert">{error} Usá Actualizar para reintentar.</div>}
@@ -248,7 +254,10 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         <fieldset disabled={busy || createdId !== null} style={{ border: 0, padding: 0, margin: 0 }}>
         {props.fields.map(field => <div className="form-group" key={field.name}>
           <label className="form-label" htmlFor={`catalog-${field.name}`}>{field.label}{field.required ? ' *' : ''}</label>
-          {field.type === 'select' ? <select id={`catalog-${field.name}`} className="form-select" required={field.required} value={values[field.name] || ''} onChange={e => setValues(prev => ({ ...prev, [field.name]: e.target.value }))}>
+          {field.type === 'select' && (field.options?.length ?? 0) > MIN_OPCIONES_BUSCADOR ? <SearchSelect id={`catalog-${field.name}`} required={field.required} value={values[field.name] || ''} onChange={v => setValues(prev => ({ ...prev, [field.name]: v }))}
+            options={(field.options ?? []).map(option => ({ ...option, disabled: option.disabled && option.value !== values[field.name] }))}
+            emptyLabel={field.required ? undefined : 'Sin asignar'} />
+          : field.type === 'select' ? <select id={`catalog-${field.name}`} className="form-select" required={field.required} value={values[field.name] || ''} onChange={e => setValues(prev => ({ ...prev, [field.name]: e.target.value }))}>
             <option value="">{field.options?.length ? (field.required ? 'Seleccionar…' : 'Sin asignar') : 'Sin opciones disponibles'}</option>
             {field.options?.map(option => <option key={option.value} value={option.value} disabled={option.disabled && option.value !== values[field.name]}>{option.label}</option>)}
           </select> : field.type === 'textarea' ?

@@ -18,11 +18,23 @@
 .pba-navbar-inner {
   max-width: 1400px;
   margin: 0 auto;
-  padding: 0.65rem 1.5rem;
+  padding: 0.5rem 1.5rem;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 1.5rem;
+}
+
+.pba-nav-left {
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Menú principal: "Inicio" + secciones desplegables */
+.pba-nav {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
 }
 
 .pba-mobile-toggle {
@@ -32,20 +44,29 @@
   color: #ffffff;
   font-size: 1.6rem;
   cursor: pointer;
+  padding: 0.25rem 0.5rem;
 }
 
-/* Enlaces del Menú Central (Como en la barra del screenshot: "Ministerio", "Denuncias", etc.) */
 .pba-nav-center {
-    display: flex;
-    flex-wrap: wrap;
+  display: flex;
   align-items: center;
   gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pba-nav-seccion {
+  position: relative;
 }
 
 .pba-nav-link {
   color: #ffffff;
+  background: none;
+  border: none;
+  font: inherit;
   padding: 0.55rem 0.95rem;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   font-weight: 600;
   border-radius: var(--radius-sm);
   transition: all var(--transition-fast);
@@ -53,9 +74,11 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
+  cursor: pointer;
 }
 
-.pba-nav-link:hover {
+.pba-nav-link:hover,
+.pba-nav-seccion.abierta > .pba-nav-link {
   background-color: rgba(255, 255, 255, 0.15);
   color: #ffffff;
 }
@@ -66,9 +89,54 @@
   color: #ffffff;
 }
 
-.pba-nav-link.disabled {
-  color: rgba(255, 255, 255, 0.45);
-  cursor: not-allowed;
+.pba-nav-flecha {
+  font-size: 0.7rem;
+  opacity: 0.8;
+  transition: transform var(--transition-fast);
+}
+
+.pba-nav-seccion.abierta .pba-nav-flecha {
+  transform: rotate(180deg);
+}
+
+.pba-nav-desplegable {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 210px;
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--bg-card-border, #d4e5ea);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+}
+
+.pba-nav-seccion.abierta .pba-nav-desplegable {
+  display: block;
+}
+
+.pba-nav-item {
+  display: block;
+  padding: 0.55rem 0.8rem;
+  border-radius: 6px;
+  color: var(--text-primary, #1e293b);
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pba-nav-item:hover {
+  background: var(--primary-light, #e4f3f6);
+  color: var(--primary-hover, #005662);
+}
+
+.pba-nav-item.active {
+  background: var(--primary-light, #e4f3f6);
+  color: var(--primary-hover, #005662);
+  font-weight: 700;
 }
 
 /* Panel de Usuario a la Derecha */
@@ -76,6 +144,7 @@
   display: flex;
   align-items: center;
   gap: 1rem;
+  flex-shrink: 0;
 }
 
 .pba-user-badge {
@@ -83,21 +152,26 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 0.15rem;
+  line-height: 1.2;
 }
 
 .pba-user-name {
   color: #ffffff;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   font-weight: 700;
 }
 
-.pba-user-roles {
+.pba-user-detalle {
   display: flex;
-  gap: 0.25rem;
+  align-items: center;
+  gap: 0.4rem;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.72rem;
+  white-space: nowrap;
 }
 
 .pba-role-pill {
-  font-size: 0.65rem;
+  font-size: 0.62rem;
   font-weight: 800;
   background-color: rgba(255, 255, 255, 0.2);
   color: #ffffff;
@@ -123,45 +197,10 @@
   border-color: #ef4444;
 }
 
-/* Sub-barra de Estado del Sistema */
-.pba-subbar {
-  background-color: #e2eff2;
-  border-bottom: 1px solid var(--pba-teal-light);
-  padding: 0.4rem 1.5rem;
-  font-size: 0.78rem;
-  color: var(--pba-teal-dark);
-}
-
-.pba-subbar-inner {
-  max-width: 1400px;
-  margin: 0 auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.pba-subbar-left {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.pba-status-bullet {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: var(--status-operativo);
-  display: inline-block;
-}
-
-.pba-subbar-divider {
-  opacity: 0.4;
-}
-
 /* Área Principal de Contenido */
 .pba-main-content {
   flex: 1;
-  padding: 2.5rem 1.5rem 4rem;
+  padding: 2rem 1.5rem 4rem;
 }
 
 .pba-container {
@@ -198,8 +237,19 @@
   color: rgba(255, 255, 255, 0.75);
 }
 
-/* Responsive */
-@media (max-width: 992px) {
+/* Pantallas angostas: menú hamburguesa con las secciones desplegadas una debajo de la otra */
+@media (max-width: 1100px) {
+  .pba-navbar-inner {
+    gap: 0.75rem;
+  }
+  .pba-nav {
+    justify-content: flex-end;
+    order: 3;
+    flex: 0 0 auto;
+  }
+  .pba-nav-right {
+    margin-left: auto;
+  }
   .pba-mobile-toggle {
     display: block;
   }
@@ -209,15 +259,67 @@
     top: 100%;
     left: 0;
     right: 0;
+    max-height: calc(100vh - 70px);
+    overflow-y: auto;
     background-color: var(--pba-teal-dark);
     flex-direction: column;
-    padding: 1rem;
+    align-items: stretch;
+    padding: 0.75rem 1rem 1rem;
     box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
   }
   .pba-nav-center.open {
     display: flex;
   }
+  .pba-nav-grupo {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.75;
+    cursor: default;
+    pointer-events: none;
+    box-shadow: none !important;
+    background: none !important;
+  }
+  .pba-nav-flecha {
+    display: none;
+  }
+  .pba-nav-desplegable,
+  .pba-nav-seccion.abierta .pba-nav-desplegable {
+    display: block;
+    position: static;
+    min-width: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+  }
+  .pba-nav-item {
+    color: #ffffff;
+    padding: 0.6rem 0.75rem;
+  }
+  .pba-nav-item:hover,
+  .pba-nav-item.active {
+    background: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+  }
+}
+
+@media (max-width: 640px) {
   .pba-user-badge {
+    display: none;
+  }
+}
+
+/* En celulares el logo muestra sólo el escudo y "Gestión de equipos". */
+@media (max-width: 640px) {
+  .pba-navbar-inner {
+    padding: 0.5rem 1rem;
+  }
+  .pba-nav-left .pba-logo-ministerio,
+  .pba-nav-left .pba-logo-gobierno {
     display: none;
   }
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { PageHeader } from '../../../components/common/PageHeader';
+import { SearchSelect } from '../../../components/common/SearchSelect';
 import '../../../components/common/CatalogPage.css';
 import { parseApiError } from '../../../services/errorHandler';
 import { usuariosService } from '../services/usuariosService';
@@ -159,10 +160,9 @@ export function UsuariosList() {
       <form onSubmit={guardar}>
         {target ? <p>{nombre(target)} · Legajo: {target.legajo ?? 'Sin informar'}</p> : <div className="form-group">
           <label className="form-label" htmlFor="usuario-efectivo">Efectivo *</label>
-          <select id="usuario-efectivo" className="form-select" value={idEfectivo} onChange={e => setIdEfectivo(e.target.value)} required disabled={busy}>
-            <option value="">Seleccioná un efectivo</option>
-            {disponibles.map(ef => <option key={ef.idEfectivo} value={ef.idEfectivo}>{ef.legajo} — {ef.apellido}, {ef.nombres}</option>)}
-          </select>
+          <SearchSelect id="usuario-efectivo" value={idEfectivo} onChange={setIdEfectivo} required disabled={busy}
+            placeholder="Buscá por legajo o apellido…"
+            options={disponibles.map(ef => ({ value: String(ef.idEfectivo), label: `${ef.legajo} — ${ef.apellido}, ${ef.nombres}` }))} />
         </div>}
         <div className="form-group"><label className="form-label" htmlFor="usuario-rol">Rol *</label>
           <select id="usuario-rol" className="form-select" value={rol} onChange={e => setRol(e.target.value)} required disabled={busy}><option value="User">Usuario</option><option value="Admin">Administrador</option></select>
