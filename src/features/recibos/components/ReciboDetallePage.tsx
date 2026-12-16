@@ -120,6 +120,8 @@ function Detalle({ id }: { id: number }) {
       <dl className="glass-card recibo-header">
         <div><dt>Tipo</dt><dd>{recibo.codigoTipoRecibo} · {recibo.tipoRecibo}</dd></div>
         {recibo.numeroExterno?.trim() && <div><dt>Recibo manual</dt><dd>{recibo.numeroExterno.trim()}</dd></div>}
+        {recibo.idEvento != null && <div><dt>Evento</dt><dd>{recibo.evento || 'Evento ID ' + recibo.idEvento}</dd></div>}
+        {(recibo.vigenciaDesde || recibo.vigenciaHasta) && <div><dt>Vigencia</dt><dd>{recibo.vigenciaDesde ? new Date(recibo.vigenciaDesde).toLocaleDateString('es-AR') : 'Sin inicio'} – {recibo.vigenciaHasta ? new Date(recibo.vigenciaHasta).toLocaleDateString('es-AR') : 'Sin fin'}</dd></div>}
         <div><dt>Origen</dt><dd>{recibo.dependenciaOrigen || `Dependencia ID ${recibo.idDependenciaOrigen ?? 'sin indicar'}`}</dd></div>
         <div><dt>Destino</dt><dd>{recibo.dependenciaDestino || `Dependencia ID ${recibo.idDependenciaDestino ?? 'sin indicar'}`}</dd></div>
         <div><dt>Entrega</dt><dd>{efectivo(recibo.idEfectivoEntrega, recibo.jerarquiaEfectivoEntrega)}</dd></div>

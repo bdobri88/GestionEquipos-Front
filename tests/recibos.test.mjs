@@ -46,15 +46,17 @@ function serviceFixture(responder) {
   return { service: recibosService, calls, setResponse: value => { response = value; } };
 }
 test('contratos HTTP de creación, consulta, líneas y estados', async () => {
-  const { service, calls } = serviceFixture();
+  const { service, calls, setResponse } = serviceFixture();
   assert.equal(await service.create(valid), 17);
   assert.equal('numeroSistema' in calls[0][2], false);
-  await service.tipos(); await service.get(17); await service.addEquipo(17, 101);
+  setResponse({ success: true, data: [{ idTipoRecibo: 1, codigo: '03' }, { idTipoRecibo: 7, codigo: '07' }, { idTipoRecibo: 8, codigo: '08' }] });
+  assert.deepEqual((await service.tipos()).map(t => t.codigo), ['03']); // 07 y 08 sin transiciones: se ocultan
+  await service.get(17); await service.addEquipo(17, 101);
   await service.removeEquipo(17, 101); await service.enProceso(17, 4); await service.completar(17, 8);
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
     ['post', '/recibos', valid], ['get', '/recibos/tipos'], ['get', '/recibos/17'],
     ['post', '/recibos/17/equipos', { idEquipo: 101 }], ['delete', '/recibos/17/equipos/101'],
-    ['post', '/recibos/17/en-proceso', { idEfectivoEntrega: 4 }], ['post', '/recibos/17/completar', { idEfectivoRecibe: 8 }],
+    ['post', '/recibos/17/en-proceso', { idEfectivoEntrega: 4 }], ['post', '/recibos/17/completar', { idEfectivoRecibe: 8, estadosDestino: [] }],
   ]);
 });
 test('consulta marca, modelo y movimiento desde el recibo sin pedir cada equipo', async () => {

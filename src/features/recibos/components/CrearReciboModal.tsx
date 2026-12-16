@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { recibosService } from '../services/recibosService';
-import { validarRecibo } from '../reciboRules';
+import { validarRecibo, esTipoTemporal } from '../reciboRules';
+import { eventosService } from '../../eventos/services/eventosService';
+import type { IEvento } from '../../../types/evento.types';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
 import { EfectivoPorLegajo } from '../../efectivos/components/EfectivoPorLegajo';
 import { parseApiError } from '../../../services/errorHandler';
@@ -29,14 +31,22 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
   const [destino, setDestino] = useState('');
   const [entrega, setEntrega] = useState<IEfectivo | null>(null);
   const [externo, setExterno] = useState('');
+  const [eventos, setEventos] = useState<IEvento[]>([]);
+  const [evento, setEvento] = useState('');
+  const [vigDesde, setVigDesde] = useState('');
+  const [vigHasta, setVigHasta] = useState('');
+  const temporal = esTipoTemporal(tipos.find(t => String(t.idTipoRecibo) === tipo)?.codigo);
+  const eventoElegido = eventos.find(e => String(e.idEvento) === evento);
+  const eventoTienePeriodo = !!(eventoElegido?.desde && eventoElegido?.hasta);
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
     let active = true;
-    void Promise.allSettled([recibosService.tipos(), dependenciasService.getDependencias()]).then(([t, d]) => {
+    void Promise.allSettled([recibosService.tipos(), dependenciasService.getDependencias(), eventosService.list()]).then(([t, d, ev]) => {
       if (!active) return;
       const errors: string[] = [];
       if (t.status === 'fulfilled') setTipos(t.value); else errors.push('Tipos: ' + parseApiError(t.reason).message);
       if (d.status === 'fulfilled') setDependencias(d.value); else errors.push('Dependencias: ' + parseApiError(d.reason).message);
+      if (ev.status === 'fulfilled') setEventos(ev.value.filter(e => e.activo)); else errors.push('Eventos: ' + parseApiError(ev.reason).message);
       setLoadError(errors.join(' '));
       setLoading(false);
     });
@@ -46,7 +56,10 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (lock.current || loading || loadError) return;
-    const data = { idTipoRecibo: Number(tipo), numeroExterno: externo.trim() || null, idDependenciaOrigen: Number(origen), idDependenciaDestino: Number(destino), idEfectivoEntrega: entrega?.idEfectivo ?? null, equiposIds: equipos.map(e => e.idEquipo) };
+    const data = { idTipoRecibo: Number(tipo), numeroExterno: externo.trim() || null, idDependenciaOrigen: Number(origen), idDependenciaDestino: Number(destino), idEfectivoEntrega: entrega?.idEfectivo ?? null, equiposIds: equipos.map(e => e.idEquipo),
+      ...(temporal ? { idEvento: Number(evento), ...(vigDesde ? { vigenciaDesde: vigDesde } : {}), ...(vigHasta ? { vigenciaHasta: vigHasta } : {}) } : {}) };
+    if (temporal && !evento) { setError('Seleccioná el evento: es obligatorio en préstamos y cargos temporales.'); return; }
+    if (temporal && !eventoTienePeriodo && (!vigDesde || !vigHasta)) { setError('El evento no tiene fechas propias: indicá el período de vigencia.'); return; }
     const validation = validarRecibo(data);
     if (validation) { setError(validation); return; }
     lock.current = true;
@@ -70,6 +83,12 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
         <label>Tipo de recibo *<select className="form-select" required value={tipo} onChange={e => setTipo(e.target.value)}><option value="">Seleccionar…</option>{tipos.map(t => <option key={t.idTipoRecibo} value={t.idTipoRecibo}>{t.codigo} · {t.descripcion}</option>)}</select></label>
         <label>Dependencia de origen *<select className="form-select" required value={origen} onChange={e => setOrigen(e.target.value)}><option value="">Seleccionar…</option>{dependencias.filter(d => d.activo !== false).map(d => <option key={d.idDependencia} value={d.idDependencia}>{d.nombre}</option>)}</select></label>
         <label>Dependencia de destino *<select className="form-select" required value={destino} onChange={e => setDestino(e.target.value)}><option value="">Seleccionar…</option>{dependencias.filter(d => d.activo !== false).map(d => <option key={d.idDependencia} value={d.idDependencia}>{d.nombre}</option>)}</select></label>
+        {temporal && <>
+          <label>Evento *<select className="form-select" required value={evento} onChange={e => setEvento(e.target.value)}><option value="">Seleccionar…</option>{eventos.map(e => <option key={e.idEvento} value={e.idEvento}>{e.descripcion}</option>)}</select></label>
+          {!eventos.length && <p role="alert">No hay eventos activos. Cargá uno en Eventos antes de crear el recibo.</p>}
+          <label>Vigencia desde{eventoTienePeriodo ? ' (opcional: se usa la del evento)' : ' *'}<input className="form-input" type="date" required={!eventoTienePeriodo} value={vigDesde} onChange={e => setVigDesde(e.target.value)} /></label>
+          <label>Vigencia hasta{eventoTienePeriodo ? ' (opcional: se usa la del evento)' : ' *'}<input className="form-input" type="date" required={!eventoTienePeriodo} min={vigDesde || undefined} value={vigHasta} onChange={e => setVigHasta(e.target.value)} /></label>
+        </>}
         <EfectivoPorLegajo label="Efectivo que entrega (opcional al crear)" value={entrega} onChange={setEntrega} disabled={busy || loading || !!loadError} />
         <label>Número externo (opcional)<input className="form-input" value={externo} maxLength={50} onChange={e => setExterno(e.target.value)} /></label>
       </fieldset>

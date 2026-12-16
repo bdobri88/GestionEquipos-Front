@@ -14,6 +14,10 @@ export interface CrearRecibo {
   idDependenciaDestino: number;
   idEfectivoEntrega: number | null;
   equiposIds: number[];
+  /** Sólo para préstamo temporal (02) y cargo temporal (04); en otros tipos la API responde 400. */
+  idEvento?: number;
+  vigenciaDesde?: string;
+  vigenciaHasta?: string;
 }
 export interface ReciboEquipo {
   idEquipo: number;
@@ -46,6 +50,10 @@ export interface ReciboDetalle {
   idEfectivoRecibe: number | null;
   jerarquiaEfectivoRecibe: string | null;
   fechaCreacion: string;
+  idEvento?: number | null;
+  evento?: string | null;
+  vigenciaDesde?: string | null;
+  vigenciaHasta?: string | null;
   equipos: ReciboEquipo[];
 }
 export interface EstadoOpcion { idEstado: number; codigo: string; descripcion: string }
