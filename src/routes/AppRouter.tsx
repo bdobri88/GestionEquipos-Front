@@ -15,8 +15,6 @@ import { RecibosHome } from '../features/recibos/components/RecibosHome';
 import { ReciboDetallePage } from '../features/recibos/components/ReciboDetallePage';
 import { DependenciasList } from '../features/dependencias/components/DependenciasList';
 import { EfectivosList } from '../features/efectivos/components/EfectivosList';
-import { MantenimientosView } from '../features/mantenimientos/MantenimientosView';
-import { SeguridadView } from '../features/admin/SeguridadView';
 import { UnauthorizedView } from '../features/auth/components/UnauthorizedView';
 import { EventosList } from '../features/eventos/components/EventosList';
 import { LocalidadesList } from '../features/localidades/components/LocalidadesList';
@@ -63,26 +61,6 @@ export const AppRouter: React.FC = () => {
         <Route path="/moviles" element={<MovilesList />} />
         <Route path="/moviles/:id/instalacion" element={<InstalacionMovilPage />} />
         <Route path="/modelos-equipo" element={<ModelosEquipoList />} />
-
-        {/* Ruta restringida: Requiere Admin */}
-        <Route
-          path="/mantenimientos"
-          element={
-            <RoleRoute allowedRoles={['Admin']}>
-              <MantenimientosView />
-            </RoleRoute>
-          }
-        />
-
-        {/* Ruta restringida: Solo Administradores */}
-        <Route
-          path="/seguridad"
-          element={
-            <RoleRoute allowedRoles={['Admin']}>
-              <SeguridadView />
-            </RoleRoute>
-          }
-        />
 
         <Route path="/unauthorized" element={<UnauthorizedView />} />
       </Route>

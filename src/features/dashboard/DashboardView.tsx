@@ -1,199 +1,133 @@
-import { contarPorGrupo } from './estadosEquipo';
-import { parseApiError } from '../../services/errorHandler';
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { equiposService } from '../equipos/services/equiposService';
 import { PageHeader } from '../../components/common/PageHeader';
-import type { IEquipo } from '../../types/equipo.types';
+import { parseApiError } from '../../services/errorHandler';
+import { equiposService } from '../equipos/services/equiposService';
+import { movilesService } from '../moviles/services/movilesService';
+import { recibosService } from '../recibos/services/recibosService';
+import { contarPorGrupo } from './estadosEquipo';
+import type { GrupoEstado } from './estadosEquipo';
 import './DashboardView.css';
 
+interface Resumen {
+  equipos: Record<GrupoEstado, number> & { total: number };
+  moviles: number;
+  /** null cuando el rol no puede ver recibos. */
+  recibosAbiertos: number | null;
+}
+
+const ESTADOS: { grupo: GrupoEstado; label: string; descripcion: string; tono: string }[] = [
+  { grupo: 'operativo', label: 'Operativos', descripcion: 'En servicio', tono: 'ok' },
+  { grupo: 'reparacion', label: 'En reparación', descripcion: 'QRT y reparados', tono: 'alerta' },
+  { grupo: 'laboratorio', label: 'En laboratorio', descripcion: 'En revisión técnica', tono: 'info' },
+  { grupo: 'baja', label: 'Bajas', descripcion: 'Fuera de servicio', tono: 'baja' },
+  { grupo: 'otro', label: 'Otros estados', descripcion: 'Disponibles, en trámite, etc.', tono: 'neutro' },
+];
+
 export const DashboardView: React.FC = () => {
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const [equipos, setEquipos] = useState<IEquipo[]>([]);
+  const { user, hasRole } = useAuth();
+  const isAdmin = hasRole(['Admin']);
+  const [resumen, setResumen] = useState<Resumen | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        const data = await equiposService.getEquipos();
-        setEquipos(data);
-      } catch (err) {
-        setError(parseApiError(err).message);
-      } finally {
-        setLoading(false);
-      }
+    let cancelado = false;
+    const contarRecibos = async () => {
+      if (!isAdmin) return null;
+      const [pendientes, enProceso] = await Promise.all([
+        recibosService.list({ estado: 'Pendiente', pageNumber: 1, pageSize: 1 }),
+        recibosService.list({ estado: 'EnProceso', pageNumber: 1, pageSize: 1 }),
+      ]);
+      return pendientes.totalCount + enProceso.totalCount;
     };
-    loadData();
-  }, []);
+    Promise.all([equiposService.list(), movilesService.list(), contarRecibos()])
+      .then(([equipos, moviles, recibosAbiertos]) => {
+        if (cancelado) return;
+        const activos = equipos.filter(e => e.activo !== false);
+        setResumen({
+          equipos: { ...contarPorGrupo(activos), total: activos.length },
+          moviles: moviles.filter(m => m.activo !== false).length,
+          recibosAbiertos,
+        });
+      })
+      .catch(err => { if (!cancelado) setError(parseApiError(err).message); });
+    return () => { cancelado = true; };
+  }, [isAdmin]);
 
-  if (error) return <div className="alert alert-error" role="alert">{error}</div>;
-
-  const total = equipos.length;
-  const porGrupo = contarPorGrupo(equipos);
-  const operativos = porGrupo.operativo;
-  const enMantenimiento = porGrupo.reparacion;
-  const fueraServicio = porGrupo.baja;
-  const enLaboratorio = porGrupo.laboratorio;
-  const handys = equipos.filter((e) => e.tipoInst === 1).length;
-  const bases = equipos.filter((e) => e.tipoInst === 2 || e.tipoInst === 3).length;
-  const porcentajeOperatividad = total > 0 ? Math.round((operativos / total) * 100) : 0;
+  const cargando = !resumen && !error;
+  const valor = (n: number | undefined) => (cargando ? '…' : n ?? 0);
+  const sinEquipos = resumen?.equipos.total === 0;
 
   return (
-    <div className="dashboard-container">
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
-      {/* Encabezado Estándar Institucional */}
+    <div className="inicio">
       <PageHeader
-        title="PANEL DE CONTROL DE RADIOCOMUNICACIÓN POLICIAL"
-        subtitle={`Operador: ${user?.nombre} (${user?.email}) · Parque Activo de Handys y Bases Motorola P25`}
-        actions={
-          <>
-            <button className="btn btn-secondary" onClick={() => navigate('/equipos')}>
-              📻 Ver Grilla de Radios
-            </button>
-            <button className="btn btn-primary" onClick={() => navigate('/equipos')}>
-              + Registrar Handy / Base
-            </button>
-          </>
-        }
+        title="Inicio"
+        subtitle={user?.nombre ? `Hola, ${user.nombre}. Este es el estado actual del inventario.` : 'Estado actual del inventario.'}
       />
 
-      {/* Banners Destacados Estilo Institucional PBA */}
-      <section className="pba-featured-grid">
-        <div className="pba-banner-card">
-          <div className="pba-banner-left">
-            <div>
-              <span className="pba-tag-white">RED DIGITAL APCO P25 FASE II</span>
-              <h3>Flota de Comunicaciones Motorola</h3>
-              <p>
-                Monitoreo de Handys APX 2000/3000, Bases móviles para patrullas XTL 1500 y terminales XTS 2500 en dependencias policiales.
-              </p>
-            </div>
-            <div className="pba-banner-footer-brand">
-              <small>DIRECCIÓN GENERAL DE COMUNICACIONES · MINISTERIO DE SEGURIDAD</small>
-            </div>
-          </div>
-          <div className="pba-banner-right">
-            <div className="metric-highlight">
-              <span className="metric-number">{porcentajeOperatividad}%</span>
-              <span className="metric-text">Operatividad en Frecuencia</span>
-            </div>
-            <button
-              className="btn btn-secondary"
-              style={{ marginTop: '1rem', width: '100%' }}
-              onClick={() => navigate('/equipos')}
-            >
-              Consultar Flota ({total} Unidades)
-            </button>
-          </div>
-        </div>
+      {error && <div className="alert alert-error" role="alert">No se pudo cargar el resumen: {error}</div>}
 
-        <div className="pba-banner-card">
-          <div className="pba-banner-left" style={{ background: 'var(--pba-teal-header)' }}>
-            <div>
-              <span className="pba-tag-white">DISTRIBUCIÓN POR TIPO DE INSTALACIÓN</span>
-              <h3>Handys Portátiles vs Bases Móviles</h3>
-              <p>
-                Control de terminales individuales para oficiales en calle y estaciones fijas/móviles para móviles policiales.
-              </p>
-            </div>
-            <div className="pba-banner-footer-brand">
-              <small>SUBSECRETARÍA DE TECNOLOGÍAS APLICADAS A LA SEGURIDAD</small>
-            </div>
-          </div>
-          <div className="pba-banner-right">
-            <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'center', textAlign: 'center' }}>
-              <div>
-                <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--pba-teal-primary)' }}>
-                  {handys}
-                </div>
-                <small style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 700 }}>
-                  HANDYS (APX/XTS)
-                </small>
-              </div>
-              <div style={{ borderLeft: '1px solid var(--border-subtle)' }}></div>
-              <div>
-                <div style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--pba-teal-dark)' }}>
-                  {bases}
-                </div>
-                <small style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 700 }}>
-                  BASES (XTL 1500)
-                </small>
-              </div>
-            </div>
-            <button
-              className="btn btn-primary"
-              style={{ marginTop: '1rem', width: '100%' }}
-              onClick={() => navigate('/equipos')}
-            >
-              Filtrar por Instalación
-            </button>
-          </div>
-        </div>
+      <section className="inicio-accesos" aria-label="Accesos rápidos">
+        <Link to="/equipos" className="inicio-acceso glass-card">
+          <span className="inicio-acceso-titulo">Buscar equipo</span>
+          <span className="inicio-acceso-texto">Por serie, lector o filtros</span>
+        </Link>
+        {isAdmin && (
+          <Link to="/equipos/seleccion" className="inicio-acceso glass-card">
+            <span className="inicio-acceso-titulo">Nuevo recibo</span>
+            <span className="inicio-acceso-texto">Elegí los equipos a entregar</span>
+          </Link>
+        )}
+        <Link to="/moviles" className="inicio-acceso glass-card">
+          <span className="inicio-acceso-titulo">Instalación en móvil</span>
+          <span className="inicio-acceso-texto">Equipos y componentes de cada móvil</span>
+        </Link>
+        {isAdmin && (
+          <Link to="/movimientos" className="inicio-acceso glass-card">
+            <span className="inicio-acceso-titulo">Historial</span>
+            <span className="inicio-acceso-texto">Movimientos de equipos</span>
+          </Link>
+        )}
       </section>
 
-      {/* Título de Sección estilo Oficial */}
-      <h2 className="section-title-pba">ESTADO TÉCNICO DE EQUIPOS MOTOROLA</h2>
-
-      {/* Tarjetas KPI con Cinta Institucional Inferior */}
-      <section className="pba-kpi-grid">
-        <div className="glass-card pba-stat-card">
-          <div className="stat-card-body">
-            <span className="stat-label">Total Radios Registradas</span>
-            <div className="stat-number">{loading ? '...' : total}</div>
-            <span className="stat-desc">APX 2000, 3000, XTL y XTS</span>
-          </div>
-          <div className="pba-ribbon">
-            <span className="pba-ribbon-icon">📻</span>
-            <span>PARQUE GENERAL DE RADIOCOMUNICACIÓN</span>
-          </div>
+      <h2 className="inicio-seccion">Equipos</h2>
+      {sinEquipos ? (
+        <div className="glass-card inicio-vacio">
+          <p>Todavía no hay equipos cargados.</p>
+          <Link to="/equipos" className="btn btn-primary">Registrar el primer equipo</Link>
         </div>
+      ) : (
+        <section className="inicio-numeros" aria-busy={cargando}>
+          <Link to="/equipos" className="inicio-numero glass-card inicio-total">
+            <span className="inicio-numero-label">Total activos</span>
+            <span className="inicio-numero-valor">{valor(resumen?.equipos.total)}</span>
+            <span className="inicio-numero-desc">Ver inventario</span>
+          </Link>
+          {ESTADOS.map(e => (
+            <Link key={e.grupo} to="/equipos" className={`inicio-numero glass-card tono-${e.tono}`}>
+              <span className="inicio-numero-label">{e.label}</span>
+              <span className="inicio-numero-valor">{valor(resumen?.equipos[e.grupo])}</span>
+              <span className="inicio-numero-desc">{e.descripcion}</span>
+            </Link>
+          ))}
+        </section>
+      )}
 
-        <div className="glass-card pba-stat-card">
-          <div className="stat-card-body">
-            <span className="stat-label">Radios Operativas en Calle</span>
-            <div className="stat-number" style={{ color: 'var(--status-operativo)' }}>
-              {loading ? '...' : operativos}
-            </div>
-            <span className="badge badge-operativo">Transmisión Activa</span>
-          </div>
-          <div className="pba-ribbon">
-            <span className="pba-ribbon-icon">🛡️</span>
-            <span>EN SERVICIO · COMANDO Y PATRULLAS</span>
-          </div>
-        </div>
-
-        <div className="glass-card pba-stat-card">
-          <div className="stat-card-body">
-            <span className="stat-label">En Mantenimiento Técnico</span>
-            <div className="stat-number" style={{ color: 'var(--status-mantenimiento)' }}>
-              {loading ? '...' : enMantenimiento}
-            </div>
-            <span className="badge badge-mantenimiento">Reparación / Repuesto</span>
-          </div>
-          <div className="pba-ribbon">
-            <span className="pba-ribbon-icon">🛠️</span>
-            <span>TALLER CENTRAL DE RADIOS</span>
-          </div>
-        </div>
-
-        <div className="glass-card pba-stat-card">
-          <div className="stat-card-body">
-            <span className="stat-label">Laboratorio / Bajas</span>
-            <div className="stat-number" style={{ color: 'var(--status-revision)' }}>
-              {loading ? '...' : enLaboratorio + fueraServicio}
-            </div>
-            <span className="badge badge-revision">
-              {enLaboratorio} En laboratorio · {fueraServicio} Bajas
-            </span>
-          </div>
-          <div className="pba-ribbon">
-            <span className="pba-ribbon-icon">🔬</span>
-            <span>LABORATORIO DE FRECUENCIAS</span>
-          </div>
-        </div>
+      <h2 className="inicio-seccion">Operación</h2>
+      <section className="inicio-numeros">
+        {isAdmin && (
+          <Link to="/recibos" className="inicio-numero glass-card tono-info">
+            <span className="inicio-numero-label">Recibos abiertos</span>
+            <span className="inicio-numero-valor">{valor(resumen?.recibosAbiertos ?? undefined)}</span>
+            <span className="inicio-numero-desc">Pendientes o en proceso</span>
+          </Link>
+        )}
+        <Link to="/moviles" className="inicio-numero glass-card">
+          <span className="inicio-numero-label">Móviles activos</span>
+          <span className="inicio-numero-valor">{valor(resumen?.moviles)}</span>
+          <span className="inicio-numero-desc">Ver móviles</span>
+        </Link>
       </section>
     </div>
   );

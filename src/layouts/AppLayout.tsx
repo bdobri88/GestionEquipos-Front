@@ -34,7 +34,6 @@ const SECCIONES: SeccionMenu[] = [
       { to: '/movimientos', label: 'Movimientos', soloAdmin: true },
       { to: '/recibos', label: 'Recibos', soloAdmin: true },
       { to: '/eventos', label: 'Eventos' },
-      { to: '/mantenimientos', label: 'Mantenimientos', soloAdmin: true },
     ],
   },
   {
@@ -53,7 +52,6 @@ const SECCIONES: SeccionMenu[] = [
     label: 'Administración',
     items: [
       { to: '/usuarios', label: 'Usuarios', soloAdmin: true },
-      { to: '/seguridad', label: 'Auditoría', soloAdmin: true },
     ],
   },
 ];
@@ -118,7 +116,14 @@ export const AppLayout: React.FC = () => {
                   Inicio
                 </NavLink>
               </li>
-              {secciones.map(s => (
+              {secciones.map(s => s.items.length === 1 ? (
+                // Una sección con un solo ítem no necesita desplegable: va directo.
+                <li key={s.id}>
+                  <NavLink to={s.items[0].to} onClick={cerrarMenus} className={({ isActive }) => `pba-nav-link pba-nav-directo ${isActive ? 'active' : ''}`}>
+                    {s.items[0].label}
+                  </NavLink>
+                </li>
+              ) : (
                 <li key={s.id} className={`pba-nav-seccion ${seccionAbierta === s.id ? 'abierta' : ''}`}>
                   <button
                     type="button"

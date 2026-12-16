@@ -17,6 +17,12 @@ export const movimientosService = {
   if (!data || !Array.isArray(data.items) || !Number.isInteger(data.totalPages)) throw new Error('Respuesta de movimientos inválida.');
   return data;
  },
+ /** Tipos activos ordenados por código, para el filtro del listado. */
+ async tipos() {
+  const data = unwrapResponse<{ idTipoMovimiento: number; codigo: string; descripcion: string }[]>((await apiClient.get('/movimientos/tipos')).data);
+  if (!Array.isArray(data)) throw new Error('Respuesta de tipos de movimiento inválida.');
+  return data;
+ },
  async get(id: number, signal?: AbortSignal) {
   return unwrapResponse<MovimientoDetalle>((await apiClient.get('/movimientos/' + id, { signal })).data);
  }

@@ -4,6 +4,7 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { parseApiError } from '../../services/errorHandler';
 import { movimientosService } from './movimientosService';
 import type { FiltrosMovimientos, PaginaMovimientos } from './movimientosService';
+import { SearchSelect } from '../../components/common/SearchSelect';
 import '../recibos/components/Recibos.css';
 export const fechaMovimiento = (value: string | null) => value ? new Date(value).toLocaleString('es-AR') : 'Sin fecha';
 export function MovimientosPage() {
@@ -14,6 +15,13 @@ export function MovimientosPage() {
  });
  const [result, setResult] = useState<{ consulta: FiltrosMovimientos; data?: PaginaMovimientos; error?: string }>();
  const [validation, setValidation] = useState('');
+ const [tipo, setTipo] = useState('');
+ // null = todavía cargando; [] con error = se cae al campo de texto.
+ const [tipos, setTipos] = useState<{ codigo: string; descripcion: string }[] | null>(null);
+ const [tiposError, setTiposError] = useState(false);
+ useEffect(() => {
+  movimientosService.tipos().then(setTipos).catch(() => { setTipos([]); setTiposError(true); });
+ }, []);
  useEffect(() => {
   const controller = new AbortController();
   void movimientosService.list(consulta, controller.signal).then(data => {
@@ -32,12 +40,16 @@ export function MovimientosPage() {
    const desde = String(values.get('desde') || ''); const hasta = String(values.get('hasta') || '');
    if (desde && hasta && desde > hasta) { setValidation('La fecha hasta debe ser igual o posterior a la fecha desde.'); return; }
    setValidation(''); setConsulta({ pageNumber: 1, pageSize: consulta.pageSize,
-    serie: String(values.get('serie') || '').trim() || undefined, codigoTipo: String(values.get('tipo') || '').trim() || undefined,
+    serie: String(values.get('serie') || '').trim() || undefined, codigoTipo: (tiposError ? String(values.get('tipo') || '') : tipo).trim() || undefined,
     idRecibo: consulta.idRecibo,
     fechaDesde: desde ? desde + 'T00:00:00' : undefined, fechaHasta: hasta ? hasta + 'T23:59:59.9999999' : undefined });
-  }} onReset={() => { setValidation(''); setConsulta({ pageNumber: 1, pageSize: consulta.pageSize }); }}>
+  }} onReset={() => { setValidation(''); setTipo(''); setConsulta({ pageNumber: 1, pageSize: consulta.pageSize }); }}>
    <label>Serie parcial<input className="form-input" name="serie" maxLength={50} /></label>
-   <label>Código de tipo<input className="form-input" name="tipo" maxLength={2} placeholder="Ej.: 03" /></label>
+   {tiposError
+    ? <label>Código de tipo<input className="form-input" name="tipo" maxLength={2} placeholder="Ej.: 03" /></label>
+    : <label>Tipo de movimiento<SearchSelect value={tipo} onChange={setTipo} sort={false} emptyLabel="Todos"
+        placeholder={tipos === null ? 'Cargando tipos…' : 'Todos'} disabled={tipos === null}
+        options={(tipos ?? []).map(t => ({ value: t.codigo, label: `${t.codigo} · ${t.descripcion}` }))} /></label>}
    <label>Desde<input className="form-input" name="desde" type="date" /></label>
    <label>Hasta<input className="form-input" name="hasta" type="date" /></label>
    <button className="btn btn-primary" type="submit">Buscar</button><button className="btn btn-secondary" type="reset">Limpiar filtros</button>
