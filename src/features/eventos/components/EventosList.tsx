@@ -1,5 +1,6 @@
 import { CatalogPage } from '../../../components/common/CatalogPage';
 import { eventosService } from '../services/eventosService';
+import { EquiposEventoButton } from './EquiposEventoButton';
 import type { IEvento } from '../../../types/evento.types';
 
 // Calendar dates must not be shifted by the browser's timezone.
@@ -23,6 +24,7 @@ export function EventosList() {
       { name: 'desde', label: 'Fecha de inicio', type: 'date', required: true },
       { name: 'hasta', label: 'Fecha de finalización (opcional)', type: 'date' },
     ]}
+    extraActions={item => <EquiposEventoButton idEvento={item.idEvento} nombre={item.descripcion} />}
     list={eventosService.list} remove={eventosService.deactivate}
     id={item => item.idEvento} label={item => item.descripcion}
     values={item => ({ descripcion: item?.descripcion || '', desde: calendarDate(item?.desde), hasta: calendarDate(item?.hasta) })}

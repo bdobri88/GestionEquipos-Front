@@ -26,3 +26,17 @@ export interface IEventoUpdateDto {
   hasta?: string | null;
   activo?: boolean;
 }
+
+export interface IEquipoEvento {
+  idEquipo: number;
+  serie: string | null;
+  alias: string | null;
+  idMovimiento: number;
+  idRecibo: number | null;
+  numeroSistemaRecibo: number | null;
+  tipoRecibo: string | null;
+  dependencia: string | null;
+  desde: string;
+  hasta: string;
+  vigenciaVencida: boolean;
+}
