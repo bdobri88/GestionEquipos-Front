@@ -67,7 +67,7 @@ export function MovilesList() {
       { name: 'ni', label: 'NI', type: 'number', min: 1, max: 2147483647 },
       { name: 'dominio', label: 'Dominio', maxLength: 20 },
       { name: 'idModelo', label: 'Modelo', type: 'select', options: modelos.map(m => ({ value: String(m.idModeloMovil), label: `${m.marca} ${m.modelo}${m.activo ? '' : ' (inactivo)'}`, disabled: !m.activo })) },
-      { name: 'idDependencia', label: 'Dependencia', type: 'select', options: dependencias.map(d => ({ value: String(d.idDependencia), label: `${d.nombre}${d.activo === false ? ' (inactiva)' : ''}`, disabled: d.activo === false })) },
+      { name: 'idDependencia', label: 'Dependencia', type: 'select', options: dependencias.map(d => ({ value: String(d.idDependencia), label: `${d.nombre}${d.localidad ? ` (${d.localidad})` : ''}${d.activo === false ? ' (inactiva)' : ''}`, disabled: d.activo === false })) },
       { name: 'estado', label: 'Estado', type: 'select', options: [{ value: 'OPERATIVO', label: 'Operativo' }] },
     ]}
     values={item => ({ numeroPloteado: item?.numeroPloteado ?? '', ro: item?.ro?.toString() ?? '', ni: item?.ni?.toString() ?? '', dominio: item?.dominio ?? '', idModelo: item?.idModelo?.toString() ?? '', idDependencia: item?.idDependencia?.toString() ?? '', estado: item?.estado ?? 'OPERATIVO' })}

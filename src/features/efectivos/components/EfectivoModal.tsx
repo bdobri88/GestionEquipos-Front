@@ -3,6 +3,8 @@ import React, { useState, useEffect } from 'react';
 import type { IEfectivo, IEfectivoCreateDto } from '../../../types/efectivo.types';
 import type { IDependencia } from '../../../types/dependencia.types';
 import { JERARQUIAS_PBA } from '../services/efectivosService';
+import { SearchSelect } from '../../../components/common/SearchSelect';
+import { opcionesDependencia } from '../../dependencias/opcionesDependencia';
 import './EfectivoModal.css';
 
 interface EfectivoModalProps {
@@ -26,7 +28,7 @@ export const EfectivoModal: React.FC<EfectivoModalProps> = ({
     cargo: '',
     apellido: '',
     nombres: '',
-    idDependencia: dependencias[0]?.idDependencia || 0,
+    idDependencia: 0,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +43,7 @@ export const EfectivoModal: React.FC<EfectivoModalProps> = ({
         cargo: efectivoToEdit.cargo || '',
         apellido: efectivoToEdit.apellido || '',
         nombres: efectivoToEdit.nombres || '',
-        idDependencia: Number(efectivoToEdit.idDependencia) || dependencias[0]?.idDependencia || 0,
+        idDependencia: Number(efectivoToEdit.idDependencia) || 0,
       });
     } else {
       setFormData({
@@ -50,7 +52,7 @@ export const EfectivoModal: React.FC<EfectivoModalProps> = ({
         cargo: '',
         apellido: '',
         nombres: '',
-        idDependencia: dependencias[0]?.idDependencia || 0,
+        idDependencia: 0,
       });
     }
     setError(null);
@@ -247,22 +249,15 @@ export const EfectivoModal: React.FC<EfectivoModalProps> = ({
             <label className="form-label" htmlFor="idDependencia">
               Dependencia de Destino / Asignación *
             </label>
-            <select
+            <SearchSelect
               id="idDependencia"
-              name="idDependencia"
-              className="form-select"
-              value={formData.idDependencia}
-              onChange={handleChange}
+              value={formData.idDependencia ? String(formData.idDependencia) : ''}
+              onChange={(v) => setFormData((prev) => ({ ...prev, idDependencia: Number(v) || 0 }))}
+              options={opcionesDependencia(dependencias)}
+              placeholder="Buscá por nombre o localidad…"
               disabled={loading}
               required
-            >
-              <option value="0">Seleccioná una dependencia</option>
-                {dependencias.map((d) => (
-                <option key={d.idDependencia} value={d.idDependencia}>
-                  {d.nombre} {d.localidad ? `(${d.localidad})` : ''}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <div className="modal-actions">

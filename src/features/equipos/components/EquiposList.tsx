@@ -75,7 +75,7 @@ export function EquiposList() {
     } else return await equiposService.create(data);
   }
 
-  const opcionesDependencias = dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.activo === false ? ' (inactiva)' : ''), disabled: d.activo === false }));
+  const opcionesDependencias = dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') + (d.activo === false ? ' (inactiva)' : ''), disabled: d.activo === false }));
   return <CatalogPage<IEquipo>
     belowHeader={<div><Link className="btn btn-primary" to="/equipos/seleccion">Seleccionar varios equipos</Link></div>}
     title="Equipos" singular="equipo" tipoObservaciones="Equipo" removalMode="deactivate"

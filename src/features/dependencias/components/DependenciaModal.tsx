@@ -5,6 +5,8 @@ import React, { useState, useEffect } from 'react';
 import type { IDependencia, IDependenciaCreateDto } from '../../../types/dependencia.types';
 import type { ILocalidad } from '../../../types/localidad.types';
 import { dependenciasService } from '../services/dependenciasService';
+import { SearchSelect } from '../../../components/common/SearchSelect';
+import { opcionesDependencia } from '../opcionesDependencia';
 import './DependenciaModal.css';
 
 interface DependenciaModalProps {
@@ -258,22 +260,15 @@ export const DependenciaModal: React.FC<DependenciaModalProps> = ({
               <label className="form-label" htmlFor="idLocalidad">
                 Localidad & Partido (PBA) *
               </label>
-              <select
+              <SearchSelect
                 id="idLocalidad"
-                name="idLocalidad"
-                className="form-select"
-                value={formData.idLocalidad}
-                onChange={handleChange}
+                value={formData.idLocalidad ? String(formData.idLocalidad) : ''}
+                onChange={(v) => setFormData((prev) => ({ ...prev, idLocalidad: Number(v) || 0 }))}
+                options={localidades.map((loc) => ({ value: String(loc.idLocalidad), label: `${loc.nombre} — (${loc.partido})` }))}
+                placeholder="Buscá una localidad…"
                 disabled={loading}
                 required
-              >
-                <option value="0">Seleccioná una localidad</option>
-                {localidades.map((loc) => (
-                  <option key={loc.idLocalidad} value={loc.idLocalidad}>
-                    {loc.nombre} — ({loc.partido})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div className="form-group flex-1">
@@ -298,23 +293,16 @@ export const DependenciaModal: React.FC<DependenciaModalProps> = ({
             <label className="form-label" htmlFor="idSuperintendencia">
               Superintendencia / Dependencia Superior
             </label>
-            <select
+            <SearchSelect
               id="idSuperintendencia"
-              name="idSuperintendencia"
-              className="form-select"
-              value={formData.idSuperintendencia ?? ''}
-              onChange={handleChange}
+              value={formData.idSuperintendencia != null ? String(formData.idSuperintendencia) : ''}
+              onChange={(v) => setFormData((prev) => ({ ...prev, idSuperintendencia: v === '' ? null : Number(v) }))}
+              options={opcionesDependencia(
+                dependenciasDisponibles.filter((d) => !dependenciaToEdit || d.idDependencia !== dependenciaToEdit.idDependencia),
+              )}
+              emptyLabel="-- Sin dependencia superior (Jefatura Central) --"
               disabled={loading}
-            >
-              <option value="">-- Sin dependencia superior (Jefatura Central) --</option>
-              {dependenciasDisponibles
-                .filter((d) => !dependenciaToEdit || d.idDependencia !== dependenciaToEdit.idDependencia)
-                .map((dep) => (
-                  <option key={dep.idDependencia} value={dep.idDependencia}>
-                    {dep.nombre} {dep.localidad ? `(${dep.localidad})` : ''}
-                  </option>
-                ))}
-            </select>
+            />
           </div>
 
           </fieldset>

@@ -11,6 +11,8 @@ import { parseApiError } from '../../../services/errorHandler';
 import type { IDependencia } from '../../../types/dependencia.types';
 import type { IEfectivo } from '../../../types/efectivo.types';
 import type { TipoRecibo } from '../../../types/recibo.types';
+import { SearchSelect } from '../../../components/common/SearchSelect';
+import { opcionesDependencia } from '../../dependencias/opcionesDependencia';
 import './Recibos.css';
 import '../../../components/common/CatalogPage.css';
 
@@ -81,8 +83,8 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
     <form onSubmit={submit}>
       <fieldset disabled={busy || loading || !!loadError} className="recibo-fields">
         <label>Tipo de recibo *<select className="form-select" required value={tipo} onChange={e => setTipo(e.target.value)}><option value="">Seleccionar…</option>{tipos.map(t => <option key={t.idTipoRecibo} value={t.idTipoRecibo}>{t.codigo} · {t.descripcion}</option>)}</select></label>
-        <label>Dependencia de origen *<select className="form-select" required value={origen} onChange={e => setOrigen(e.target.value)}><option value="">Seleccionar…</option>{dependencias.filter(d => d.activo !== false).map(d => <option key={d.idDependencia} value={d.idDependencia}>{d.nombre}</option>)}</select></label>
-        <label>Dependencia de destino *<select className="form-select" required value={destino} onChange={e => setDestino(e.target.value)}><option value="">Seleccionar…</option>{dependencias.filter(d => d.activo !== false).map(d => <option key={d.idDependencia} value={d.idDependencia}>{d.nombre}</option>)}</select></label>
+        <label>Dependencia de origen *<SearchSelect required value={origen} onChange={setOrigen} options={opcionesDependencia(dependencias.filter(d => d.activo !== false))} /></label>
+        <label>Dependencia de destino *<SearchSelect required value={destino} onChange={setDestino} options={opcionesDependencia(dependencias.filter(d => d.activo !== false))} /></label>
         {temporal && <>
           <label>Evento *<select className="form-select" required value={evento} onChange={e => setEvento(e.target.value)}><option value="">Seleccionar…</option>{eventos.map(e => <option key={e.idEvento} value={e.idEvento}>{e.descripcion}</option>)}</select></label>
           {!eventos.length && <p role="alert">No hay eventos activos. Cargá uno en Eventos antes de crear el recibo.</p>}

@@ -9,6 +9,8 @@ import { parseApiError } from '../../../services/errorHandler';
 import type { IModeloEquipo } from '../../../types/modeloEquipo.types';
 import type { IDependencia } from '../../../types/dependencia.types';
 import type { BusquedaEquipos, EquipoSeleccionable, PaginaEquipos } from '../../../types/seleccionEquipos.types';
+import { SearchSelect } from '../../../components/common/SearchSelect';
+import { opcionesDependencia } from '../../dependencias/opcionesDependencia';
 import './SeleccionEquipos.css';
 import { useAuth } from '../../../context/AuthContext';
 import { CrearReciboModal } from '../../recibos/components/CrearReciboModal';
@@ -115,8 +117,8 @@ export function SeleccionEquipos() {
     <p>La selección se conserva al cambiar filtros o páginas. Usá Preparar recibo para guardar los equipos en un comprobante; los movimientos se aplican al completarlo. Si salís sin crear el recibo, se pierde la selección.</p>
     <form className="glass-card seleccion-filtros" onSubmit={event => { event.preventDefault(); setConsulta({ serie: serie.trim() || undefined, idModelo: modelo ? Number(modelo) : undefined, idDependencia: dependencia ? Number(dependencia) : undefined, pageNumber: 1, pageSize: consulta.pageSize }); }}>
       <label>Serie parcial<input className="form-input" value={serie} maxLength={50} onChange={e => setSerie(e.target.value)} placeholder="Parte de la serie" /></label>
-      <label>Modelo<select className="form-select" value={modelo} onChange={e => setModelo(e.target.value)}><option value="">Todos</option>{modelos.map(m => <option key={m.idModelo} value={m.idModelo}>{m.marca} {m.modelo}</option>)}</select></label>
-      <label>Dependencia (propietario, cargo o custodia)<select className="form-select" value={dependencia} onChange={e => setDependencia(e.target.value)}><option value="">Todas</option>{dependencias.map(d => <option key={d.idDependencia} value={d.idDependencia}>{d.nombre}</option>)}</select></label>
+      <label>Modelo<SearchSelect value={modelo} onChange={setModelo} options={modelos.map(m => ({ value: String(m.idModelo), label: `${m.marca} ${m.modelo}` }))} emptyLabel="Todos" /></label>
+      <label>Dependencia (propietario, cargo o custodia)<SearchSelect value={dependencia} onChange={setDependencia} options={opcionesDependencia(dependencias)} emptyLabel="Todas" /></label>
       <button className="btn btn-primary">Buscar</button>
       <button type="button" className="btn btn-secondary" onClick={() => { setSerie(''); setModelo(''); setDependencia(''); setConsulta({ pageNumber: 1, pageSize: consulta.pageSize }); }}>Limpiar filtros</button>
     </form>
