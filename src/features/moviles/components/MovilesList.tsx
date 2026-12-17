@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CatalogPage } from '../../../components/common/CatalogPage';
-import type { CatalogValues } from '../../../components/common/CatalogPage';
+import type { CatalogColumn, CatalogValues } from '../../../components/common/CatalogPage';
 import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
 import { modelosMovilService } from '../../modelosMovil/services/modelosMovilService';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
@@ -28,6 +28,17 @@ function conMoviles(opciones: { value: string; label: string }[], ids: (number |
   for (const id of ids) if (id != null) cuenta.set(String(id), (cuenta.get(String(id)) ?? 0) + 1);
   return opciones.filter(o => cuenta.has(o.value)).map(o => ({ ...o, label: `${o.label} · ${cuenta.get(o.value)}` }));
 }
+
+const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
+const modeloDe = (item: IMovil) => [item.marcaModelo, item.modelo].filter(Boolean).join(' ');
+
+const COLUMNAS: CatalogColumn<IMovil>[] = [
+  { key: 'movil', label: 'Móvil', className: 'catalog-celda-principal', sortValue: m => m.numeroPloteado, render: m => nombre(m) },
+  { key: 'dominio', label: 'Dominio', className: 'catalog-celda-mono', sortValue: m => m.dominio, render: m => m.dominio || vacio('Sin cargar') },
+  { key: 'ro', label: 'RO', sortValue: m => m.ro ?? null, render: m => m.ro ?? vacio('—') },
+  { key: 'modelo', label: 'Modelo', sortValue: modeloDe, render: m => modeloDe(m) || vacio('Sin asignar') },
+  { key: 'dependencia', label: 'Dependencia', sortValue: m => m.dependenciaNombre, render: m => m.dependenciaNombre || vacio('Sin asignar') },
+];
 
 export function MovilesList() {
   const [modelos, setModelos] = useState<IModeloMovil[]>([]);
@@ -66,6 +77,7 @@ export function MovilesList() {
   }
 
   return <CatalogPage<IMovil>
+    columns={COLUMNAS}
     title="Móviles" singular="móvil" tipoObservaciones="Movil" removalMode="deactivate"
     list={list} remove={movilesService.deactivate} activate={movilesService.activate} save={save}
     id={item => item.id} label={nombre}
