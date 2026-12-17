@@ -1,320 +1,99 @@
-import { useAuth } from '../../../context/AuthContext';
-import { parseApiError } from '../../../services/errorHandler';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { PageHeader } from '../../../components/common/PageHeader';
-import { EfectivoModal } from './EfectivoModal';
+import { useCallback, useRef, useState } from 'react';
+import { CatalogPage } from '../../../components/common/CatalogPage';
+import type { CatalogColumn, CatalogValues } from '../../../components/common/CatalogPage';
 import { efectivosService, JERARQUIAS_PBA } from '../services/efectivosService';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
 import type { IEfectivo, IEfectivoCreateDto } from '../../../types/efectivo.types';
 import type { IDependencia } from '../../../types/dependencia.types';
-import { SearchSelect } from '../../../components/common/SearchSelect';
-import { opcionesDependencia } from '../../dependencias/opcionesDependencia';
-import './EfectivosList.css';
 
-export const EfectivosList: React.FC = () => {
-  const { hasRole } = useAuth();
-  const canModify = hasRole('Admin');
-  const [efectivos, setEfectivos] = useState<IEfectivo[]>([]);
+const nombreCompleto = (ef: IEfectivo) => `${ef.apellido}, ${ef.nombres}`;
+const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
+
+const COLUMNAS: CatalogColumn<IEfectivo>[] = [
+  { key: 'legajo', label: 'Legajo', className: 'catalog-celda-mono', sortValue: ef => ef.legajo, render: ef => ef.legajo },
+  { key: 'nombre', label: 'Apellido y nombres', className: 'catalog-celda-principal', sortValue: nombreCompleto, render: nombreCompleto },
+  { key: 'jerarquia', label: 'Jerarquía', sortValue: ef => ef.jerarquia, render: ef => ef.jerarquia || vacio('Sin cargar') },
+  { key: 'cargo', label: 'Cargo', sortValue: ef => ef.cargo, render: ef => ef.cargo || vacio('Sin cargar') },
+  { key: 'dependencia', label: 'Dependencia', sortValue: ef => ef.dependenciaNombre, render: ef => ef.dependenciaNombre || vacio('Sin asignar') },
+];
+
+/** Solo las opciones que tienen al menos un efectivo, con la cantidad. */
+function conEfectivos(opciones: { value: string; label: string }[], valores: string[]) {
+  const cuenta = new Map<string, number>();
+  for (const v of valores) if (v) cuenta.set(v, (cuenta.get(v) ?? 0) + 1);
+  return opciones.filter(o => cuenta.has(o.value)).map(o => ({ ...o, label: `${o.label} · ${cuenta.get(o.value)}` }));
+}
+
+export function EfectivosList() {
   const [dependencias, setDependencias] = useState<IDependencia[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [busquedaInput, setBusquedaInput] = useState('');
-  const [busqueda, setBusqueda] = useState('');
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [filtroJerarquia, setFiltroJerarquia] = useState<string>('Todas');
-  const [filtroDependencia, setFiltroDependencia] = useState<number | 'Todas'>('Todas');
+  const [cargados, setCargados] = useState<IEfectivo[]>([]);
+  const [ready, setReady] = useState(false);
+  // La reactivación reenvía el registro completo (PUT), así que se busca por id entre los cargados.
+  const porId = useRef(new Map<number, IEfectivo>());
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editTarget, setEditTarget] = useState<IEfectivo | null>(null);
-  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [reactivatingId, setReactivatingId] = useState<number | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
-  };
-
-  const cargarDependencias = useCallback(async () => {
-    try {
-      const data = await dependenciasService.getDependencias();
-      setDependencias(data);
-    } catch {
-      setError('No se pudieron cargar las dependencias.');
-    }
+  const list = useCallback(async () => {
+    setReady(false);
+    const [efectivos, deps] = await Promise.all([efectivosService.getEfectivos(), dependenciasService.getDependencias()]);
+    porId.current = new Map(efectivos.map(ef => [ef.idEfectivo, ef]));
+    setDependencias(deps);
+    setCargados(efectivos);
+    setReady(true);
+    return efectivos;
   }, []);
 
-  const cargarEfectivos = useCallback(async () => {
-    setError(null);
-    setLoading(true);
-    try {
-      const data = await efectivosService.getEfectivos({
-        busqueda,
-        jerarquia: filtroJerarquia,
-        idDependencia: filtroDependencia,
-      });
+  async function save(values: CatalogValues, target: IEfectivo | null, activo: boolean) {
+    if (!ready) throw new Error('Actualizá el listado para cargar las dependencias antes de guardar.');
+    const legajo = Number(values.legajo);
+    if (!Number.isSafeInteger(legajo) || legajo <= 0) throw new Error('El legajo debe ser un número mayor a 0.');
+    const idDependencia = Number(values.idDependencia);
+    if (!idDependencia) throw new Error('Seleccioná la dependencia de destino.');
+    if (idDependencia !== target?.idDependencia && !dependencias.some(d => d.idDependencia === idDependencia && d.activo !== false)) throw new Error('Seleccioná una dependencia activa.');
+    const data: IEfectivoCreateDto = {
+      legajo, idDependencia,
+      jerarquia: values.jerarquia,
+      apellido: values.apellido.trim(),
+      nombres: values.nombres.trim(),
+      cargo: values.cargo.trim(),
+    };
+    if (!data.apellido || !data.nombres) throw new Error('El apellido y los nombres son obligatorios.');
+    if (target) await efectivosService.updateEfectivo(target.idEfectivo, { ...data, idEfectivo: target.idEfectivo, activo });
+    else await efectivosService.createEfectivo(data);
+  }
 
-      // Filtrado cliente como respaldo (por si el backend devuelve sin filtrar)
-      let result = data;
+  async function activate(id: number) {
+    const ef = porId.current.get(id);
+    if (!ef) throw new Error('Actualizá el listado e intentá de nuevo.');
+    await efectivosService.activarEfectivo(id, ef);
+  }
 
-      if (busqueda.trim()) {
-        const q = busqueda.toLowerCase().trim();
-        result = result.filter(
-          (ef) =>
-            ef.apellido.toLowerCase().includes(q) ||
-            ef.nombres.toLowerCase().includes(q) ||
-            ef.jerarquia.toLowerCase().includes(q) ||
-            (ef.cargo || '').toLowerCase().includes(q) ||
-            (ef.dependenciaNombre || '').toLowerCase().includes(q) ||
-            String(ef.legajo).includes(q)
-        );
-      }
+  // Si un efectivo tiene una jerarquía que no está en la lista oficial, se agrega para no perderla al editar.
+  const jerarquias = [...JERARQUIAS_PBA, ...new Set(cargados.map(ef => ef.jerarquia).filter(j => j && !JERARQUIAS_PBA.includes(j)))];
 
-      if (filtroJerarquia && filtroJerarquia !== 'Todas') {
-        result = result.filter((ef) => ef.jerarquia === filtroJerarquia);
-      }
-
-      if (filtroDependencia && filtroDependencia !== 'Todas') {
-        result = result.filter((ef) => ef.idDependencia === filtroDependencia);
-      }
-
-      setEfectivos(result);
-    } finally {
-      setLoading(false);
-    }
-  }, [busqueda, filtroJerarquia, filtroDependencia]);
-
-  useEffect(() => {
-    cargarDependencias();
-  }, [cargarDependencias]);
-
-  useEffect(() => {
-    cargarEfectivos();
-  }, [cargarEfectivos]);
-
-  const handleOpenCreate = () => {
-    if (!canModify) return;
-    setEditTarget(null);
-    setModalOpen(true);
-  };
-
-  const handleOpenEdit = (ef: IEfectivo) => {
-    if (!canModify) return;
-    setEditTarget(ef);
-    setModalOpen(true);
-  };
-
-  const handleModalSubmit = async (dto: IEfectivoCreateDto) => {
-    if (!canModify) throw new Error('No tenés permisos para modificar registros.');
-    if (editTarget) {
-      await efectivosService.updateEfectivo(editTarget.idEfectivo, {
-        ...dto,
-        idEfectivo: editTarget.idEfectivo,
-      });
-      showToast(`Efectivo ${dto.apellido} (Legajo ${dto.legajo}) actualizado.`);
-    } else {
-      await efectivosService.createEfectivo(dto);
-      showToast(`Efectivo ${dto.apellido} (Legajo ${dto.legajo}) registrado exitosamente.`);
-    }
-    await cargarEfectivos();
-  };
-
-  const handleReactivar = async (ef: IEfectivo) => {
-    if (!canModify) throw new Error('No tenés permisos para modificar registros.');
-    setReactivatingId(ef.idEfectivo);
-    try {
-      await efectivosService.activarEfectivo(ef.idEfectivo, ef);
-      await cargarEfectivos();
-      showToast(`Efectivo ${ef.apellido} (Legajo ${ef.legajo}) reactivado con éxito.`);
-    } catch {
-      showToast('Error al reactivar el efectivo policial.');
-    } finally {
-      setReactivatingId(null);
-    }
-  };
-
-  const handleDelete = async (id: number) => {
-    if (!canModify) throw new Error('No tenés permisos para modificar registros.');
-    setDeleting(true);
-    try {
-      await efectivosService.deleteEfectivo(id);
-      setDeleteConfirmId(null);
-      await cargarEfectivos();
-      showToast('Efectivo dado de baja del sistema central.');
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  return (
-    <div className="efectivos-container">
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
-      <PageHeader
-        title="Personal policial"
-        subtitle="Efectivos, jerarquías y dependencia asignada"
-        actions={canModify && (
-          <button className="btn btn-primary" onClick={handleOpenCreate}>
-            Agregar efectivo
-          </button>
-        )}
-      />
-
-      {/* Barra de Filtros */}
-      <div className="glass-card filtros-bar">
-        <div className="filtro-busqueda">
-          <span className="search-icon">🔍</span>
-          <input
-            type="text"
-            className="form-input search-input"
-            placeholder="Buscar por Legajo, Apellido, Nombre, Cargo o Dependencia..."
-            value={busquedaInput}
-            onChange={(e) => {
-              const val = e.target.value;
-              setBusquedaInput(val);
-              if (debounceRef.current) clearTimeout(debounceRef.current);
-              debounceRef.current = setTimeout(() => setBusqueda(val), 350);
-            }}
-          />
-        </div>
-
-        <div className="filtros-selects">
-          <div className="filtro-select-group">
-            <label className="filtro-label">Jerarquía</label>
-            <select
-              className="form-select"
-              value={filtroJerarquia}
-              onChange={(e) => setFiltroJerarquia(e.target.value)}
-            >
-              <option value="Todas">Todas</option>
-              {JERARQUIAS_PBA.map((j) => (
-                <option key={j} value={j}>
-                  {j}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="filtro-select-group">
-            <label className="filtro-label">Dependencia</label>
-            <SearchSelect
-              aria-label="Filtrar por dependencia"
-              value={filtroDependencia === 'Todas' ? '' : String(filtroDependencia)}
-              onChange={(v) => setFiltroDependencia(v === '' ? 'Todas' : Number(v))}
-              options={opcionesDependencia(dependencias)}
-              emptyLabel="Todas"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Tabla de Efectivos */}
-      <div className="glass-card table-wrapper">
-        {loading ? (
-          <div className="table-loading">
-            <div className="spinner"></div>
-            <p>Consultando nómina de efectivos...</p>
-          </div>
-        ) : efectivos.length === 0 ? (
-          <div className="table-empty">
-            <span style={{ fontSize: '2.5rem' }}>👮‍♂️</span>
-            <h3>Ningún efectivo coincide con la búsqueda y los filtros</h3>
-            <p>Probá con otro legajo o apellido, o cambiá la jerarquía o la dependencia.</p>
-            {canModify && <button className="btn btn-primary" onClick={handleOpenCreate}>Agregar efectivo</button>}
-          </div>
-        ) : (
-          <div className="table-responsive">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Legajo</th>
-                  <th>Apellido y Nombres</th>
-                  <th>Jerarquía</th>
-                  <th>Cargo</th>
-                  <th>Dependencia</th>
-                  <th>Estado</th>
-                  <th><span className="sr-only">Acciones</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {efectivos.map((ef) => {
-                  const isActivo = ef.activo !== false;
-                  const depNombre =
-                    ef.dependenciaNombre ||
-                    dependencias.find((d) => d.idDependencia === ef.idDependencia)?.nombre ||
-                    `Dependencia #${ef.idDependencia}`;
-
-                  return (
-                    <tr key={ef.idEfectivo}>
-                      <td data-label="Legajo">
-                        <strong className="codigo-tag">{ef.legajo}</strong>
-                      </td>
-                      <td data-label="Apellido y nombres">
-                        <strong style={{ color: 'var(--text-primary)', fontSize: '0.92rem' }}>
-                          {ef.apellido}, {ef.nombres}
-                        </strong>
-                      </td>
-                      <td data-label="Jerarquía">
-                        <span className="jerarquia-badge">{ef.jerarquia}</span>
-                      </td>
-                      <td data-label="Cargo">
-                        <span style={{ color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
-                          {ef.cargo}
-                        </span>
-                      </td>
-                      <td data-label="Dependencia">
-                        <div className="ubicacion-text">{depNombre}</div>
-                      </td>
-                      <td data-label="Estado">
-                        <span className={`badge ${ef.activo === false ? 'badge-fueraservicio' : 'badge-operativo'}`}>
-                          {ef.activo === false ? 'Inactivo' : 'Activo'}
-                        </span>
-                      </td>
-                      <td className="efectivo-acciones">
-                        {canModify && <div className="efectivo-acciones-fila">
-                          <button className="btn btn-secondary btn-sm" onClick={() => handleOpenEdit(ef)}>Editar</button>
-                          {!isActivo ? (
-                            <button className="catalog-accion-texto" onClick={() => handleReactivar(ef)} disabled={reactivatingId === ef.idEfectivo}>
-                              {reactivatingId === ef.idEfectivo ? 'Dando de alta…' : 'Dar de alta'}
-                            </button>
-                          ) : deleteConfirmId === ef.idEfectivo ? (
-                            <span className="delete-confirm-inline">
-                              <button className="btn btn-danger btn-sm" onClick={() => handleDelete(ef.idEfectivo)} disabled={deleting}>{deleting ? 'Dando de baja…' : 'Confirmar baja'}</button>
-                              <button className="btn btn-secondary btn-sm" onClick={() => setDeleteConfirmId(null)}>Cancelar</button>
-                            </span>
-                          ) : (
-                            <button className="catalog-accion-texto catalog-accion-peligro" onClick={() => setDeleteConfirmId(ef.idEfectivo)}>Dar de baja</button>
-                          )}
-                        </div>}
-                      </td>
-
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Modal de Alta / Edición */}
-      <EfectivoModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onSubmit={handleModalSubmit}
-        efectivoToEdit={editTarget}
-        dependencias={dependencias}
-      />
-
-      {/* Toast de confirmación */}
-      {toastMsg && (
-        <div className="dep-toast">
-          <span>✅</span>
-          <span>{toastMsg}</span>
-        </div>
-      )}
-    </div>
-  );
-};
+  return <CatalogPage<IEfectivo>
+    columns={COLUMNAS}
+    title="Personal policial" subtitle="Efectivos, jerarquías y dependencia asignada"
+    singular="efectivo" removalMode="deactivate"
+    list={list} remove={efectivosService.deleteEfectivo} activate={activate} save={save}
+    id={ef => ef.idEfectivo} label={ef => `${nombreCompleto(ef)} · Legajo ${ef.legajo}`}
+    filters={[
+      { name: 'jerarquia', label: 'Jerarquía', options: conEfectivos(jerarquias.map(j => ({ value: j, label: j })), cargados.map(ef => ef.jerarquia)), value: ef => ef.jerarquia },
+      { name: 'dependencia', label: 'Dependencia', options: conEfectivos(dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') })), cargados.map(ef => String(ef.idDependencia))), value: ef => String(ef.idDependencia) },
+    ]}
+    fields={[
+      { name: 'legajo', label: 'Legajo', type: 'number', min: 1, max: 2147483647, required: true },
+      { name: 'jerarquia', label: 'Jerarquía', type: 'select', required: true, options: jerarquias.map(j => ({ value: j, label: j })) },
+      { name: 'apellido', label: 'Apellido', maxLength: 100, required: true },
+      { name: 'nombres', label: 'Nombres', maxLength: 100, required: true },
+      { name: 'cargo', label: 'Cargo o función', maxLength: 100 },
+      { name: 'idDependencia', label: 'Dependencia', type: 'select', required: true, options: dependencias.map(d => ({ value: String(d.idDependencia), label: `${d.nombre}${d.localidad ? ` (${d.localidad})` : ''}${d.activo === false ? ' (inactiva)' : ''}`, disabled: d.activo === false })) },
+    ]}
+    values={ef => ({ legajo: ef?.legajo?.toString() ?? '', jerarquia: ef?.jerarquia ?? '', apellido: ef?.apellido ?? '', nombres: ef?.nombres ?? '', cargo: ef?.cargo ?? '', idDependencia: ef?.idDependencia?.toString() ?? '' })}
+    searchText={ef => [ef.legajo, ef.apellido, ef.nombres, ef.jerarquia, ef.cargo, ef.dependenciaNombre].join(' ')}
+    details={ef => <>
+      <p><strong>Legajo:</strong> {ef.legajo}</p>
+      <p><strong>Jerarquía:</strong> {ef.jerarquia || 'Sin cargar'}</p>
+      <p><strong>Cargo:</strong> {ef.cargo || 'Sin cargar'}</p>
+      <p><strong>Dependencia:</strong> {ef.dependenciaNombre || 'Sin asignar'}</p>
+    </>}
+  />;
+}
