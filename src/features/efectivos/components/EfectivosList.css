@@ -151,3 +151,19 @@
     flex: 1;
   }
 }
+
+.efectivo-acciones-fila { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; white-space: nowrap; }
+
+/* En celular la tabla pasa a tarjetas: cada dato con su rótulo. */
+@media (max-width: 768px) {
+  .efectivos-container .data-table thead { display: none; }
+  .efectivos-container .data-table,
+  .efectivos-container .data-table tbody,
+  .efectivos-container .data-table tr,
+  .efectivos-container .data-table td { display: block; width: 100%; }
+  .efectivos-container .data-table tr { padding: .9rem 1rem; border-bottom: 1px solid var(--bg-card-border); }
+  .efectivos-container .data-table td { padding: .25rem 0; border: 0; }
+  .efectivos-container .data-table td[data-label]::before { content: attr(data-label); display: block; font-size: .72rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
+  .efectivos-container .efectivo-acciones-fila { justify-content: flex-start; padding-top: .5rem; }
+  .efectivos-container .table-responsive { overflow: visible; }
+}

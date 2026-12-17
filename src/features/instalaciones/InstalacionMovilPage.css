@@ -12,3 +12,20 @@
 .instalacion-scroll { overflow-x: auto; }
 .instalacion-scroll table { border-collapse: collapse; width: 100%; }
 .instalacion-scroll th, .instalacion-scroll td { padding: .65rem; border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: top; }
+
+.instalacion-block h3 { font-size: 1rem; margin: 1.1rem 0 .5rem; color: var(--text-primary); }
+.instalacion-block h2 + h3 { margin-top: .5rem; }
+.instalacion-ayuda { color: var(--text-secondary); }
+.instalacion-resumen { display: grid; gap: .6rem; }
+.instalacion-resumen-estado { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; font-weight: 600; }
+.instalacion-lista { list-style: none; padding: 0 !important; }
+.instalacion-lista li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid var(--bg-card-border); }
+.instalacion-lista li button { margin-left: 0; }
+.instalacion-pestanas { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 2px solid var(--pba-teal-light); margin-bottom: .5rem; }
+.instalacion-pestanas button { background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: .6rem 1rem; font: inherit; font-weight: 600; color: var(--text-secondary); cursor: pointer; }
+.instalacion-pestanas button.activa { color: var(--pba-teal-header); border-bottom-color: var(--pba-teal-header); }
+.instalacion-form label.instalacion-corto { flex: 0 1 140px; min-width: 120px; }
+.instalacion-respaldo { padding-top: 1rem; border-top: 1px dashed var(--bg-card-border); }
+.instalacion-respaldo label:has(textarea) { flex-basis: 100%; }
+.instalacion-plegable summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; color: var(--pba-teal-header); }
+.instalacion-plegable[open] summary { margin-bottom: .5rem; }

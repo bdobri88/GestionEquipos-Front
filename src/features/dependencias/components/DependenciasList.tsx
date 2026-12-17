@@ -17,6 +17,9 @@ export const DependenciasList: React.FC = () => {
   const [busquedaInput, setBusquedaInput] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [nombres, setNombres] = useState<Map<number, string>>(new Map());
+  const [pagina, setPagina] = useState(1);
+  const POR_PAGINA = 24;
   const [modalOpen, setModalOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<IDependencia | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
@@ -34,6 +37,8 @@ export const DependenciasList: React.FC = () => {
     try {
       const data = await dependenciasService.getDependencias(filtros);
       setDependencias(data);
+      if (!filtros?.busqueda) setNombres(new Map(data.map(d => [d.idDependencia, d.nombre])));
+      setPagina(1);
     } catch (err) {
       setError(parseApiError(err).message);
     } finally {
@@ -109,13 +114,13 @@ export const DependenciasList: React.FC = () => {
     <div className="dependencias-container">
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <PageHeader
-        title="ABM DE DEPENDENCIAS POLICIALES"
-        subtitle="Registro y control territorial de Comisarías, Comandos y DDI · Ministerio de Seguridad PBA"
-        actions={
-          <button className="btn btn-primary" disabled={!canModify} onClick={handleOpenCreate}>
-            + Nueva Dependencia
+        title="Dependencias"
+        subtitle="Comisarías, comandos, DDI y demás dependencias policiales"
+        actions={canModify && (
+          <button className="btn btn-primary" onClick={handleOpenCreate}>
+            Agregar dependencia
           </button>
-        }
+        )}
       />
 
       {/* Barra de búsqueda */}
@@ -136,7 +141,7 @@ export const DependenciasList: React.FC = () => {
           />
         </div>
         <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-          {dependencias.length} dependencia{dependencias.length !== 1 ? 's' : ''} registrada{dependencias.length !== 1 ? 's' : ''}
+          {dependencias.length} dependencia{dependencias.length !== 1 ? 's' : ''}
         </div>
       </div>
 
@@ -149,15 +154,14 @@ export const DependenciasList: React.FC = () => {
       ) : dependencias.length === 0 ? (
         <div className="dep-empty">
           <span style={{ fontSize: '2.5rem' }}>🏛️</span>
-          <h3>No se encontraron dependencias</h3>
-          <p>Ajusta los filtros de búsqueda o registra una nueva dependencia.</p>
-          <button className="btn btn-primary" disabled={!canModify} onClick={handleOpenCreate}>
-            + Registrar Primera Dependencia
-          </button>
+          <h3>{busqueda ? 'Ninguna dependencia coincide con la búsqueda' : 'Todavía no hay dependencias cargadas'}</h3>
+          {busqueda
+            ? <button className="btn btn-secondary" onClick={() => { setBusquedaInput(''); setBusqueda(''); }}>Limpiar búsqueda</button>
+            : canModify && <button className="btn btn-primary" onClick={handleOpenCreate}>Agregar dependencia</button>}
         </div>
       ) : (
         <div className="dep-grid">
-          {dependencias.map((dep) => {
+          {dependencias.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map((dep) => {
             const isActivo = dep.activo !== false && dep.estado !== false;
             const direccionDisplay =
               dep.calle && dep.numero
@@ -201,7 +205,7 @@ export const DependenciasList: React.FC = () => {
                     <div className="dep-info-row dep-jurisdiccion">
                       <span className="dep-info-icon">🏛️</span>
                       <span>
-                        {dep.departamentoOJurisdiccion || `Superintendencia ID: #${dep.idSuperintendencia}`}
+                        {dep.departamentoOJurisdiccion || `Superintendencia: ${nombres.get(dep.idSuperintendencia!) ?? 'sin datos'}`}
                       </span>
                     </div>
                   )}
@@ -210,53 +214,36 @@ export const DependenciasList: React.FC = () => {
 
                 <div className="dep-card-actions">
                   <ObservacionesButton tipoEntidad="Dependencia" entidadId={dep.idDependencia} nombre={dep.nombre} />
-                  <button
-                    className="btn btn-secondary"
-                    disabled={!canModify}
-                    onClick={() => handleOpenEdit(dep)}
-                  >
-                    ✏️ Editar
-                  </button>
-
-                  {!isActivo ? (
-                    <button
-                      className="btn btn-success"
-                      onClick={() => handleReactivar(dep)}
-                      disabled={!canModify || reactivatingId === dep.idDependencia}
-                    >
-                      {reactivatingId === dep.idDependencia ? 'Activando...' : '✅ Dar de Alta'}
-                    </button>
-                  ) : deleteConfirmId === dep.idDependencia ? (
-                    <div className="delete-confirm-inline">
-                      <span>¿Confirmar baja?</span>
-                      <button
-                        className="btn btn-danger"
-                        onClick={() => handleDelete(dep.idDependencia)}
-                        disabled={!canModify || deleting}
-                      >
-                        {deleting ? '...' : 'Sí, baja'}
-                      </button>
-                      <button
-                        className="btn btn-secondary"
-                        onClick={() => setDeleteConfirmId(null)}
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      className="btn btn-danger"
-                      disabled={!canModify}
-                      onClick={() => setDeleteConfirmId(dep.idDependencia)}
-                    >
-                      🗑️ Dar de Baja
-                    </button>
-                  )}
+                  {canModify && <button className="btn btn-secondary" onClick={() => handleOpenEdit(dep)}>Editar</button>}
                 </div>
+                {canModify && (
+                  <div className="catalog-acciones-estado">
+                    {!isActivo ? (
+                      <button className="catalog-accion-texto" onClick={() => handleReactivar(dep)} disabled={reactivatingId === dep.idDependencia}>
+                        {reactivatingId === dep.idDependencia ? 'Dando de alta…' : 'Dar de alta'}
+                      </button>
+                    ) : deleteConfirmId === dep.idDependencia ? (
+                      <div className="delete-confirm-inline">
+                        <span>¿Dar de baja «{dep.nombre}»?</span>
+                        <button className="btn btn-danger" onClick={() => handleDelete(dep.idDependencia)} disabled={deleting}>{deleting ? 'Dando de baja…' : 'Confirmar baja'}</button>
+                        <button className="btn btn-secondary" onClick={() => setDeleteConfirmId(null)}>Cancelar</button>
+                      </div>
+                    ) : (
+                      <button className="catalog-accion-texto catalog-accion-peligro" onClick={() => setDeleteConfirmId(dep.idDependencia)}>Dar de baja</button>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
+      )}
+      {!loading && dependencias.length > POR_PAGINA && (
+        <nav className="catalog-paginacion" aria-label="Páginas de dependencias">
+          <button className="btn btn-secondary" disabled={pagina <= 1} onClick={() => { setPagina(pagina - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Anterior</button>
+          <span>Página {pagina} de {Math.ceil(dependencias.length / POR_PAGINA)}</span>
+          <button className="btn btn-secondary" disabled={pagina >= Math.ceil(dependencias.length / POR_PAGINA)} onClick={() => { setPagina(pagina + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Siguiente</button>
+        </nav>
       )}
 
       {/* Modal de Alta / Edición */}

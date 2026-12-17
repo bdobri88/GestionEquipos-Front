@@ -35,6 +35,8 @@ export function InstalacionMovilPage() {
   const [documento, setDocumento] = useState('');
   const [observaciones, setObservaciones] = useState('');
   const [qrtTotal, setQrtTotal] = useState<Record<number, string>>({});
+  const [pestanaElegida, setPestana] = useState<'equipo' | 'componente' | 'retiro'>('equipo');
+  const [accesorioRequisito, setAccesorioRequisito] = useState('');
 
   const cargar = useCallback(async () => {
     if (!Number.isSafeInteger(idMovil) || idMovil <= 0) return;
@@ -97,91 +99,129 @@ export function InstalacionMovilPage() {
   const qrtCantidades = componentesInstalados.map(c => ({ idAccesorio: c.idAccesorio, cantidad: Number(qrtTotal[c.idAccesorio] ?? 0), instalada: c.cantidadInstalada }));
   const qrtSeleccionados = qrtCantidades.filter(c => c.cantidad > 0).map(({ idAccesorio, cantidad }) => ({ idAccesorio, cantidad }));
 
+  const faltantes = datos?.componentes.filter(c => c.cantidadRequerida > c.cantidadInstalada) ?? [];
+  // En la tabla solo los componentes que importan para este móvil: obligatorios o presentes.
+  const componentesRelevantes = datos?.componentes.filter(c => c.cantidadRequerida > 0 || c.cantidadInstalada > 0) ?? [];
+  const hayInstalado = !!datos && (datos.equiposActuales.length > 0 || componentesInstalados.length > 0);
+  // Si se desinstaló todo, la pestaña de retiro desaparece: se vuelve a la primera.
+  const pestana = pestanaElegida === 'retiro' && !hayInstalado ? 'equipo' : pestanaElegida;
+  const docObligatorio = (pestana === 'componente' && accion !== 'accesorio_instalado') || (pestana === 'retiro' && componentesInstalados.length > 0);
+  const estadoTexto = datos?.estado === 'completa' ? 'Completa' : datos?.estado === 'parcial' ? 'Parcial' : 'Sin instalar';
+  const estadoClase = datos?.estado === 'completa' ? 'badge-operativo' : datos?.estado === 'parcial' ? 'badge-revision' : 'badge-fueraservicio';
+
   return <section className="instalacion-page">
     <PageHeader title={datos?.ro != null ? `Instalación del móvil RO ${datos.ro}` : `Instalación del móvil #${idMovil}`}
-      subtitle="Equipos y componentes presentes, faltantes e historial"
+      subtitle="Qué tiene instalado, qué le falta y cómo registrar cambios"
       actions={<Link className="btn btn-secondary" to="/moviles">Volver a móviles</Link>} />
     {error && <p role="alert" className="alert alert-error">{error}</p>}
     {notice && <p role="status" className="alert">{notice}</p>}
     {loading && !datos ? <p>Cargando instalación…</p> : datos && <>
-      <div className="glass-card instalacion-block">
-        <h2>Estado actual: {datos.estado === 'completa' ? 'Completa' : datos.estado === 'parcial' ? 'Parcial' : 'Sin instalar'}</h2>
+      {/* 1. Resumen */}
+      <div className="glass-card instalacion-block instalacion-resumen">
+        <div className="instalacion-resumen-estado"><span className={`badge ${estadoClase}`}>{estadoTexto}</span>
+          <span>{datos.equiposActuales.length} {datos.equiposActuales.length === 1 ? 'equipo' : 'equipos'} · {componentesInstalados.length} {componentesInstalados.length === 1 ? 'tipo de componente' : 'tipos de componentes'}</span></div>
         {datos.instalacionAnteriorSinConciliar && <p role="alert" className="alert alert-error">Hay componentes registrados en el esquema anterior. Verificá y cargá la instalación actual antes de usar este estado como inventario.</p>}
-        <p>La instalación se considera completa cuando hay al menos un equipo y se cumplen todos los componentes obligatorios configurados.</p>
-        {datos.componentes.filter(c => c.cantidadRequerida > c.cantidadInstalada).length > 0 && <p><strong>Faltan:</strong> {datos.componentes.filter(c => c.cantidadRequerida > c.cantidadInstalada).map(c => `${c.nombre} (${c.cantidadRequerida - c.cantidadInstalada})`).join(', ')}</p>}
+        {faltantes.length > 0
+          ? <p><strong>Faltan:</strong> {faltantes.map(c => `${c.nombre} (${c.cantidadRequerida - c.cantidadInstalada})`).join(', ')}</p>
+          : datos.estado !== 'completa' && <p className="instalacion-ayuda">Queda completa con al menos un equipo y todos los componentes obligatorios.</p>}
       </div>
 
-      {datos.idModeloMovil && <div className="glass-card instalacion-block">
-        <h2>Plantilla del modelo{plantilla ? ` · ${plantilla.modelo}` : ''}</h2>
-        {plantilla?.componentes.length ? <>
-          <p>Requisitos preparados: {plantilla.componentes.map(c => `${c.nombre} (${c.cantidadRequerida})`).join(', ')}.</p>
-          <p>Al aplicarla se actualizan las cantidades obligatorias de este móvil; no se instalan equipos ni se mueve stock.</p>
-          {admin && <button className="btn btn-secondary" disabled={busy} onClick={() => void aplicarPlantilla()}>Aplicar plantilla a este móvil</button>}
-        </> : <p>Este modelo todavía no tiene una plantilla configurada.</p>}
-        {admin && <p><Link to={`/modelos-movil/${datos.idModeloMovil}/plantilla-instalacion`}>Editar plantilla del modelo</Link></p>}
-      </div>}
-
+      {/* 2. Lo que tiene instalado */}
       <div className="glass-card instalacion-block">
-        <h2>Equipos instalados</h2>
-        {datos.equiposActuales.length ? <ul>{datos.equiposActuales.map(e => <li key={e.idEquipo}>
-          <strong>{e.serie}</strong> · desde {fecha(e.desde)}
-          {admin && <button className="btn btn-secondary" disabled={busy} onClick={() => void ejecutar(() => ({ accion: 'equipo_retirado', idEquipo: e.idEquipo, idDocumento: doc(false), observaciones: nota() }))}>Retirar</button>}
-        </li>)}</ul> : <p>No hay equipos instalados.</p>}
-        {admin && <form className="instalacion-form" onSubmit={e => enviar(e, () => ({ accion: 'equipo_instalado', idEquipo: numeroPositivo(equipo, 'El equipo'), idDocumento: doc(false), observaciones: nota() }))}>
-          <label>Equipo móvil disponible en custodia de la dependencia<select value={equipo} onChange={e => setEquipo(e.target.value)} required><option value="">Seleccionar equipo</option>{disponibles.map(e => <option key={e.idEquipo} value={e.idEquipo}>{e.serie} · #{e.idEquipo}</option>)}</select></label>
-          <button className="btn btn-primary" disabled={busy || !equipo}>Registrar instalación</button>
-        </form>}
+        <h2>Instalado</h2>
+        <h3>Equipos</h3>
+        {datos.equiposActuales.length ? <ul className="instalacion-lista">{datos.equiposActuales.map(e => <li key={e.idEquipo}>
+          <span><strong>{e.serie}</strong> · desde {fecha(e.desde)}</span>
+          {admin && <button className="catalog-accion-texto catalog-accion-peligro" disabled={busy} onClick={() => {
+            if (!window.confirm(`¿Retirar el equipo ${e.serie} de este móvil?`)) return;
+            void ejecutar(() => ({ accion: 'equipo_retirado', idEquipo: e.idEquipo, idDocumento: doc(false), observaciones: nota() }));
+          }}>Retirar</button>}
+        </li>)}</ul> : <p className="instalacion-ayuda">No tiene equipos instalados.</p>}
+        <h3>Componentes</h3>
+        {componentesRelevantes.length ? <div className="instalacion-scroll"><table><thead><tr><th>Componente</th><th>Obligatorios</th><th>Instalados</th><th>Libres en la dependencia</th><th>Situación</th></tr></thead><tbody>
+          {componentesRelevantes.map(c => <tr key={c.idAccesorio}><td>{c.nombre}</td><td>{c.cantidadRequerida}</td><td>{c.cantidadInstalada}</td><td>{c.cantidadLibreDependencia}</td>
+            <td><span className={`badge ${c.cantidadInstalada < c.cantidadRequerida ? 'badge-fueraservicio' : 'badge-operativo'}`}>{c.cantidadInstalada < c.cantidadRequerida ? 'Faltante' : 'Completo'}</span></td></tr>)}
+        </tbody></table></div> : <p className="instalacion-ayuda">No tiene componentes instalados ni obligatorios configurados.{admin && ' Podés definirlos en «Configuración de la instalación», más abajo.'}</p>}
       </div>
 
-      <div className="glass-card instalacion-block">
-        <h2>Componentes del móvil</h2>
-        <div className="instalacion-scroll"><table><thead><tr><th>Componente</th><th>Obligatorios</th><th>Instalados</th><th>Libres en dependencia</th><th>QRT en centro</th><th>Situación</th></tr></thead><tbody>
-          {datos.componentes.map(c => <tr key={c.idAccesorio}><td>{c.nombre}</td><td>{c.cantidadRequerida}</td><td>{c.cantidadInstalada}</td><td>{c.cantidadLibreDependencia}</td><td>{c.cantidadQrtCentro}</td><td>{c.cantidadInstalada < c.cantidadRequerida ? 'Faltante' : c.cantidadInstalada > 0 ? 'Presente' : 'Opcional ausente'}</td></tr>)}
-        </tbody></table></div>
-        {admin && <>
-          <form className="instalacion-form" onSubmit={e => enviar(e, () => {
-            const n = Number(requerida);
-            if (!Number.isSafeInteger(n) || n < 0) throw new Error('La cantidad obligatoria debe ser un entero no negativo.');
-            return { accion: 'requisito_actualizado', idAccesorio: numeroPositivo(accesorio, 'El componente'), cantidad: n, observaciones: nota() };
-          })}>
-            <label>Componente<select value={accesorio} onChange={e => { setAccesorio(e.target.value); const c = datos.componentes.find(item => item.idAccesorio === Number(e.target.value)); setRequerida(String(c?.cantidadRequerida ?? 0)); }} required><option value="">Seleccionar componente</option>{datos.componentes.map(c => <option key={c.idAccesorio} value={c.idAccesorio}>{c.nombre}</option>)}</select></label>
-            <label>Cantidad obligatoria<input type="number" min="0" step="1" value={requerida} onChange={e => setRequerida(e.target.value)} required /></label>
-            <button className="btn btn-secondary" disabled={busy || !accesorio}>Guardar requisito</button>
-          </form>
-          <form className="instalacion-form" onSubmit={e => enviar(e, () => ({ accion, idAccesorio: numeroPositivo(accesorio, 'El componente'), cantidad: numeroPositivo(cantidad, 'La cantidad'), idDocumento: doc(accion !== 'accesorio_instalado'), observaciones: nota() }))}>
-            <label>Operación<select value={accion} onChange={e => setAccion(e.target.value)}><option value="accesorio_instalado">Instalar desde la dependencia</option><option value="accesorio_retirado">Retirar al centro · disponible</option><option value="accesorio_qrt">Retirar al centro · QRT</option></select></label>
-            <label>Cantidad<input type="number" min="1" step="1" value={cantidad} onChange={e => setCantidad(e.target.value)} required /></label>
-            <button className="btn btn-primary" disabled={busy || !accesorio}>Registrar componente</button>
-          </form>
-        </>}
-      </div>
-
+      {/* 3. Registrar un cambio: una operación a la vez */}
       {admin && <div className="glass-card instalacion-block">
-        <h2>Desinstalación total</h2>
-        <p>Se retiran todos los equipos y componentes. Indicá las unidades QRT; el resto vuelve disponible al centro de despacho.</p>
-        {componentesInstalados.map(c => <label className="instalacion-qrt" key={c.idAccesorio}>{c.nombre} · instaladas: {c.cantidadInstalada}
-          <input type="number" min="0" max={c.cantidadInstalada} step="1" value={qrtTotal[c.idAccesorio] ?? '0'} onChange={e => setQrtTotal({ ...qrtTotal, [c.idAccesorio]: e.target.value })} /> QRT
-        </label>)}
-        <button className="btn btn-danger" disabled={busy || (!componentesInstalados.length && !datos.equiposActuales.length)} onClick={() => {
-          if (!window.confirm('¿Registrar la desinstalación total de este móvil?')) return;
-          void ejecutar(() => {
-          if (qrtCantidades.some(q => !Number.isSafeInteger(q.cantidad) || q.cantidad < 0 || q.cantidad > q.instalada)) throw new Error('Revisá las cantidades QRT.');
-          return { accion: 'desinstalacion_total', componentesQrt: qrtSeleccionados, idDocumento: doc(componentesInstalados.length > 0), observaciones: nota() };
-          });
-        }}>Registrar desinstalación total</button>
+        <h2>Registrar un cambio</h2>
+        <div className="instalacion-pestanas" role="tablist" aria-label="Tipo de operación">
+          {([['equipo', 'Instalar equipo'], ['componente', 'Componentes'], ['retiro', 'Desinstalar todo']] as const)
+            .filter(([clave]) => clave !== 'retiro' || hayInstalado)
+            .map(([clave, texto]) => <button key={clave} type="button" role="tab" aria-selected={pestana === clave} className={pestana === clave ? 'activa' : ''} onClick={() => setPestana(clave)}>{texto}</button>)}
+        </div>
+
+        {pestana === 'equipo' && (disponibles.length
+          ? <form className="instalacion-form" onSubmit={e => enviar(e, () => ({ accion: 'equipo_instalado', idEquipo: numeroPositivo(equipo, 'El equipo'), idDocumento: doc(false), observaciones: nota() }))}>
+              <label>Equipo disponible en la dependencia del móvil<select value={equipo} onChange={e => setEquipo(e.target.value)} required><option value="">Seleccionar equipo</option>{disponibles.map(e => <option key={e.idEquipo} value={e.idEquipo}>{e.serie}</option>)}</select></label>
+              <button className="btn btn-primary" disabled={busy || !equipo}>Instalar equipo</button>
+            </form>
+          : <p className="instalacion-ayuda">No hay equipos móviles disponibles en custodia de la dependencia de este móvil. Primero hay que asignarle uno a esa dependencia desde Equipos.</p>)}
+
+        {pestana === 'componente' && (datos.componentes.length
+          ? <form className="instalacion-form" onSubmit={e => enviar(e, () => ({ accion, idAccesorio: numeroPositivo(accesorio, 'El componente'), cantidad: numeroPositivo(cantidad, 'La cantidad'), idDocumento: doc(accion !== 'accesorio_instalado'), observaciones: nota() }))}>
+              <label>Qué hacer<select value={accion} onChange={e => setAccion(e.target.value)}><option value="accesorio_instalado">Instalar (sale de la dependencia)</option><option value="accesorio_retirado">Retirar al centro · queda disponible</option><option value="accesorio_qrt">Retirar al centro · va a QRT</option></select></label>
+              <label>Componente<select value={accesorio} onChange={e => setAccesorio(e.target.value)} required><option value="">Seleccionar componente</option>{datos.componentes.map(c => <option key={c.idAccesorio} value={c.idAccesorio}>{c.nombre}</option>)}</select></label>
+              <label className="instalacion-corto">Cantidad<input type="number" min="1" step="1" value={cantidad} onChange={e => setCantidad(e.target.value)} required /></label>
+              <button className="btn btn-primary" disabled={busy || !accesorio}>Registrar</button>
+            </form>
+          : <p className="instalacion-ayuda">No hay componentes cargados en Accesorios.</p>)}
+
+        {pestana === 'retiro' && hayInstalado && <div>
+          <p>Se retiran todos los equipos y componentes del móvil. Indicá cuántas unidades van a QRT; el resto vuelve disponible al centro de despacho.</p>
+          {componentesInstalados.map(c => <label className="instalacion-qrt" key={c.idAccesorio}>{c.nombre} · instaladas: {c.cantidadInstalada}
+            <input type="number" min="0" max={c.cantidadInstalada} step="1" value={qrtTotal[c.idAccesorio] ?? '0'} onChange={e => setQrtTotal({ ...qrtTotal, [c.idAccesorio]: e.target.value })} /> a QRT
+          </label>)}
+          <button className="btn btn-danger" disabled={busy} onClick={() => {
+            if (!window.confirm('¿Registrar la desinstalación total de este móvil?')) return;
+            void ejecutar(() => {
+              if (qrtCantidades.some(q => !Number.isSafeInteger(q.cantidad) || q.cantidad < 0 || q.cantidad > q.instalada)) throw new Error('Revisá las cantidades QRT.');
+              return { accion: 'desinstalacion_total', componentesQrt: qrtSeleccionados, idDocumento: doc(componentesInstalados.length > 0), observaciones: nota() };
+            });
+          }}>Desinstalar todo</button>
+        </div>}
+
+        {(pestana !== 'equipo' || disponibles.length > 0) && (pestana !== 'componente' || datos.componentes.length > 0) && <div className="instalacion-form instalacion-respaldo">
+          <DocumentoSelector value={documento} onChange={setDocumento} disabled={busy} required={docObligatorio}
+            label={docObligatorio ? 'Documento de respaldo (obligatorio para retirar componentes)' : 'Documento de respaldo (opcional)'} />
+          <label>Observaciones (opcional)<textarea value={observaciones} maxLength={2000} rows={2} onChange={e => setObservaciones(e.target.value)} /></label>
+        </div>}
       </div>}
 
-      {admin && <div className="glass-card instalacion-block instalacion-form">
-        <DocumentoSelector value={documento} onChange={setDocumento} disabled={busy} label="Documento de respaldo (obligatorio al retirar componentes)" />
-        <label>Observaciones de la próxima operación<textarea value={observaciones} maxLength={2000} onChange={e => setObservaciones(e.target.value)} /></label>
-      </div>}
+      {/* 4. Configuración: se usa poco, queda plegada */}
+      {admin && <details className="glass-card instalacion-block instalacion-plegable">
+        <summary>Configuración de la instalación</summary>
+        {datos.idModeloMovil && <>
+          <h3>Plantilla del modelo{plantilla ? ` · ${plantilla.modelo}` : ''}</h3>
+          {plantilla?.componentes.length ? <>
+            <p>Componentes obligatorios del modelo: {plantilla.componentes.map(c => `${c.nombre} (${c.cantidadRequerida})`).join(', ')}.</p>
+            <p className="instalacion-ayuda">Aplicarla copia esas cantidades a este móvil; no instala equipos ni mueve stock.</p>
+            <button className="btn btn-secondary" disabled={busy} onClick={() => void aplicarPlantilla()}>Aplicar plantilla a este móvil</button>
+          </> : <p className="instalacion-ayuda">Este modelo todavía no tiene una plantilla.</p>}
+          <p><Link to={`/modelos-movil/${datos.idModeloMovil}/plantilla-instalacion`}>Editar la plantilla del modelo</Link></p>
+        </>}
+        <h3>Cantidad obligatoria de un componente en este móvil</h3>
+        <form className="instalacion-form" onSubmit={e => enviar(e, () => {
+          const n = Number(requerida);
+          if (!Number.isSafeInteger(n) || n < 0) throw new Error('La cantidad obligatoria debe ser un entero no negativo.');
+          return { accion: 'requisito_actualizado', idAccesorio: numeroPositivo(accesorioRequisito, 'El componente'), cantidad: n, observaciones: nota() };
+        })}>
+          <label>Componente<select value={accesorioRequisito} onChange={e => { setAccesorioRequisito(e.target.value); const c = datos.componentes.find(item => item.idAccesorio === Number(e.target.value)); setRequerida(String(c?.cantidadRequerida ?? 0)); }} required><option value="">Seleccionar componente</option>{datos.componentes.map(c => <option key={c.idAccesorio} value={c.idAccesorio}>{c.nombre}</option>)}</select></label>
+          <label className="instalacion-corto">Cantidad obligatoria<input type="number" min="0" step="1" value={requerida} onChange={e => setRequerida(e.target.value)} required /></label>
+          <button className="btn btn-secondary" disabled={busy || !accesorioRequisito}>Guardar</button>
+        </form>
+      </details>}
 
-      <div className="glass-card instalacion-block"><h2>Historial de equipos</h2>
-        {datos.historialEquipos.length ? <div className="instalacion-scroll"><table><thead><tr><th>Serie</th><th>Desde</th><th>Hasta</th></tr></thead><tbody>{datos.historialEquipos.map(h => <tr key={h.idHistorialEquipo}><td>{h.serie}</td><td>{fecha(h.desde)}</td><td>{fecha(h.hasta)}</td></tr>)}</tbody></table></div> : <p>Todavía no hay equipos en el historial.</p>}
-      </div>
-      <div className="glass-card instalacion-block"><h2>Operaciones registradas</h2>
-        {datos.eventos.length ? <div className="instalacion-scroll"><table><thead><tr><th>Fecha</th><th>Operación</th><th>Elemento</th><th>Cantidad</th><th>Destino</th><th>Documento</th><th>Responsable</th><th>Observaciones</th></tr></thead><tbody>{datos.eventos.map(ev => <tr key={ev.idEvento}><td>{fecha(ev.fecha)}</td><td>{accionNombre[ev.accion] || ev.accion}</td><td>{ev.idEquipo ? `Equipo #${ev.idEquipo}` : ev.idAccesorio ? datos.componentes.find(c => c.idAccesorio === ev.idAccesorio)?.nombre || `Accesorio #${ev.idAccesorio}` : '—'}</td><td>{ev.cantidad}</td><td>{ev.idDependenciaDestino ? `Centro #${ev.idDependenciaDestino}` : '—'}</td><td>{ev.idDocumento ?? '—'}</td><td>#{ev.creadoPor}</td><td>{ev.observaciones || '—'}</td></tr>)}</tbody></table></div> : <p>Todavía no hay operaciones.</p>}
-      </div>
+      {/* 5. Historial, plegado */}
+      <details className="glass-card instalacion-block instalacion-plegable">
+        <summary>Historial ({datos.historialEquipos.length} {datos.historialEquipos.length === 1 ? 'equipo' : 'equipos'}, {datos.eventos.length} {datos.eventos.length === 1 ? 'operación' : 'operaciones'})</summary>
+        <h3>Equipos que pasaron por el móvil</h3>
+        {datos.historialEquipos.length ? <div className="instalacion-scroll"><table><thead><tr><th>Serie</th><th>Desde</th><th>Hasta</th></tr></thead><tbody>{datos.historialEquipos.map(h => <tr key={h.idHistorialEquipo}><td>{h.serie}</td><td>{fecha(h.desde)}</td><td>{fecha(h.hasta)}</td></tr>)}</tbody></table></div> : <p className="instalacion-ayuda">Todavía no hay equipos en el historial.</p>}
+        <h3>Operaciones registradas</h3>
+        {datos.eventos.length ? <div className="instalacion-scroll"><table><thead><tr><th>Fecha</th><th>Operación</th><th>Elemento</th><th>Cantidad</th><th>Destino</th><th>Documento</th><th>Responsable</th><th>Observaciones</th></tr></thead><tbody>{datos.eventos.map(ev => <tr key={ev.idEvento}><td>{fecha(ev.fecha)}</td><td>{accionNombre[ev.accion] || ev.accion}</td><td>{ev.idEquipo ? `Equipo #${ev.idEquipo}` : ev.idAccesorio ? datos.componentes.find(c => c.idAccesorio === ev.idAccesorio)?.nombre || `Accesorio #${ev.idAccesorio}` : '—'}</td><td>{ev.cantidad}</td><td>{ev.idDependenciaDestino ? `Centro #${ev.idDependenciaDestino}` : '—'}</td><td>{ev.idDocumento ?? '—'}</td><td>#{ev.creadoPor}</td><td>{ev.observaciones || '—'}</td></tr>)}</tbody></table></div> : <p className="instalacion-ayuda">Todavía no hay operaciones.</p>}
+      </details>
     </>}
   </section>;
 }

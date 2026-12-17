@@ -60,8 +60,9 @@ export function AccesoriosList() {
  }
  return <>
  {qrtNotice && <p role="status" className="alert">{qrtNotice}</p>}
-  {hasRole('Admin') && <TiposAccesorioAdmin onChanged={() => setReloadKey(value => value + 1)} />}
+
  <CatalogPage<Accesorio> key={reloadKey} title="Accesorios" singular="accesorio" list={list}
+  headerActions={hasRole('Admin') && <TiposAccesorioAdmin onChanged={() => setReloadKey(value => value + 1)} />}
   removalMode="deactivate" remove={accesoriosService.deactivate} canEdit={a => a.activo} showActiveField={false}
   deactivationHint="Se conservarán las cantidades, asociaciones e historial. Esta baja afecta al catálogo, no a las unidades del stock. No se podrá editar ni reactivar el accesorio."
   formReady={ready && tipos.length > 0} formLoadError={error}

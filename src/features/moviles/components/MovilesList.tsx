@@ -22,10 +22,18 @@ function numero(value: string, label: string): number | null {
   return result;
 }
 
+/** Solo las opciones que tienen al menos un móvil, con la cantidad entre paréntesis. */
+function conMoviles(opciones: { value: string; label: string }[], ids: (number | null | undefined)[]) {
+  const cuenta = new Map<string, number>();
+  for (const id of ids) if (id != null) cuenta.set(String(id), (cuenta.get(String(id)) ?? 0) + 1);
+  return opciones.filter(o => cuenta.has(o.value)).map(o => ({ ...o, label: `${o.label} · ${cuenta.get(o.value)}` }));
+}
+
 export function MovilesList() {
   const [modelos, setModelos] = useState<IModeloMovil[]>([]);
   const [dependencias, setDependencias] = useState<IDependencia[]>([]);
   const [ready, setReady] = useState(false);
+  const [cargados, setCargados] = useState<IMovil[]>([]);
   const list = useCallback(async () => {
     setReady(false);
     const [moviles, modelosList, dependenciasList] = await Promise.all([
@@ -33,6 +41,7 @@ export function MovilesList() {
     ]);
     setModelos(modelosList);
     setDependencias(dependenciasList);
+    setCargados(moviles);
     setReady(true);
     return moviles;
   }, []);
@@ -60,6 +69,10 @@ export function MovilesList() {
     title="Móviles" singular="móvil" tipoObservaciones="Movil" removalMode="deactivate"
     list={list} remove={movilesService.deactivate} activate={movilesService.activate} save={save}
     id={item => item.id} label={nombre}
+    filters={[
+      { name: 'dependencia', label: 'Dependencia', options: conMoviles(dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') })), cargados.map(m => m.idDependencia)), value: item => String(item.idDependencia ?? '') },
+      { name: 'modelo', label: 'Modelo', options: conMoviles(modelos.map(m => ({ value: String(m.idModeloMovil), label: `${m.marca} ${m.modelo}` })), cargados.map(m => m.idModelo)), value: item => String(item.idModelo ?? '') },
+    ]}
     formHint="El número ploteado identifica lo que figura en el móvil y puede diferir de RO o NI. RO y NI son opcionales."
     fields={[
       { name: 'numeroPloteado', label: 'Número ploteado', maxLength: 30 },

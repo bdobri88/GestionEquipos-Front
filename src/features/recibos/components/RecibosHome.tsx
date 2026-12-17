@@ -36,7 +36,7 @@ export function RecibosHome() {
   const error = !loading ? result?.error : undefined;
 
   return <section className="recibos-page">
-    <PageHeader title="Recibos" subtitle="Preparación y seguimiento de entregas de equipos" actions={<Link className="btn btn-primary" to="/equipos/seleccion">Seleccionar equipos para un recibo</Link>} />
+    <PageHeader title="Recibos" subtitle="Preparación y seguimiento de entregas de equipos" actions={<Link className="btn btn-primary" to="/equipos/seleccion">Nuevo recibo</Link>} />
     <div className="glass-card recibo-block recibo-inline">
       <label>Estado<select className="form-select" value={consulta.estado || ''} onChange={e => setConsulta({ ...consulta, estado: (e.target.value || undefined) as EstadoRecibo | undefined, pageNumber: 1 })}><option value="">Todos</option>{Object.entries(estadosRecibo).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label>Tipo<select className="form-select" value={consulta.idTipoRecibo || ''} onChange={e => setConsulta({ ...consulta, idTipoRecibo: e.target.value ? Number(e.target.value) : undefined, pageNumber: 1 })}><option value="">Todos</option>{tipos.map(t => <option key={t.idTipoRecibo} value={t.idTipoRecibo}>{t.codigo} · {t.descripcion}</option>)}</select></label>
@@ -49,14 +49,14 @@ export function RecibosHome() {
       <div className="glass-card recibo-block recibo-table">
         {pagina.items.length ? <table><thead><tr><th>Número interno</th><th>Recibo manual</th><th>Fecha</th><th>Tipo</th><th>Origen</th><th>Destino</th><th>Estado</th><th>Equipos</th><th>Detalle</th></tr></thead><tbody>
           {pagina.items.map(r => <tr key={r.idRecibo}><td>{r.numeroSistema}</td><td>{r.numeroExterno?.trim() || '—'}</td><td>{new Date(r.fechaCreacion).toLocaleString('es-AR')}</td><td>{r.codigoTipoRecibo} · {r.tipoRecibo}</td><td>{r.dependenciaOrigen || 'Sin indicar'}</td><td>{r.dependenciaDestino || 'Sin indicar'}</td><td><span className={'badge ' + (r.estado === 'Completado' ? 'badge-operativo' : 'badge-revision')}>{estadosRecibo[r.estado] || r.estado}</span></td><td>{r.cantidadEquipos}</td><td><Link className="btn btn-secondary" aria-label={'Ver recibo ' + r.numeroSistema} to={'/recibos/' + r.idRecibo}>Ver recibo</Link></td></tr>)}
-        </tbody></table> : <p>No hay recibos para los filtros seleccionados.</p>}
+        </tbody></table> : <p className="catalog-empty">{consulta.estado || consulta.idTipoRecibo ? 'Ningún recibo coincide con los filtros elegidos.' : 'Todavía no hay recibos. Para armar uno, usá «Nuevo recibo» y elegí los equipos.'}</p>}
       </div>
-      <nav className="recibo-inline" aria-label="Páginas de recibos">
+      {pagina.totalCount > 10 && <nav className="catalog-paginacion" aria-label="Páginas de recibos">
         <button className="btn btn-secondary" disabled={pagina.pageNumber <= 1} onClick={() => setConsulta({ ...consulta, pageNumber: pagina.pageNumber - 1 })}>Anterior</button>
         <span>Página {pagina.pageNumber} de {Math.max(1, pagina.totalPages)}</span>
         <button className="btn btn-secondary" disabled={pagina.pageNumber >= pagina.totalPages} onClick={() => setConsulta({ ...consulta, pageNumber: pagina.pageNumber + 1 })}>Siguiente</button>
         <label>Por página<select className="form-select" value={consulta.pageSize} onChange={e => setConsulta({ ...consulta, pageNumber: 1, pageSize: Number(e.target.value) })}>{[10, 20, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
-      </nav>
+      </nav>}
     </>}
   </section>;
 }

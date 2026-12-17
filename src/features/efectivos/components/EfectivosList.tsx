@@ -153,13 +153,13 @@ export const EfectivosList: React.FC = () => {
     <div className="efectivos-container">
       {error && <div className="alert alert-error" role="alert">{error}</div>}
       <PageHeader
-        title="NÓMINA DE EFECTIVOS POLICIALES"
-        subtitle="Registro de legajos oficiales, jerarquías y oficiales a cargo del equipamiento tecnológico de la Policía PBA"
-        actions={
-          <button className="btn btn-primary" disabled={!canModify} onClick={handleOpenCreate}>
-            + Nuevo Efectivo Policial
+        title="Personal policial"
+        subtitle="Efectivos, jerarquías y dependencia asignada"
+        actions={canModify && (
+          <button className="btn btn-primary" onClick={handleOpenCreate}>
+            Agregar efectivo
           </button>
-        }
+        )}
       />
 
       {/* Barra de Filtros */}
@@ -182,13 +182,13 @@ export const EfectivosList: React.FC = () => {
 
         <div className="filtros-selects">
           <div className="filtro-select-group">
-            <label className="filtro-label">Jerarquía:</label>
+            <label className="filtro-label">Jerarquía</label>
             <select
               className="form-select"
               value={filtroJerarquia}
               onChange={(e) => setFiltroJerarquia(e.target.value)}
             >
-              <option value="Todas">Todas las Jerarquías</option>
+              <option value="Todas">Todas</option>
               {JERARQUIAS_PBA.map((j) => (
                 <option key={j} value={j}>
                   {j}
@@ -198,13 +198,13 @@ export const EfectivosList: React.FC = () => {
           </div>
 
           <div className="filtro-select-group">
-            <label className="filtro-label">Dependencia:</label>
+            <label className="filtro-label">Dependencia</label>
             <SearchSelect
               aria-label="Filtrar por dependencia"
               value={filtroDependencia === 'Todas' ? '' : String(filtroDependencia)}
               onChange={(v) => setFiltroDependencia(v === '' ? 'Todas' : Number(v))}
               options={opcionesDependencia(dependencias)}
-              emptyLabel="Todas las Dependencias"
+              emptyLabel="Todas"
             />
           </div>
         </div>
@@ -220,24 +220,22 @@ export const EfectivosList: React.FC = () => {
         ) : efectivos.length === 0 ? (
           <div className="table-empty">
             <span style={{ fontSize: '2.5rem' }}>👮‍♂️</span>
-            <h3>No se encontraron efectivos policiales</h3>
-            <p>Ajusta los filtros de búsqueda o da de alta un nuevo legajo.</p>
-            <button className="btn btn-primary" disabled={!canModify} onClick={handleOpenCreate}>
-              + Registrar Primer Efectivo
-            </button>
+            <h3>Ningún efectivo coincide con la búsqueda y los filtros</h3>
+            <p>Probá con otro legajo o apellido, o cambiá la jerarquía o la dependencia.</p>
+            {canModify && <button className="btn btn-primary" onClick={handleOpenCreate}>Agregar efectivo</button>}
           </div>
         ) : (
           <div className="table-responsive">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Legajo / ID</th>
+                  <th>Legajo</th>
                   <th>Apellido y Nombres</th>
-                  <th>Jerarquía Policial</th>
-                  <th>Cargo / Función</th>
-                  <th>Dependencia Asignada</th>
+                  <th>Jerarquía</th>
+                  <th>Cargo</th>
+                  <th>Dependencia</th>
                   <th>Estado</th>
-                  <th>Acciones</th>
+                  <th><span className="sr-only">Acciones</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -250,76 +248,48 @@ export const EfectivosList: React.FC = () => {
 
                   return (
                     <tr key={ef.idEfectivo}>
-                      <td>
-                        <strong className="codigo-tag">Legajo: {ef.legajo}</strong>
-                        <div className="serie-text">ID #{ef.idEfectivo}</div>
+                      <td data-label="Legajo">
+                        <strong className="codigo-tag">{ef.legajo}</strong>
                       </td>
-                      <td>
+                      <td data-label="Apellido y nombres">
                         <strong style={{ color: 'var(--text-primary)', fontSize: '0.92rem' }}>
                           {ef.apellido}, {ef.nombres}
                         </strong>
                       </td>
-                      <td>
+                      <td data-label="Jerarquía">
                         <span className="jerarquia-badge">{ef.jerarquia}</span>
                       </td>
-                      <td>
+                      <td data-label="Cargo">
                         <span style={{ color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
                           {ef.cargo}
                         </span>
                       </td>
-                      <td>
+                      <td data-label="Dependencia">
                         <div className="ubicacion-text">{depNombre}</div>
                       </td>
-                      <td>
+                      <td data-label="Estado">
                         <span className={`badge ${ef.activo === false ? 'badge-fueraservicio' : 'badge-operativo'}`}>
                           {ef.activo === false ? 'Inactivo' : 'Activo'}
                         </span>
                       </td>
-                      <td>
-                        <div style={{ display: 'flex', gap: '0.5rem' }}>
-                          <button
-                            className="btn btn-secondary btn-sm"
-                            disabled={!canModify}
-                            onClick={() => handleOpenEdit(ef)}
-                          >
-                            ✏️ Editar
-                          </button>
-
+                      <td className="efectivo-acciones">
+                        {canModify && <div className="efectivo-acciones-fila">
+                          <button className="btn btn-secondary btn-sm" onClick={() => handleOpenEdit(ef)}>Editar</button>
                           {!isActivo ? (
-                            <button
-                              className="btn btn-success btn-sm"
-                              onClick={() => handleReactivar(ef)}
-                              disabled={!canModify || reactivatingId === ef.idEfectivo}
-                            >
-                              {reactivatingId === ef.idEfectivo ? '...' : '✅ Alta'}
+                            <button className="catalog-accion-texto" onClick={() => handleReactivar(ef)} disabled={reactivatingId === ef.idEfectivo}>
+                              {reactivatingId === ef.idEfectivo ? 'Dando de alta…' : 'Dar de alta'}
                             </button>
                           ) : deleteConfirmId === ef.idEfectivo ? (
-                            <div className="delete-confirm-inline">
-                              <button
-                                className="btn btn-danger btn-sm"
-                                onClick={() => handleDelete(ef.idEfectivo)}
-                                disabled={!canModify || deleting}
-                              >
-                                {deleting ? '...' : 'Sí, baja'}
-                              </button>
-                              <button
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => setDeleteConfirmId(null)}
-                              >
-                                Cancelar
-                              </button>
-                            </div>
+                            <span className="delete-confirm-inline">
+                              <button className="btn btn-danger btn-sm" onClick={() => handleDelete(ef.idEfectivo)} disabled={deleting}>{deleting ? 'Dando de baja…' : 'Confirmar baja'}</button>
+                              <button className="btn btn-secondary btn-sm" onClick={() => setDeleteConfirmId(null)}>Cancelar</button>
+                            </span>
                           ) : (
-                            <button
-                              className="btn btn-danger btn-sm"
-                              disabled={!canModify}
-                              onClick={() => setDeleteConfirmId(ef.idEfectivo)}
-                            >
-                              🗑️ Baja
-                            </button>
+                            <button className="catalog-accion-texto catalog-accion-peligro" onClick={() => setDeleteConfirmId(ef.idEfectivo)}>Dar de baja</button>
                           )}
-                        </div>
+                        </div>}
                       </td>
+
                     </tr>
                   );
                 })}

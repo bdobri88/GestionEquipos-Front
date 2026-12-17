@@ -6,6 +6,9 @@ import { SearchSelect } from './SearchSelect';
 
 /** Desde este largo, los desplegables pasan a tener buscador. */
 const MIN_OPCIONES_BUSCADOR = 12;
+
+/** Sin tildes ni mayúsculas, para que "policia" encuentre "POLICÍA". */
+const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es');
 import { parseApiError } from '../../services/errorHandler';
 import './CatalogPage.css';
 import { observacionesService } from '../../features/observaciones/services/observacionesService';
@@ -46,11 +49,17 @@ interface Props<T> {
   searchText?: (item: T) => string;
   formHint?: string;
   belowHeader?: ReactNode;
+  /** Acciones secundarias de la página, a la izquierda de "Agregar". */
+  headerActions?: ReactNode;
+  subtitle?: string;
   formReady?: boolean;
   formLoadError?: string;
   lookup?: { label: string; field: string; maxLength: number; find: (value: string) => Promise<T | null> };
-  filters?: { name: string; label: string; options: { value: string; label: string }[]; value: (item: T) => string }[];
+  /** Filtros de la barra. `matches` permite que un ítem coincida por más de un campo (por ejemplo, varias dependencias). */
+  filters?: { name: string; label: string; options: { value: string; label: string }[]; value?: (item: T) => string; matches?: (item: T, selected: string) => boolean }[];
 }
+
+const TAMANOS_PAGINA = [12, 24, 48, 96];
 
 export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const { hasRole } = useAuth();
@@ -61,9 +70,18 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
-  const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('todos');
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [query, setQueryState] = useState('');
+  const [status, setStatusState] = useState('activos');
+  const [filters, setFiltersState] = useState<Record<string, string>>({});
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(24);
+  /** Serie escaneada o escrita que no existe: se ofrece registrarla. */
+  const [lookupMissing, setLookupMissing] = useState('');
+  // Cualquier cambio de búsqueda o filtro vuelve a la primera página.
+  const setQuery = (value: string) => { setQueryState(value); setPage(1); setLookupMissing(''); setLookupError(''); };
+  const setStatus = (value: string) => { setStatusState(value); setPage(1); };
+  const setFilter = (name: string, value: string) => { setFiltersState(prev => ({ ...prev, [name]: value })); setPage(1); };
+  const limpiarFiltros = () => { setQueryState(''); setStatusState('activos'); setFiltersState({}); setPage(1); setLookupMissing(''); setLookupError(''); };
   const [target, setTarget] = useState<T | null>(null);
   const [values, setValues] = useState<CatalogValues>({});
   const [activo, setActivo] = useState(true);
@@ -75,7 +93,6 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const deletion = useRef<HTMLDialogElement>(null);
   const request = useRef({ version: 0 });
-  const [lookupValue, setLookupValue] = useState('');
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupError, setLookupError] = useState('');
   const [found, setFound] = useState<T | null>(null);
@@ -121,17 +138,18 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   async function lookup(event: FormEvent) {
     event.preventDefault();
     if (!props.lookup || lookupLock.current || busy) return;
-    const value = lookupValue.trim();
+    const value = query.trim();
     if (!value) { setLookupError('Ingresá o escaneá el número de serie.'); return; }
     lookupLock.current = true;
     setLookupBusy(true);
     setLookupError('');
+    setLookupMissing('');
     try {
       const item = await props.lookup.find(value);
       setFound(item);
       if (item) lookupDialog.current?.showModal();
-      else if (canModify) open(null, { [props.lookup.field]: value });
-      else setLookupError('No se encontró el equipo. Un administrador puede registrarlo.');
+      else if (canModify) setLookupMissing(value);
+      else setLookupError(`No existe un ${props.singular} con la serie «${value}». Un administrador puede registrarlo.`);
     } catch (err) { setLookupError(parseApiError(err).message); }
     finally {
       lookupLock.current = false;
@@ -191,47 +209,84 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
     finally { setBusy(false); }
   }
 
-  const filtered = items.filter(item =>
-    (props.searchText?.(item) ?? Object.values(props.values(item)).join(' ')).toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es')) &&
-    (status === 'todos' || item.activo === (status === 'activos')) &&
-    (props.filters ?? []).every(filter => !filters[filter.name] || filter.value(item) === filters[filter.name])
-  );
+  const terminos = normalizar(query).split(/\s+/).filter(Boolean);
+  const filtrosVisibles = (props.filters ?? []).filter(f => f.options.length > 0);
+  const filtered = items.filter(item => {
+    const texto = normalizar(props.searchText?.(item) ?? Object.values(props.values(item)).join(' '));
+    return terminos.every(t => texto.includes(t)) &&
+      (status === 'todos' || item.activo === (status === 'activos')) &&
+      (props.filters ?? []).every(filter => {
+        const elegido = filters[filter.name];
+        if (!elegido) return true;
+        return filter.matches ? filter.matches(item, elegido) : filter.value?.(item) === elegido;
+      });
+  });
+  const hayFiltros = !!query.trim() || status !== 'activos' || Object.values(filters).some(Boolean);
+  const totalPaginas = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const paginaActual = Math.min(page, totalPaginas);
+  const desde = (paginaActual - 1) * pageSize;
+  const visibles = filtered.slice(desde, desde + pageSize);
+  const irAPagina = (n: number) => { setPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   return <section className="catalog-page">
-    <PageHeader title={props.title} subtitle={`Administración de ${props.title.toLowerCase()}`} actions={
-      <button className="btn btn-primary" onClick={() => open(null)} disabled={busy || !canModify}>Agregar {props.singular}</button>
-    } />
+    <PageHeader title={props.title} subtitle={props.subtitle ?? `Administración de ${props.title.toLowerCase()}`} actions={<>
+      {props.headerActions}
+      {canModify && <button className="btn btn-primary" onClick={() => open(null)} disabled={busy}>Agregar {props.singular}</button>}
+    </>} />
     {props.belowHeader}
-    {props.lookup && <form className="catalog-toolbar glass-card" onSubmit={lookup}>
-      <label>{props.lookup.label}<input ref={lookupInput} className="form-input" value={lookupValue} onChange={e => setLookupValue(e.target.value)} maxLength={props.lookup.maxLength} autoComplete="off" placeholder="Escaneá la serie y presioná Enter" readOnly={lookupBusy} /></label>
-      <button className="btn btn-primary" disabled={lookupBusy || busy}>{lookupBusy ? 'Buscando…' : 'Buscar serie'}</button>
-      {lookupError && <p role="alert">{lookupError}</p>}
-    </form>}
-    <div className="catalog-toolbar glass-card">
-      <label>Buscar<input className="form-input" value={query} onChange={e => setQuery(e.target.value)} placeholder={`Buscar en ${props.title.toLowerCase()}`} /></label>
-      <label>Estado<select className="form-select" value={status} onChange={e => setStatus(e.target.value)}><option value="todos">Todos</option><option value="activos">Activos</option><option value="inactivos">Inactivos</option></select></label>
-      <button className="btn btn-secondary" onClick={() => void reload()} disabled={loading || busy}>Actualizar</button>
-    </div>
-    {!!props.filters?.length && <div className="catalog-toolbar glass-card">{props.filters.map(filter => <label key={filter.name}>{filter.label}{filter.options.length > MIN_OPCIONES_BUSCADOR
-      ? <SearchSelect value={filters[filter.name] || ''} onChange={v => setFilters(prev => ({ ...prev, [filter.name]: v }))} options={filter.options} emptyLabel="Todos" />
-      : <select className="form-select" value={filters[filter.name] || ''} onChange={e => setFilters(prev => ({ ...prev, [filter.name]: e.target.value }))}><option value="">Todos</option>{filter.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>}</label>)}</div>}
+    <form className="catalog-filtros glass-card" role="search" onSubmit={e => { if (props.lookup) void lookup(e); else e.preventDefault(); }}>
+      <div className="catalog-busqueda">
+        <label className="catalog-busqueda-campo">{props.lookup ? 'Buscar o escanear serie' : 'Buscar'}
+          <input ref={lookupInput} type="search" className="form-input" value={query} onChange={e => setQuery(e.target.value)} readOnly={lookupBusy}
+            maxLength={props.lookup?.maxLength} autoComplete="off"
+            placeholder={props.lookup ? 'Escribí para filtrar, o escaneá y presioná Enter' : `Buscar en ${props.title.toLowerCase()}`} />
+        </label>
+        {props.lookup && <button className="btn btn-primary" disabled={lookupBusy || busy}>{lookupBusy ? 'Buscando…' : 'Buscar serie exacta'}</button>}
+      </div>
+      <div className="catalog-filtros-fila">
+        <label>Situación<select className="form-select" value={status} onChange={e => setStatus(e.target.value)}><option value="activos">Activos</option><option value="inactivos">Dados de baja</option><option value="todos">Todos</option></select></label>
+        {filtrosVisibles.map(filter => <label key={filter.name}>{filter.label}{filter.options.length > MIN_OPCIONES_BUSCADOR
+          ? <SearchSelect value={filters[filter.name] || ''} onChange={v => setFilter(filter.name, v)} options={filter.options} emptyLabel="Todos" />
+          : <select className="form-select" value={filters[filter.name] || ''} onChange={e => setFilter(filter.name, e.target.value)}><option value="">Todos</option>{filter.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>}</label>)}
+        <div className="catalog-filtros-botones">
+          {hayFiltros && <button type="button" className="btn btn-secondary" onClick={limpiarFiltros}>Limpiar filtros</button>}
+          <button type="button" className="btn btn-secondary" onClick={() => void reload()} disabled={loading || busy}>Actualizar</button>
+        </div>
+      </div>
+      {lookupError && <div className="alert alert-error" role="alert">{lookupError}</div>}
+      {lookupMissing && <div className="alert catalog-no-existe" role="status">No existe un {props.singular} con la serie «{lookupMissing}».
+        <button type="button" className="btn btn-primary" onClick={() => { open(null, { [props.lookup!.field]: lookupMissing }); setLookupMissing(''); }}>Registrar {props.singular}</button></div>}
+    </form>
     {notice && <p role="status">{notice}</p>}
     {actionError && <div className="alert alert-error" role="alert">{actionError}</div>}
     {error && <div className="alert alert-error" role="alert">{error} Usá Actualizar para reintentar.</div>}
     {loading ? <p role="status">Cargando…</p> : !error && <>
-      <p>{filtered.length} registros</p>
-      {!filtered.length && <p className="glass-card catalog-empty">No hay registros para mostrar.</p>}
-      <div className="catalog-grid">{filtered.map(item => <article className="glass-card catalog-item" key={props.id(item)}>
+      <p className="catalog-conteo" role="status">{filtered.length === 0 ? 'Sin resultados'
+        : filtered.length <= pageSize ? `${filtered.length} ${filtered.length === 1 ? 'registro' : 'registros'}`
+        : `Mostrando ${desde + 1}–${desde + visibles.length} de ${filtered.length} registros`}</p>
+      {!filtered.length && <div className="glass-card catalog-empty">{items.length === 0
+        ? <><p>Todavía no hay {props.title.toLowerCase()} cargados.</p>{canModify && <button className="btn btn-primary" onClick={() => open(null)}>Agregar {props.singular}</button>}</>
+        : <><p>Ningún registro coincide con la búsqueda y los filtros elegidos.</p><button className="btn btn-secondary" onClick={limpiarFiltros}>Limpiar filtros</button></>}</div>}
+      <div className="catalog-grid">{visibles.map(item => <article className="glass-card catalog-item" key={props.id(item)}>
         <h2>{props.label(item)}</h2>
         <span className={`badge ${item.activo ? 'badge-operativo' : 'badge-fueraservicio'}`}>{item.activo ? 'Activo' : 'Inactivo'}</span>
         <div className="catalog-details">{props.details(item)}</div>
         <div className="catalog-actions">
           {props.extraActions?.(item, reload)}
-          <button className="btn btn-secondary" disabled={busy || !canModify || (props.canEdit && !props.canEdit(item))} onClick={() => open(item)}>Editar</button>
-          {!item.activo && props.activate && <button className="btn btn-primary" disabled={busy || !canModify} onClick={() => void activate(item)}><span aria-hidden="true">✅</span> Dar de Alta</button>}
-          {(!deactivates || item.activo) && <button className="btn btn-danger" disabled={busy || !canModify} onClick={() => { setDeleteTarget(item); setFormError(''); setNotice(''); deletion.current?.showModal(); }}>{deactivates ? <><span aria-hidden="true">🗑️</span> Dar de Baja</> : 'Eliminar'}</button>}
+          {canModify && (!props.canEdit || props.canEdit(item)) && <button className="btn btn-secondary" disabled={busy} onClick={() => open(item)}>Editar</button>}
         </div>
+        {/* Alta y baja quedan aparte y discretas: no se confunden con las acciones de todos los días. */}
+        {canModify && ((!item.activo && props.activate) || !deactivates || item.activo) && <div className="catalog-acciones-estado">
+          {!item.activo && props.activate && <button className="catalog-accion-texto" disabled={busy} onClick={() => void activate(item)}>Dar de alta</button>}
+          {(!deactivates || item.activo) && <button className="catalog-accion-texto catalog-accion-peligro" disabled={busy} onClick={() => { setDeleteTarget(item); setFormError(''); setNotice(''); deletion.current?.showModal(); }}>{deactivates ? 'Dar de baja' : 'Eliminar'}</button>}
+        </div>}
       </article>)}</div>
+      {filtered.length > TAMANOS_PAGINA[0] && <nav className="catalog-paginacion" aria-label={`Páginas de ${props.title.toLowerCase()}`}>
+        <button className="btn btn-secondary" disabled={paginaActual <= 1} onClick={() => irAPagina(paginaActual - 1)}>Anterior</button>
+        <span>Página {paginaActual} de {totalPaginas}</span>
+        <button className="btn btn-secondary" disabled={paginaActual >= totalPaginas} onClick={() => irAPagina(paginaActual + 1)}>Siguiente</button>
+        <label>Por página<select className="form-select" value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}>{TAMANOS_PAGINA.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+      </nav>}
     </>}
     <dialog ref={lookupDialog} className="catalog-dialog" aria-labelledby="catalog-found-title" onClose={() => { lookupInput.current?.focus(); lookupInput.current?.select(); }}>
       <h2 id="catalog-found-title">{found && props.label(found)}</h2>

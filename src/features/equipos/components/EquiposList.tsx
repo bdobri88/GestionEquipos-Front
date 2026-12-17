@@ -21,6 +21,7 @@ export function EquiposList() {
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [estados, setEstados] = useState<{ value: string; label: string }[]>([]);
+  const [idsConEquipos, setIdsConEquipos] = useState<Set<number>>(new Set());
   const list = useCallback(async () => {
     setReady(false);
     setLoadError('');
@@ -41,6 +42,7 @@ export function EquiposList() {
     if (dependenciasList.length && !dependenciasList.some(d => d.activo !== false)) problems.push('No hay dependencias activas para registrar equipos.');
     setModelos(modelosList);
     setDependencias(dependenciasList);
+    setIdsConEquipos(new Set(equipos.flatMap(e => [e.idPropietario, e.idCustodia, e.idCargo]).filter((id): id is number => id != null)));
     setEstados(Array.from(new Map(equipos.map(e => [String(e.idEstado), { value: String(e.idEstado), label: e.estado || 'Sin información' }])).values()));
     setTipos([...tiposList, ...equipos.filter((e, i, all) => !tiposList.some(t => t.idTipoInstalacion === e.idTipoInstalacion) && all.findIndex(other => other.idTipoInstalacion === e.idTipoInstalacion) === i)
       .map(e => ({ idTipoInstalacion: e.idTipoInstalacion, descripcion: (e.tipoInstalacion || 'Tipo #' + e.idTipoInstalacion) + ' (inactivo)', disabled: true }))]);
@@ -75,9 +77,12 @@ export function EquiposList() {
     } else return await equiposService.create(data);
   }
 
+  // Para filtrar, solo las dependencias que figuran en algún equipo.
+  const dependenciasConEquipos = dependencias.filter(d => idsConEquipos.has(d.idDependencia))
+    .map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') }));
   const opcionesDependencias = dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') + (d.activo === false ? ' (inactiva)' : ''), disabled: d.activo === false }));
   return <CatalogPage<IEquipo>
-    belowHeader={<div><Link className="btn btn-primary" to="/equipos/seleccion">Seleccionar varios equipos</Link></div>}
+    headerActions={hasRole('Admin') && <Link className="btn btn-secondary" to="/equipos/seleccion">Seleccionar varios para un recibo</Link>}
     title="Equipos" singular="equipo" tipoObservaciones="Equipo" removalMode="deactivate"
     lookup={{ label: 'Número de serie / lectora de código de barras', field: 'serie', maxLength: 50, find: equiposService.findBySerie }}
     formReady={ready} formLoadError={loadError}
@@ -87,6 +92,8 @@ export function EquiposList() {
       { name: 'modelo', label: 'Modelo', options: modelos.map(m => ({ value: String(m.idModelo), label: m.marca + ' ' + m.modelo })), value: item => String(item.idModelo) },
       { name: 'tipo', label: 'Tipo de instalación', options: tipos.map(t => ({ value: String(t.idTipoInstalacion), label: t.descripcion })), value: item => String(item.idTipoInstalacion) },
       { name: 'estado', label: 'Estado del equipo', options: estados, value: item => String(item.idEstado) },
+      { name: 'dependencia', label: 'Dependencia (propietaria, custodia o cargo)', options: dependenciasConEquipos,
+        matches: (item, elegido) => [item.idPropietario, item.idCustodia, item.idCargo].some(id => String(id ?? '') === elegido) },
     ]}
     formHint="Los equipos nuevos se registran como Disponibles. El identificador lógico, la custodia y el cargo, una vez asignados, pueden cambiarse pero por el momento no pueden vaciarse."
     fields={[
