@@ -18,7 +18,7 @@
 .grafico-otros .grafico-etiqueta { color: var(--text-secondary); }
 .grafico-valor { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text-primary); text-align: right; white-space: nowrap; }
 .grafico-valor small { font-weight: 400; color: var(--text-muted); }
-.grafico-enlace { margin-top: auto; font-size: .85rem; font-weight: 600; color: var(--pba-teal-header); text-decoration: none; }
+.grafico-enlace { margin-top: auto; font-size: .85rem; font-weight: 600; color: var(--texto-acento); text-decoration: none; }
 .grafico-enlace:hover { text-decoration: underline; }
 @media (max-width: 480px) {
   .grafico-filas li { grid-template-columns: 1fr auto; }

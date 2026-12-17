@@ -44,6 +44,7 @@
   --text-inverse: #ffffff;
   --text-heading: var(--pba-teal-primary); /* Títulos en el teal característico */
   --texto-teal: var(--pba-teal-dark);      /* Texto teal oscuro (en modo noche se aclara) */
+  --texto-acento: var(--pba-teal-header);  /* Texto de botones secundarios y enlaces (en modo noche se aclara) */
   --surface-secondary: #f8fafc;
 
   /* Bordes, Sombras y Elevación */
@@ -109,6 +110,7 @@
   --text-muted: #8797a1;
   --text-heading: #5fcadb;
   --texto-teal: #7fd6e4;
+  --texto-acento: #5fcadb;
 
   --border-subtle: #2a3e45;
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
