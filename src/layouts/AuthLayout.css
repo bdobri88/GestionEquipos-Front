@@ -26,7 +26,7 @@
 }
 
 .pba-auth-footer {
-  background-color: #ffffff;
+  background-color: var(--bg-surface);
   border-top: 1px solid var(--border-subtle);
   padding: 1.25rem 1.5rem;
   text-align: center;
@@ -39,5 +39,5 @@
 
 .pba-auth-footer span {
   font-weight: 700;
-  color: var(--pba-teal-dark);
+  color: var(--texto-teal);
 }

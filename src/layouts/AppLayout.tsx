@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { PbaLogo } from '../components/common/PbaLogo';
+import { ThemeToggle } from '../components/common/ThemeToggle';
 import './AppLayout.css';
 
 interface ItemMenu {
@@ -156,6 +157,8 @@ export const AppLayout: React.FC = () => {
                 {user?.roles.map(r => <span key={r} className="pba-role-pill">{r}</span>)}
               </span>
             </div>
+
+            <ThemeToggle className="pba-tema-btn" />
 
             <button onClick={handleLogout} className="pba-logout-btn" title="Cerrar sesión">
               Salir

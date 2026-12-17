@@ -13,7 +13,7 @@
   align-items: center;
   gap: 0.75rem;
   color: var(--text-secondary);
-  background: #ffffff;
+  background: var(--bg-surface);
   border: 1px solid var(--bg-card-border);
   border-radius: var(--radius-md);
 }
@@ -87,7 +87,7 @@
 
 .dep-jurisdiccion {
   font-size: 0.8rem;
-  color: var(--pba-teal-dark);
+  color: var(--texto-teal);
   font-weight: 600;
 }
 
@@ -95,7 +95,7 @@
   margin-top: 0.25rem;
   font-size: 0.78rem;
   color: var(--text-muted);
-  background: #f8fafc;
+  background: var(--bg-surface-hover);
   padding: 0.5rem 0.65rem;
   border-radius: var(--radius-sm);
   border-left: 3px solid var(--pba-teal-light);

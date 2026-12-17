@@ -86,10 +86,21 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const [query, setQueryState] = useState('');
   const [status, setStatusState] = useState('activos');
   const [filters, setFiltersState] = useState<Record<string, string>>({});
-  const tabla = !!props.columns?.length;
+  // Con columnas definidas se puede elegir entre lista (tabla) y mosaico (tarjetas); la elección se recuerda.
+  const admiteLista = !!props.columns?.length;
+  const claveVista = `catalogo-vista:${props.title}`;
+  const [vista, setVistaState] = useState<'lista' | 'mosaico'>(() => localStorage.getItem(claveVista) === 'mosaico' ? 'mosaico' : 'lista');
+  const tabla = admiteLista && vista === 'lista';
   const tamanos = tabla ? TAMANOS_PAGINA_TABLA : TAMANOS_PAGINA;
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(tabla ? 50 : 24);
+  const setVista = (nueva: 'lista' | 'mosaico') => {
+    if (nueva === vista) return;
+    localStorage.setItem(claveVista, nueva);
+    setVistaState(nueva);
+    setPageSize(nueva === 'lista' ? 50 : 24);
+    setPage(1);
+  };
   const [orden, setOrden] = useState<{ key: string; asc: boolean } | null>(null);
   const ordenarPor = (key: string) => { setOrden(prev => prev?.key === key ? { key, asc: !prev.asc } : { key, asc: true }); setPage(1); };
   /** Serie escaneada o escrita que no existe: se ofrece registrarla. */
@@ -296,9 +307,15 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
     {actionError && <div className="alert alert-error" role="alert">{actionError}</div>}
     {error && <div className="alert alert-error" role="alert">{error} Usá Actualizar para reintentar.</div>}
     {loading ? <p role="status">Cargando…</p> : !error && <>
-      <p className="catalog-conteo" role="status">{filtered.length === 0 ? 'Sin resultados'
-        : filtered.length <= pageSize ? `${filtered.length} ${filtered.length === 1 ? 'registro' : 'registros'}`
-        : `Mostrando ${desde + 1}–${desde + visibles.length} de ${filtered.length} registros`}</p>
+      <div className="catalog-barra-resultados">
+        <p className="catalog-conteo" role="status">{filtered.length === 0 ? 'Sin resultados'
+          : filtered.length <= pageSize ? `${filtered.length} ${filtered.length === 1 ? 'registro' : 'registros'}`
+          : `Mostrando ${desde + 1}–${desde + visibles.length} de ${filtered.length} registros`}</p>
+        {admiteLista && <div className="catalog-vista" role="group" aria-label="Forma de ver los registros">
+          <button type="button" aria-pressed={vista === 'lista'} onClick={() => setVista('lista')}><span aria-hidden="true">☰</span> Lista</button>
+          <button type="button" aria-pressed={vista === 'mosaico'} onClick={() => setVista('mosaico')}><span aria-hidden="true">▦</span> Mosaico</button>
+        </div>}
+      </div>
       {!filtered.length && <div className="glass-card catalog-empty">{items.length === 0
         ? <><p>Todavía no hay {props.title.toLowerCase()} cargados.</p>{canModify && <button className="btn btn-primary" onClick={() => open(null)}>Agregar {props.singular}</button>}</>
         : <><p>Ningún registro coincide con la búsqueda y los filtros elegidos.</p><button className="btn btn-secondary" onClick={limpiarFiltros}>Limpiar filtros</button></>}</div>}

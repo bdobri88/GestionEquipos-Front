@@ -8,7 +8,7 @@
   display: inline-flex;
   align-items: center;
   padding: 0.5rem 1rem;
-  background: #f1f5f9;
+  background: var(--bg-surface-hover);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   font-size: 0.82rem;
@@ -109,18 +109,18 @@
   border-radius: var(--radius-sm);
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--pba-teal-dark);
+  color: var(--texto-teal);
 }
 
 .codeplug-tag {
   display: inline-block;
   padding: 0.2rem 0.5rem;
-  background: #f1f5f9;
+  background: var(--bg-surface-hover);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   font-size: 0.78rem;
   font-family: var(--font-mono);
-  color: var(--pba-teal-dark);
+  color: var(--texto-teal);
 }
 
 .ubicacion-text {
@@ -139,7 +139,7 @@
   font-size: 0.82rem;
   font-weight: 600;
   min-width: 160px;
-  background: #ffffff;
+  background: var(--bg-surface);
 }
 
 .table-loading, .table-empty {
