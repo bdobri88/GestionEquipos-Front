@@ -1,0 +1,26 @@
+.inicio-graficos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 1rem; align-items: start; }
+.grafico { margin: 0; padding: 1.25rem 1.35rem; display: flex; flex-direction: column; gap: .9rem; }
+.grafico-encabezado { display: flex; flex-direction: column; gap: .15rem; }
+.grafico-titulo { font-weight: 700; color: var(--text-primary); }
+.grafico-detalle { font-size: .8rem; color: var(--text-muted); }
+.grafico-vacio { color: var(--text-secondary); padding: 1rem 0; }
+.grafico-filas { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
+.grafico-filas li {
+  display: grid; grid-template-columns: minmax(0, 48%) 1fr auto; align-items: center; gap: .75rem;
+  padding: .3rem .35rem; border-radius: 4px; font-size: .85rem;
+}
+.grafico-filas li:hover { background: var(--pba-teal-light); }
+.grafico-etiqueta { color: var(--text-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25; }
+.grafico-pista { height: 12px; display: block; }
+/* Barra fina, extremo redondeado anclado al inicio; "Otros" en gris para no competir. */
+.grafico-barra { display: block; height: 100%; background: var(--pba-teal-header); border-radius: 0 4px 4px 0; }
+.grafico-otros .grafico-barra { background: #9aa7ad; }
+.grafico-otros .grafico-etiqueta { color: var(--text-secondary); }
+.grafico-valor { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text-primary); text-align: right; white-space: nowrap; }
+.grafico-valor small { font-weight: 400; color: var(--text-muted); }
+.grafico-enlace { margin-top: auto; font-size: .85rem; font-weight: 600; color: var(--pba-teal-header); text-decoration: none; }
+.grafico-enlace:hover { text-decoration: underline; }
+@media (max-width: 480px) {
+  .grafico-filas li { grid-template-columns: 1fr auto; }
+  .grafico-pista { grid-column: 1 / -1; grid-row: 2; }
+}
