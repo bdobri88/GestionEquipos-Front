@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CatalogPage } from '../../../components/common/CatalogPage';
-import type { CatalogValues } from '../../../components/common/CatalogPage';
+import type { CatalogColumn, CatalogValues } from '../../../components/common/CatalogPage';
 import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
 import { modelosEquipoService } from '../../modelosEquipo/services/modelosEquipoService';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
@@ -12,6 +12,19 @@ import type { IDependencia } from '../../../types/dependencia.types';
 import { parseApiError } from '../../../services/errorHandler';
 import { useAuth } from '../../../context/AuthContext';
 import { AccionesEquipoButton } from '../../movimientos/AccionesEquipoButton';
+import { claseEstadoEquipo } from '../estadoEquipo';
+
+const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
+const modeloDe = (item: IEquipo) => [item.marcaModelo, item.modelo].filter(Boolean).join(' ');
+
+const COLUMNAS: CatalogColumn<IEquipo>[] = [
+  { key: 'serie', label: 'Serie', className: 'catalog-celda-mono catalog-celda-principal', sortValue: e => e.serie, render: e => e.serie || vacio('Sin serie') },
+  { key: 'modelo', label: 'Modelo', sortValue: modeloDe, render: e => modeloDe(e) || vacio('Sin información') },
+  { key: 'estado', label: 'Estado', sortValue: e => e.estado, render: e => <span className={'badge ' + claseEstadoEquipo(e.estado)}>{e.estado || 'Sin estado'}</span> },
+  { key: 'cargo', label: 'A cargo de', sortValue: e => (e.cargo == null ? null : String(e.cargo)), render: e => e.cargo || vacio('Sin asignar') },
+  { key: 'alias', label: 'Alias', sortValue: e => e.alias, render: e => e.alias || vacio('—') },
+  { key: 'idLogico', label: 'ID lógico', sortValue: e => e.identiLogico ?? null, render: e => e.identiLogico ?? vacio('—') },
+];
 
 export function EquiposList() {
   const { hasRole } = useAuth();
@@ -83,6 +96,7 @@ export function EquiposList() {
   const opcionesDependencias = dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') + (d.activo === false ? ' (inactiva)' : ''), disabled: d.activo === false }));
   return <CatalogPage<IEquipo>
     headerActions={hasRole('Admin') && <Link className="btn btn-secondary" to="/equipos/seleccion">Seleccionar varios para un recibo</Link>}
+    columns={COLUMNAS}
     title="Equipos" singular="equipo" tipoObservaciones="Equipo" removalMode="deactivate"
     lookup={{ label: 'Número de serie / lectora de código de barras', field: 'serie', maxLength: 50, find: equiposService.findBySerie }}
     formReady={ready} formLoadError={loadError}

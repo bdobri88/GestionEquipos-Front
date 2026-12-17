@@ -27,8 +27,19 @@ export interface CatalogField {
 }
 export type CatalogValues = Record<string, string>;
 
+/** Columna de la vista en tabla. Si el catálogo define columnas, se muestra como tabla en lugar de tarjetas. */
+export interface CatalogColumn<T> {
+  key: string;
+  label: string;
+  render: (item: T) => ReactNode;
+  /** Valor para ordenar; si falta, la columna no se puede ordenar. */
+  sortValue?: (item: T) => string | number | null | undefined;
+  className?: string;
+}
+
 interface Props<T> {
   title: string;
+  columns?: CatalogColumn<T>[];
   singular: string;
   fields: CatalogField[];
   list: () => Promise<T[]>;
@@ -60,6 +71,8 @@ interface Props<T> {
 }
 
 const TAMANOS_PAGINA = [12, 24, 48, 96];
+const TAMANOS_PAGINA_TABLA = [25, 50, 100, 200];
+const comparador = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 
 export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const { hasRole } = useAuth();
@@ -73,8 +86,12 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const [query, setQueryState] = useState('');
   const [status, setStatusState] = useState('activos');
   const [filters, setFiltersState] = useState<Record<string, string>>({});
+  const tabla = !!props.columns?.length;
+  const tamanos = tabla ? TAMANOS_PAGINA_TABLA : TAMANOS_PAGINA;
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(24);
+  const [pageSize, setPageSize] = useState(tabla ? 50 : 24);
+  const [orden, setOrden] = useState<{ key: string; asc: boolean } | null>(null);
+  const ordenarPor = (key: string) => { setOrden(prev => prev?.key === key ? { key, asc: !prev.asc } : { key, asc: true }); setPage(1); };
   /** Serie escaneada o escrita que no existe: se ofrece registrarla. */
   const [lookupMissing, setLookupMissing] = useState('');
   // Cualquier cambio de búsqueda o filtro vuelve a la primera página.
@@ -106,7 +123,12 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
     if (!silent) { setLoading(true); setError(''); }
     try {
       const result = await list();
-      if (version === request.current.version) { setItems(result); if (silent) setError(''); }
+      if (version === request.current.version) {
+        setItems(result);
+        // El panel de detalle abierto muestra los datos recién cargados (por ejemplo, tras un movimiento).
+        setFound(prev => prev ? result.find(item => props.id(item) === props.id(prev)) ?? prev : prev);
+        if (silent) setError('');
+      }
     } catch (err) {
       if (version === request.current.version && !silent) setError(parseApiError(err).message);
     } finally {
@@ -221,6 +243,19 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         return filter.matches ? filter.matches(item, elegido) : filter.value?.(item) === elegido;
       });
   });
+  const columnaOrden = props.columns?.find(c => c.key === orden?.key && c.sortValue);
+  if (columnaOrden && orden) {
+    const valor = columnaOrden.sortValue!;
+    filtered.sort((a, b) => {
+      const x = valor(a), y = valor(b);
+      // Los vacíos siempre al final, en cualquier sentido.
+      if (x == null || x === '') return y == null || y === '' ? 0 : 1;
+      if (y == null || y === '') return -1;
+      const r = typeof x === 'number' && typeof y === 'number' ? x - y : comparador.compare(String(x), String(y));
+      return orden.asc ? r : -r;
+    });
+  }
+  const verDetalle = (item: T) => { setFound(item); setNotice(''); setActionError(''); lookupDialog.current?.showModal(); };
   const hayFiltros = !!query.trim() || status !== 'activos' || Object.values(filters).some(Boolean);
   const totalPaginas = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paginaActual = Math.min(page, totalPaginas);
@@ -267,7 +302,19 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
       {!filtered.length && <div className="glass-card catalog-empty">{items.length === 0
         ? <><p>Todavía no hay {props.title.toLowerCase()} cargados.</p>{canModify && <button className="btn btn-primary" onClick={() => open(null)}>Agregar {props.singular}</button>}</>
         : <><p>Ningún registro coincide con la búsqueda y los filtros elegidos.</p><button className="btn btn-secondary" onClick={limpiarFiltros}>Limpiar filtros</button></>}</div>}
-      <div className="catalog-grid">{visibles.map(item => <article className="glass-card catalog-item" key={props.id(item)}>
+      {tabla && !!visibles.length && <div className="glass-card catalog-tabla-contenedor"><table className="catalog-tabla">
+        <thead><tr>{props.columns!.map(c => <th key={c.key} className={c.className} aria-sort={orden?.key === c.key ? (orden.asc ? 'ascending' : 'descending') : undefined}>
+          {c.sortValue ? <button type="button" className="catalog-orden" onClick={() => ordenarPor(c.key)}>
+            {c.label}<span aria-hidden="true">{orden?.key === c.key ? (orden.asc ? ' ↑' : ' ↓') : ''}</span>
+          </button> : c.label}
+        </th>)}<th className="catalog-tabla-ver"><span className="sr-only">Detalle</span></th></tr></thead>
+        <tbody>{visibles.map(item => <tr key={props.id(item)} className={item.activo ? '' : 'catalog-fila-baja'} onClick={() => verDetalle(item)}>
+          {props.columns!.map(c => <td key={c.key} className={c.className} data-label={c.label}>{c.render(item)}</td>)}
+          <td className="catalog-tabla-ver"><button type="button" className="btn btn-secondary btn-sm" onClick={e => { e.stopPropagation(); verDetalle(item); }}
+            aria-label={`Ver ${props.label(item)}`}>Ver</button></td>
+        </tr>)}</tbody>
+      </table></div>}
+      {!tabla && <div className="catalog-grid">{visibles.map(item => <article className="glass-card catalog-item" key={props.id(item)}>
         <h2>{props.label(item)}</h2>
         <span className={`badge ${item.activo ? 'badge-operativo' : 'badge-fueraservicio'}`}>{item.activo ? 'Activo' : 'Inactivo'}</span>
         <div className="catalog-details">{props.details(item)}</div>
@@ -280,24 +327,36 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
           {!item.activo && props.activate && <button className="catalog-accion-texto" disabled={busy} onClick={() => void activate(item)}>Dar de alta</button>}
           {(!deactivates || item.activo) && <button className="catalog-accion-texto catalog-accion-peligro" disabled={busy} onClick={() => { setDeleteTarget(item); setFormError(''); setNotice(''); deletion.current?.showModal(); }}>{deactivates ? 'Dar de baja' : 'Eliminar'}</button>}
         </div>}
-      </article>)}</div>
-      {filtered.length > TAMANOS_PAGINA[0] && <nav className="catalog-paginacion" aria-label={`Páginas de ${props.title.toLowerCase()}`}>
+      </article>)}</div>}
+      {filtered.length > tamanos[0] && <nav className="catalog-paginacion" aria-label={`Páginas de ${props.title.toLowerCase()}`}>
         <button className="btn btn-secondary" disabled={paginaActual <= 1} onClick={() => irAPagina(paginaActual - 1)}>Anterior</button>
         <span>Página {paginaActual} de {totalPaginas}</span>
         <button className="btn btn-secondary" disabled={paginaActual >= totalPaginas} onClick={() => irAPagina(paginaActual + 1)}>Siguiente</button>
-        <label>Por página<select className="form-select" value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}>{TAMANOS_PAGINA.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+        <label>Por página<select className="form-select" value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}>{tamanos.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
       </nav>}
     </>}
-    <dialog ref={lookupDialog} className="catalog-dialog" aria-labelledby="catalog-found-title" onClose={() => { lookupInput.current?.focus(); lookupInput.current?.select(); }}>
-      <h2 id="catalog-found-title">{found && props.label(found)}</h2>
+    {/* Detalle de un registro: lo abre la lectora o, en la vista de tabla, un clic en la fila (como panel lateral). */}
+    <dialog ref={lookupDialog} className={`catalog-dialog${tabla ? ' catalog-panel' : ''}`} aria-labelledby="catalog-found-title"
+      onClick={e => { if (e.target === e.currentTarget) lookupDialog.current?.close(); }}
+      onClose={() => { if (!tabla) { lookupInput.current?.focus(); lookupInput.current?.select(); } }}>
       {found && <>
-        <span className={`badge ${found.activo ? 'badge-operativo' : 'badge-fueraservicio'}`}>{found.activo ? 'Activo' : 'Inactivo'}</span>
+        <div className="catalog-panel-encabezado">
+          <h2 id="catalog-found-title">{props.label(found)}</h2>
+          <button type="button" className="catalog-panel-cerrar" aria-label="Cerrar" onClick={() => lookupDialog.current?.close()}>×</button>
+        </div>
+        <span className={`badge ${found.activo ? 'badge-operativo' : 'badge-fueraservicio'}`}>{found.activo ? 'Activo' : 'Dado de baja'}</span>
+        {notice && <p role="status">{notice}</p>}
+        {actionError && <div className="alert alert-error" role="alert">{actionError}</div>}
         <div className="catalog-details">{props.details(found)}</div>
         <div className="catalog-actions">
           {props.extraActions?.(found, reload)}
-          {canModify && <button className="btn btn-secondary" onClick={() => { lookupDialog.current?.close(); open(found); }}>Editar</button>}
-          <button className="btn btn-secondary" onClick={() => lookupDialog.current?.close()}>Cerrar</button>
+          {canModify && (!props.canEdit || props.canEdit(found)) && <button className="btn btn-secondary" onClick={() => { lookupDialog.current?.close(); open(found); }}>Editar</button>}
         </div>
+        {canModify && ((!found.activo && props.activate) || !deactivates || found.activo) && <div className="catalog-acciones-estado">
+          {!found.activo && props.activate && <button className="catalog-accion-texto" disabled={busy} onClick={() => void activate(found)}>Dar de alta</button>}
+          {(!deactivates || found.activo) && <button className="catalog-accion-texto catalog-accion-peligro" disabled={busy}
+            onClick={() => { lookupDialog.current?.close(); setDeleteTarget(found); setFormError(''); setNotice(''); deletion.current?.showModal(); }}>{deactivates ? 'Dar de baja' : 'Eliminar'}</button>}
+        </div>}
       </>}
     </dialog>
     <dialog ref={dialog} className="catalog-dialog" aria-labelledby="catalog-form-title" onClose={() => { lookupInput.current?.focus(); lookupInput.current?.select(); }} onCancel={e => { if (busy || createdId) e.preventDefault(); }}>
