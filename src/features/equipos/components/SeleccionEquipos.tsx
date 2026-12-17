@@ -8,24 +8,29 @@ import { dependenciasService } from '../../dependencias/services/dependenciasSer
 import { parseApiError } from '../../../services/errorHandler';
 import type { IModeloEquipo } from '../../../types/modeloEquipo.types';
 import type { IDependencia } from '../../../types/dependencia.types';
-import type { BusquedaEquipos, EquipoSeleccionable, PaginaEquipos } from '../../../types/seleccionEquipos.types';
+import type { BusquedaEquipos, EquipoSeleccionable, EstadoEquipo, PaginaEquipos } from '../../../types/seleccionEquipos.types';
 import { SearchSelect } from '../../../components/common/SearchSelect';
 import { opcionesDependencia } from '../../dependencias/opcionesDependencia';
 import './SeleccionEquipos.css';
 import { useAuth } from '../../../context/AuthContext';
 import { CrearReciboModal } from '../../recibos/components/CrearReciboModal';
 
+const prioridad = (s: EstadoEquipo) => s.descripcion === 'DISPONIBLE' ? 0 : s.descripcion === 'OPERATIVO' ? 1 : s.admiteRecibo ? 2 : 3;
+
 export function SeleccionEquipos() {
   const { hasRole } = useAuth();
   const [preparar, setPreparar] = useState(false);
   const [modelos, setModelos] = useState<IModeloEquipo[]>([]);
   const [dependencias, setDependencias] = useState<IDependencia[]>([]);
+  const [estados, setEstados] = useState<EstadoEquipo[]>([]);
   const [catalogError, setCatalogError] = useState('');
   const [catalogRetry, setCatalogRetry] = useState(0);
   const [serie, setSerie] = useState('');
   const [modelo, setModelo] = useState('');
   const [dependencia, setDependencia] = useState('');
-  const [consulta, setConsulta] = useState<BusquedaEquipos>({ pageNumber: 1, pageSize: 20 });
+  const [estado, setEstado] = useState('');
+  const [soloSeleccionables, setSoloSeleccionables] = useState(true);
+  const [consulta, setConsulta] = useState<BusquedaEquipos>({ soloSeleccionables: true, pageNumber: 1, pageSize: 20 });
   const [pagina, setPagina] = useState<PaginaEquipos | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -39,11 +44,12 @@ export function SeleccionEquipos() {
 
   useEffect(() => {
     let current = true;
-    void Promise.allSettled([modelosEquipoService.list(), dependenciasService.getDependencias()]).then(([m, d]) => {
+    void Promise.allSettled([modelosEquipoService.list(), dependenciasService.getDependencias(), equiposService.getEstados()]).then(([m, d, s]) => {
       if (!current) return;
       if (m.status === 'fulfilled') setModelos(m.value);
       if (d.status === 'fulfilled') setDependencias(d.value);
-      setCatalogError([m.status === 'rejected' ? 'Modelos: ' + parseApiError(m.reason).message : '', d.status === 'rejected' ? 'Dependencias: ' + parseApiError(d.reason).message : ''].filter(Boolean).join(' '));
+      if (s.status === 'fulfilled') setEstados(s.value);
+      setCatalogError([m.status === 'rejected' ? 'Modelos: ' + parseApiError(m.reason).message : '', d.status === 'rejected' ? 'Dependencias: ' + parseApiError(d.reason).message : '', s.status === 'rejected' ? 'Estados: ' + parseApiError(s.reason).message : ''].filter(Boolean).join(' '));
     });
     return () => { current = false; };
   }, [catalogRetry]);
@@ -112,15 +118,38 @@ export function SeleccionEquipos() {
     }
   }
 
+  // DISPONIBLE y OPERATIVO primero, después los que admiten recibo y el resto.
+  const estadosVisibles = estados
+    .filter(s => s.cantidadEquipos > 0 && (!soloSeleccionables || s.admiteRecibo))
+    .sort((a, b) => prioridad(a) - prioridad(b) || b.cantidadEquipos - a.cantidadEquipos);
+
+  function buscar(cambios: { estado?: string; solo?: boolean }) {
+    const idEstado = cambios.estado ?? estado;
+    setConsulta({
+      serie: serie.trim() || undefined, idModelo: modelo ? Number(modelo) : undefined,
+      idEstado: idEstado ? Number(idEstado) : undefined, idDependencia: dependencia ? Number(dependencia) : undefined,
+      soloSeleccionables: cambios.solo ?? soloSeleccionables, pageNumber: 1, pageSize: consulta.pageSize,
+    });
+  }
+
   return <section className="seleccion-equipos">
-    <PageHeader title="Seleccionar equipos" subtitle="Buscá por serie parcial o modelo y marcá los equipos que necesitás." actions={<Link className="btn btn-secondary" to="/equipos">Volver a Equipos</Link>} />
+    <PageHeader title="Seleccionar equipos" subtitle="Marcá los equipos que van en un recibo: entregas, devoluciones o envíos a reparar." actions={<Link className="btn btn-secondary" to="/equipos">Volver a Equipos</Link>} />
     <p>La selección se conserva al cambiar filtros o páginas. Usá Preparar recibo para guardar los equipos en un comprobante; los movimientos se aplican al completarlo. Si salís sin crear el recibo, se pierde la selección.</p>
-    <form className="glass-card seleccion-filtros" onSubmit={event => { event.preventDefault(); setConsulta({ serie: serie.trim() || undefined, idModelo: modelo ? Number(modelo) : undefined, idDependencia: dependencia ? Number(dependencia) : undefined, pageNumber: 1, pageSize: consulta.pageSize }); }}>
+    <form className="glass-card seleccion-filtros" onSubmit={event => { event.preventDefault(); buscar({}); }}>
       <label>Serie parcial<input className="form-input" value={serie} maxLength={50} onChange={e => setSerie(e.target.value)} placeholder="Parte de la serie" /></label>
+      <label>Estado<select className="form-select" value={estado} onChange={e => { setEstado(e.target.value); buscar({ estado: e.target.value }); }}>
+        <option value="">{soloSeleccionables ? 'Todos los que admiten recibo' : 'Todos'}</option>
+        {estadosVisibles.map(s => <option key={s.idEstado} value={String(s.idEstado)}>{s.descripcion} ({s.cantidadEquipos})</option>)}
+      </select></label>
       <label>Modelo<SearchSelect value={modelo} onChange={setModelo} options={modelos.map(m => ({ value: String(m.idModelo), label: `${m.marca} ${m.modelo}` }))} emptyLabel="Todos" /></label>
       <label>Dependencia (propietario, cargo o custodia)<SearchSelect value={dependencia} onChange={setDependencia} options={opcionesDependencia(dependencias)} emptyLabel="Todas" /></label>
+      <label className="seleccion-check"><input type="checkbox" checked={soloSeleccionables} onChange={e => {
+        const solo = e.target.checked;
+        const estadoValido = !solo || !estado || estados.some(s => String(s.idEstado) === estado && s.admiteRecibo) ? estado : '';
+        setSoloSeleccionables(solo); setEstado(estadoValido); buscar({ solo, estado: estadoValido });
+      }} /> Solo los que pueden ir en un recibo</label>
       <button className="btn btn-primary">Buscar</button>
-      <button type="button" className="btn btn-secondary" onClick={() => { setSerie(''); setModelo(''); setDependencia(''); setConsulta({ pageNumber: 1, pageSize: consulta.pageSize }); }}>Limpiar filtros</button>
+      <button type="button" className="btn btn-secondary" onClick={() => { setSerie(''); setModelo(''); setDependencia(''); setEstado(''); setSoloSeleccionables(true); setConsulta({ soloSeleccionables: true, pageNumber: 1, pageSize: consulta.pageSize }); }}>Limpiar filtros</button>
     </form>
     {catalogError && <div className="alert alert-error" role="alert">{catalogError} <button className="btn btn-secondary" onClick={() => setCatalogRetry(n => n + 1)}>Reintentar catálogos</button></div>}
     <form className="glass-card seleccion-filtros" onSubmit={scanSerie}>
@@ -132,7 +161,7 @@ export function SeleccionEquipos() {
       <div className="glass-card seleccion-resultados">
         {error && <div role="alert" className="alert alert-error">{error} <button className="btn btn-secondary" onClick={() => setConsulta({ ...consulta })}>Reintentar</button></div>}
         {loading ? <p role="status">Buscando equipos…</p> : !error && <>
-          <p>{pagina?.totalCount ?? 0} equipos encontrados</p>
+          <p>{(pagina?.totalCount ?? 0).toLocaleString('es-AR')} equipos encontrados{consulta.soloSeleccionables ? ' que pueden ir en un recibo' : ''}</p>
           <div className="seleccion-tabla"><table><thead><tr>
             <th><input ref={allCheckbox} type="checkbox" aria-label="Seleccionar disponibles de esta página" disabled={!disponibles.length} checked={disponibles.length > 0 && marcados === disponibles.length} onChange={e => { const checked = e.target.checked; setSeleccion(previous => { const next = new Map(previous); disponibles.forEach(item => { if (checked) next.set(item.idEquipo, item); else next.delete(item.idEquipo); }); return next; }); }} /></th>
             <th>Serie / Alias</th><th>Modelo</th><th>Estado / Disponibilidad</th><th>Dependencias</th>
@@ -142,7 +171,7 @@ export function SeleccionEquipos() {
             <td><span className={'badge ' + (item.puedeAsignarse ? 'badge-operativo' : 'badge-fueraservicio')}>{item.estado || 'Sin estado'}</span><p>{item.puedeAsignarse ? 'Seleccionable' : item.motivoNoAsignable || 'No asignable'}</p></td>
             <td><div>Propietario: {item.propietario || 'Sin información'}</div><div>Cargo: {item.cargo || 'Sin asignar'}</div><div>Custodia: {item.custodia || 'Sin asignar'}</div></td>
           </tr>)}</tbody></table></div>
-          {!pagina?.items.length && <p>No hay equipos que coincidan con los filtros.</p>}
+          {!pagina?.items.length && <p>No hay equipos que coincidan con los filtros.{consulta.soloSeleccionables ? ' Si buscás uno que no puede ir en un recibo, desmarcá "Solo los que pueden ir en un recibo".' : ''}</p>}
           <div className="seleccion-paginacion">
             <button className="btn btn-secondary" disabled={consulta.pageNumber <= 1} onClick={() => setConsulta({ ...consulta, pageNumber: consulta.pageNumber - 1 })}>Anterior</button>
             <span>Página {pagina?.pageNumber ?? 1} de {Math.max(1, pagina?.totalPages ?? 1)}</span>

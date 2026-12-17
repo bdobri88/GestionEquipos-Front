@@ -13,3 +13,5 @@
 .seleccion-resumen ul { list-style: none; padding: 0; max-height: 60vh; overflow-y: auto; }
 .seleccion-resumen li { padding: .75rem 0; border-bottom: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
 @media (max-width: 1000px) { .seleccion-layout { grid-template-columns: 1fr; } }
+.seleccion-check { flex: 0 0 auto !important; min-width: 0 !important; display: flex; align-items: center; gap: .5rem; padding-bottom: .6rem; }
+.seleccion-check input { width: 1.1rem; height: 1.1rem; accent-color: var(--pba-teal-primary); }

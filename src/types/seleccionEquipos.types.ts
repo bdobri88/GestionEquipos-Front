@@ -16,6 +16,7 @@ export interface BusquedaEquipos {
   idModelo?: number;
   idEstado?: number;
   idDependencia?: number;
+  soloSeleccionables?: boolean;
   pageNumber: number;
   pageSize: number;
 }
@@ -25,4 +26,10 @@ export interface PaginaEquipos {
   pageSize: number;
   totalCount: number;
   totalPages: number;
+}
+export interface EstadoEquipo {
+  idEstado: number;
+  descripcion: string;
+  admiteRecibo: boolean;
+  cantidadEquipos: number;
 }
