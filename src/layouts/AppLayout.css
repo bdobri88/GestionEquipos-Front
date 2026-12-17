@@ -333,3 +333,24 @@
     padding-top: 0.85rem;
   }
 }
+
+/* Botón de modo día / noche */
+.pba-tema-btn {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition-fast);
+}
+.pba-tema-btn:hover { background: rgba(255, 255, 255, 0.24); }
+.pba-tema-btn:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+@media (max-width: 640px) {
+  /* En el celular solo el ícono, para no apretar el encabezado. */
+  .pba-tema-btn { font-size: 1rem; padding: 0.3rem 0.6rem; }
+  .pba-tema-btn .tema-texto { display: none; }
+}

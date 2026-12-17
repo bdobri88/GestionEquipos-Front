@@ -23,9 +23,9 @@
 .instalacion-lista li button { margin-left: 0; }
 .instalacion-pestanas { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 2px solid var(--pba-teal-light); margin-bottom: .5rem; }
 .instalacion-pestanas button { background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: .6rem 1rem; font: inherit; font-weight: 600; color: var(--text-secondary); cursor: pointer; }
-.instalacion-pestanas button.activa { color: var(--pba-teal-header); border-bottom-color: var(--pba-teal-header); }
+.instalacion-pestanas button.activa { color: var(--texto-acento); border-bottom-color: var(--pba-teal-header); }
 .instalacion-form label.instalacion-corto { flex: 0 1 140px; min-width: 120px; }
 .instalacion-respaldo { padding-top: 1rem; border-top: 1px dashed var(--bg-card-border); }
 .instalacion-respaldo label:has(textarea) { flex-basis: 100%; }
-.instalacion-plegable summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; color: var(--pba-teal-header); }
+.instalacion-plegable summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; color: var(--texto-acento); }
 .instalacion-plegable[open] summary { margin-bottom: .5rem; }

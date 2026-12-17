@@ -2,7 +2,7 @@
   padding: 2.5rem;
   width: 100%;
   max-width: 500px;
-  background: #ffffff;
+  background: var(--bg-surface);
   border-radius: var(--radius-md);
   border: 1px solid var(--bg-card-border);
   border-top: 4px solid var(--pba-teal-primary);
@@ -103,7 +103,7 @@
 
 .login-divider span {
   padding: 0 0.75rem;
-  color: var(--pba-teal-dark);
+  color: var(--texto-teal);
 }
 
 .backend-connection-info {
@@ -125,7 +125,7 @@
 }
 
 .backend-connection-info code {
-  color: var(--pba-teal-dark);
+  color: var(--texto-teal);
   font-weight: 600;
   font-family: var(--font-mono);
 }
