@@ -2,7 +2,7 @@ import { apiClient } from '../../../services/apiClient';
 import { API_CONFIG } from '../../../config/api.config';
 import { unwrapResponse } from '../../../services/apiResponse';
 import { createCatalogService } from '../../../services/catalogService';
-import type { BusquedaEquipos, PaginaEquipos } from '../../../types/seleccionEquipos.types';
+import type { BusquedaEquipos, EstadoEquipo, PaginaEquipos } from '../../../types/seleccionEquipos.types';
 import type { IEquipo, IEquipoCreateDto, IEquipoUpdateDto, ITipoInstalacion } from '../../../types/equipo.types';
 
 const endpoint = API_CONFIG.ENDPOINTS.EQUIPOS;
@@ -25,6 +25,11 @@ export const equiposService = {
   },
   async activate(id: number): Promise<void> {
     await update(id, { idEquipo: id, activo: true });
+  },
+  async getEstados(): Promise<EstadoEquipo[]> {
+    const result = unwrapResponse<EstadoEquipo[]>((await apiClient.get(endpoint.BASE + '/estados')).data);
+    if (!Array.isArray(result)) throw new Error('La API devolvió una lista de estados inválida.');
+    return result;
   },
   async getTiposInstalacion(): Promise<ITipoInstalacion[]> {
     return unwrapResponse<ITipoInstalacion[]>((await apiClient.get(endpoint.BASE + '/tipos-instalacion')).data);

@@ -165,7 +165,9 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({
             className={`ss-opcion ${i === activo ? 'ss-activa' : ''} ${o.value === value ? 'ss-elegida' : ''} ${o.disabled ? 'ss-opcion-deshabilitada' : ''}`}
             onMouseDown={e => e.preventDefault()}
             onMouseEnter={() => setActivo(i)}
-            onClick={() => elegir(o)}
+            // preventDefault: si el desplegable está dentro de un <label>, el navegador reenvía
+            // el clic al campo y lo vuelve a abrir apenas se eligió la opción.
+            onClick={e => { e.preventDefault(); elegir(o); }}
           >
             {o.label}
           </li>
