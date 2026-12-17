@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { PageHeader } from '../../../components/common/PageHeader';
 import { SearchSelect } from '../../../components/common/SearchSelect';
 import '../../../components/common/CatalogPage.css';
@@ -132,7 +133,7 @@ export function UsuariosList() {
 
   return <section className="catalog-page">
     <PageHeader title="Usuarios" subtitle="Cuentas de acceso asociadas al personal policial" actions={
-      <button className="btn btn-primary" disabled={loading || busy || !!error || !disponibles.length} onClick={() => abrir(null)}>Agregar usuario</button>
+      <button className="btn btn-primary" disabled={loading || busy || !!error} onClick={() => abrir(null)}>Agregar usuario</button>
     } />
     <div className="catalog-toolbar glass-card">
       <label>Buscar<input className="form-input" value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Nombre, legajo o rol" /></label>
@@ -142,7 +143,6 @@ export function UsuariosList() {
     {notice && <p role="status">{notice}</p>}
     {error && <div className="alert alert-error" role="alert">{error} Usá Actualizar para reintentar.</div>}
     {loading ? <p role="status">Cargando…</p> : !error && <>
-      {!disponibles.length && <p>No hay efectivos sin cuenta. Registrá un efectivo en Personal Policial para crear otro usuario. Las cuentas inactivas se reactivan desde Editar.</p>}
       <p>{visibles.length} usuarios</p>
       {!visibles.length && <p className="glass-card catalog-empty">No hay usuarios para mostrar.</p>}
       <div className="catalog-grid">{visibles.map(u => <article className="glass-card catalog-item" key={u.idUsuario}>
@@ -157,7 +157,14 @@ export function UsuariosList() {
     </>}
     <dialog ref={formDialog} className="catalog-dialog" aria-labelledby="usuario-title" onCancel={e => { if (busy) e.preventDefault(); else cerrar(); }} onClose={() => { setPassword(''); setConfirmacion(''); }}>
       <h2 id="usuario-title">{target ? 'Editar usuario' : 'Agregar usuario'}</h2>
-      <form onSubmit={guardar}>
+      {!target && !disponibles.length ? <>
+        <p>Cada usuario se crea a partir de un efectivo, y todos los efectivos cargados ya tienen cuenta.</p>
+        <p>Primero agregá a la persona en <strong>Personal policial</strong> y después volvé acá para crearle el usuario. Si la cuenta ya existe pero está inactiva, reactivala desde Editar.</p>
+        <div className="catalog-actions">
+          <button className="btn btn-secondary" type="button" onClick={cerrar}>Cerrar</button>
+          <Link className="btn btn-primary" to="/efectivos">Ir a Personal policial</Link>
+        </div>
+      </> : <form onSubmit={guardar}>
         {target ? <p>{nombre(target)} · Legajo: {target.legajo ?? 'Sin informar'}</p> : <div className="form-group">
           <label className="form-label" htmlFor="usuario-efectivo">Efectivo *</label>
           <SearchSelect id="usuario-efectivo" value={idEfectivo} onChange={setIdEfectivo} required disabled={busy}
@@ -177,7 +184,7 @@ export function UsuariosList() {
         {target && <label><input type="checkbox" checked={activo} onChange={e => setActivo(e.target.checked)} disabled={busy} /> Activo</label>}
         {formError && <div className="alert alert-error" role="alert">{formError}</div>}
         <div className="catalog-actions"><button className="btn btn-secondary" type="button" disabled={busy} onClick={cerrar}>Cancelar</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button></div>
-      </form>
+      </form>}
     </dialog>
     <dialog ref={bajaDialog} className="catalog-dialog" aria-labelledby="usuario-baja-title" onCancel={e => { if (busy) e.preventDefault(); }}>
       <h2 id="usuario-baja-title">Dar de baja al usuario</h2>
