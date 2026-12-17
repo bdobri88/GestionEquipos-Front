@@ -59,7 +59,7 @@
   .catalog-tabla tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem .75rem; padding: .75rem 1rem; border-bottom: 1px solid var(--border-subtle); }
   .catalog-tabla td { border: 0; padding: 0; }
   .catalog-tabla td[data-label]::before { content: attr(data-label); display: block; font-size: .7rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
-  .catalog-tabla td.catalog-celda-principal { grid-column: 1 / -1; }
+  .catalog-tabla td.catalog-celda-principal { grid-column: 1 / -1; order: -1; }
   .catalog-tabla td.catalog-celda-principal::before { display: none; }
   .catalog-tabla .catalog-tabla-ver { display: none; }
 }
