@@ -1,267 +1,102 @@
-import { useAuth } from '../../../context/AuthContext';
+import { useCallback, useRef, useState } from 'react';
+import { CatalogPage } from '../../../components/common/CatalogPage';
+import type { CatalogColumn, CatalogValues } from '../../../components/common/CatalogPage';
 import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
-import { parseApiError } from '../../../services/errorHandler';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { PageHeader } from '../../../components/common/PageHeader';
-import { DependenciaModal } from './DependenciaModal';
 import { dependenciasService } from '../services/dependenciasService';
-import type { IDependencia, IDependenciaCreateDto, IDependenciaFiltros } from '../../../types/dependencia.types';
-import './DependenciasList.css';
+import type { IDependencia, IDependenciaCreateDto } from '../../../types/dependencia.types';
+import type { ILocalidad } from '../../../types/localidad.types';
 
-export const DependenciasList: React.FC = () => {
-  const { hasRole } = useAuth();
-  const canModify = hasRole('Admin');
-  const [dependencias, setDependencias] = useState<IDependencia[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [busquedaInput, setBusquedaInput] = useState('');
-  const [busqueda, setBusqueda] = useState('');
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [nombres, setNombres] = useState<Map<number, string>>(new Map());
-  const [pagina, setPagina] = useState(1);
-  const POR_PAGINA = 24;
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editTarget, setEditTarget] = useState<IDependencia | null>(null);
-  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+/** El componente común necesita `activo` siempre definido; la API puede omitirlo. */
+type Dep = IDependencia & { activo: boolean };
 
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
-  };
+const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
+const direccion = (d: IDependencia) => [d.calle, d.numero].filter(Boolean).join(' ');
 
-  const cargar = useCallback(async (filtros?: IDependenciaFiltros) => {
-    setError(null);
-    setLoading(true);
-    try {
-      const data = await dependenciasService.getDependencias(filtros);
-      setDependencias(data);
-      if (!filtros?.busqueda) setNombres(new Map(data.map(d => [d.idDependencia, d.nombre])));
-      setPagina(1);
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
+/** Solo las opciones que tienen al menos una dependencia, con la cantidad. */
+function conDependencias(opciones: { value: string; label: string }[], valores: string[]) {
+  const cuenta = new Map<string, number>();
+  for (const v of valores) if (v) cuenta.set(v, (cuenta.get(v) ?? 0) + 1);
+  return opciones.filter(o => cuenta.has(o.value)).map(o => ({ ...o, label: `${o.label} · ${cuenta.get(o.value)}` }));
+}
+
+export function DependenciasList() {
+  const [cargadas, setCargadas] = useState<Dep[]>([]);
+  const [localidades, setLocalidades] = useState<ILocalidad[]>([]);
+  const [ready, setReady] = useState(false);
+  // La reactivación reenvía el registro completo (PUT), así que se busca por id entre las cargadas.
+  const porId = useRef(new Map<number, Dep>());
+
+  const list = useCallback(async () => {
+    setReady(false);
+    const [lista, locs] = await Promise.all([dependenciasService.getDependencias(), dependenciasService.getLocalidades()]);
+    const deps: Dep[] = lista.map(d => ({ ...d, activo: d.activo !== false }));
+    porId.current = new Map(deps.map(d => [d.idDependencia, d]));
+    setLocalidades(locs);
+    setCargadas(deps);
+    setReady(true);
+    return deps;
   }, []);
 
-  useEffect(() => {
-    cargar({ busqueda });
-  }, [busqueda, cargar]);
+  const nombreDe = (id?: number | null) => (id != null ? porId.current.get(id)?.nombre : undefined);
 
-  const [reactivatingId, setReactivatingId] = useState<number | null>(null);
+  const columnas: CatalogColumn<Dep>[] = [
+    { key: 'nombre', label: 'Nombre', className: 'catalog-celda-principal', sortValue: d => d.nombre, render: d => d.nombre },
+    { key: 'localidad', label: 'Localidad', sortValue: d => d.localidad, render: d => d.localidad || vacio('Sin cargar') },
+    { key: 'partido', label: 'Partido', sortValue: d => d.partido, render: d => d.partido || vacio('Sin cargar') },
+    { key: 'direccion', label: 'Dirección', sortValue: direccion, render: d => direccion(d) || vacio('Sin cargar') },
+    { key: 'superior', label: 'Superintendencia', sortValue: d => nombreDe(d.idSuperintendencia), render: d => nombreDe(d.idSuperintendencia) || vacio('—') },
+  ];
 
-  const handleReactivar = async (dep: IDependencia) => {
-    if (!canModify) throw new Error('No tenés permisos para modificar registros.');
-    setReactivatingId(dep.idDependencia);
-    try {
-      await dependenciasService.activarDependencia(dep.idDependencia, dep);
-      await cargar({ busqueda });
-      showToast(`Dependencia "${dep.nombre}" dada de alta y reactivada con éxito.`);
-    } catch {
-      showToast(`Error al reactivar la dependencia.`);
-    } finally {
-      setReactivatingId(null);
-    }
-  };
+  async function save(values: CatalogValues, target: Dep | null, activo: boolean) {
+    if (!ready) throw new Error('Actualizá el listado para cargar las localidades antes de guardar.');
+    const idLocalidad = Number(values.idLocalidad);
+    if (!idLocalidad) throw new Error('Seleccioná una localidad.');
+    const idSuperintendencia = values.idSuperintendencia ? Number(values.idSuperintendencia) : null;
+    if (target && idSuperintendencia === target.idDependencia) throw new Error('Una dependencia no puede ser su propia superintendencia.');
+    const data: IDependenciaCreateDto = {
+      nombre: values.nombre.trim(),
+      calle: values.calle.trim(),
+      numero: values.numero.trim(),
+      idLocalidad, idSuperintendencia,
+    };
+    if (!data.nombre || !data.calle || !data.numero) throw new Error('El nombre, la calle y el número son obligatorios.');
+    if (target) await dependenciasService.updateDependencia(target.idDependencia, { ...data, idDependencia: target.idDependencia, activo });
+    else return await dependenciasService.createDependencia(data);
+  }
 
-  const handleOpenCreate = () => {
-    if (!canModify) return;
-    setEditTarget(null);
-    setModalOpen(true);
-  };
+  async function activate(id: number) {
+    const d = porId.current.get(id);
+    if (!d) throw new Error('Actualizá el listado e intentá de nuevo.');
+    await dependenciasService.activarDependencia(id, d);
+  }
 
-  const handleOpenEdit = (dep: IDependencia) => {
-    if (!canModify) return;
-    setEditTarget(dep);
-    setModalOpen(true);
-  };
+  const etiqueta = (d: IDependencia) => d.nombre + (d.localidad ? ` (${d.localidad})` : '');
+  const superiores = conDependencias(cargadas.map(d => ({ value: String(d.idDependencia), label: etiqueta(d) })), cargadas.map(d => String(d.idSuperintendencia ?? '')));
 
-  const handleModalSubmit = async (dto: IDependenciaCreateDto) => {
-    if (!canModify) throw new Error('No tenés permisos para modificar registros.');
-    let savedId = editTarget?.idDependencia;
-    if (editTarget) {
-      await dependenciasService.updateDependencia(editTarget.idDependencia, {
-        ...dto,
-        idDependencia: editTarget.idDependencia,
-      });
-      showToast(`Dependencia "${dto.nombre}" actualizada correctamente.`);
-    } else {
-      savedId = await dependenciasService.createDependencia(dto);
-      showToast(`Dependencia "${dto.nombre}" creada correctamente.`);
-    }
-    await cargar({ busqueda });
-    return savedId!;
-  };
-
-  const handleDelete = async (id: number) => {
-    if (!canModify) throw new Error('No tenés permisos para modificar registros.');
-    setDeleting(true);
-    try {
-      await dependenciasService.deleteDependencia(id);
-      setDeleteConfirmId(null);
-      await cargar({ busqueda });
-      showToast('Dependencia dada de baja en el sistema.');
-    } catch (err) {
-      setError(parseApiError(err).message);
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  return (
-    <div className="dependencias-container">
-      {error && <div className="alert alert-error" role="alert">{error}</div>}
-      <PageHeader
-        title="Dependencias"
-        subtitle="Comisarías, comandos, DDI y demás dependencias policiales"
-        actions={canModify && (
-          <button className="btn btn-primary" onClick={handleOpenCreate}>
-            Agregar dependencia
-          </button>
-        )}
-      />
-
-      {/* Barra de búsqueda */}
-      <div className="glass-card filtros-bar">
-        <div className="filtro-busqueda">
-          <span className="search-icon">🔍</span>
-          <input
-            type="text"
-            className="form-input search-input"
-            placeholder="Buscar por nombre, código, calle, localidad o partido..."
-            value={busquedaInput}
-            onChange={(e) => {
-              const val = e.target.value;
-              setBusquedaInput(val);
-              if (debounceRef.current) clearTimeout(debounceRef.current);
-              debounceRef.current = setTimeout(() => setBusqueda(val), 350);
-            }}
-          />
-        </div>
-        <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-          {dependencias.length} dependencia{dependencias.length !== 1 ? 's' : ''}
-        </div>
-      </div>
-
-      {/* Grilla de tarjetas de dependencias */}
-      {loading ? (
-        <div className="dep-loading">
-          <div className="spinner"></div>
-          <p>Consultando dependencias...</p>
-        </div>
-      ) : dependencias.length === 0 ? (
-        <div className="dep-empty">
-          <span style={{ fontSize: '2.5rem' }}>🏛️</span>
-          <h3>{busqueda ? 'Ninguna dependencia coincide con la búsqueda' : 'Todavía no hay dependencias cargadas'}</h3>
-          {busqueda
-            ? <button className="btn btn-secondary" onClick={() => { setBusquedaInput(''); setBusqueda(''); }}>Limpiar búsqueda</button>
-            : canModify && <button className="btn btn-primary" onClick={handleOpenCreate}>Agregar dependencia</button>}
-        </div>
-      ) : (
-        <div className="dep-grid">
-          {dependencias.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map((dep) => {
-            const isActivo = dep.activo !== false && dep.estado !== false;
-            const direccionDisplay =
-              dep.calle && dep.numero
-                ? `${dep.calle} N° ${dep.numero}`
-                : dep.direccion || 'Dirección no especificada';
-
-            return (
-              <div key={dep.idDependencia} className="glass-card dep-card">
-                <div className="dep-card-header">
-                  <div>
-                    <span className="dep-code">{dep.codigo || `#${dep.idDependencia}`}</span>
-                    <h3 className="dep-nombre">{dep.nombre}</h3>
-                  </div>
-                  <span className={`badge ${!isActivo ? 'badge-fueraservicio' : 'badge-operativo'}`}>
-                    {!isActivo ? 'Inactiva' : 'Activa'}
-                  </span>
-                </div>
-
-                <div className="dep-card-body">
-                  <div className="dep-info-row">
-                    <span className="dep-info-icon">📍</span>
-                    <span>
-                      {dep.localidad || 'Buenos Aires'}
-                      {dep.partido ? ` · Partido de ${dep.partido}` : ''}
-                    </span>
-                  </div>
-
-                  <div className="dep-info-row">
-                    <span className="dep-info-icon">🏢</span>
-                    <span>{direccionDisplay}</span>
-                  </div>
-
-                  {dep.telefono && (
-                    <div className="dep-info-row">
-                      <span className="dep-info-icon">📞</span>
-                      <span>{dep.telefono}</span>
-                    </div>
-                  )}
-
-                  {(dep.departamentoOJurisdiccion || dep.idSuperintendencia) && (
-                    <div className="dep-info-row dep-jurisdiccion">
-                      <span className="dep-info-icon">🏛️</span>
-                      <span>
-                        {dep.departamentoOJurisdiccion || `Superintendencia: ${nombres.get(dep.idSuperintendencia!) ?? 'sin datos'}`}
-                      </span>
-                    </div>
-                  )}
-
-                </div>
-
-                <div className="dep-card-actions">
-                  <ObservacionesButton tipoEntidad="Dependencia" entidadId={dep.idDependencia} nombre={dep.nombre} />
-                  {canModify && <button className="btn btn-secondary" onClick={() => handleOpenEdit(dep)}>Editar</button>}
-                </div>
-                {canModify && (
-                  <div className="catalog-acciones-estado">
-                    {!isActivo ? (
-                      <button className="catalog-accion-texto" onClick={() => handleReactivar(dep)} disabled={reactivatingId === dep.idDependencia}>
-                        {reactivatingId === dep.idDependencia ? 'Dando de alta…' : 'Dar de alta'}
-                      </button>
-                    ) : deleteConfirmId === dep.idDependencia ? (
-                      <div className="delete-confirm-inline">
-                        <span>¿Dar de baja «{dep.nombre}»?</span>
-                        <button className="btn btn-danger" onClick={() => handleDelete(dep.idDependencia)} disabled={deleting}>{deleting ? 'Dando de baja…' : 'Confirmar baja'}</button>
-                        <button className="btn btn-secondary" onClick={() => setDeleteConfirmId(null)}>Cancelar</button>
-                      </div>
-                    ) : (
-                      <button className="catalog-accion-texto catalog-accion-peligro" onClick={() => setDeleteConfirmId(dep.idDependencia)}>Dar de baja</button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-      {!loading && dependencias.length > POR_PAGINA && (
-        <nav className="catalog-paginacion" aria-label="Páginas de dependencias">
-          <button className="btn btn-secondary" disabled={pagina <= 1} onClick={() => { setPagina(pagina - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Anterior</button>
-          <span>Página {pagina} de {Math.ceil(dependencias.length / POR_PAGINA)}</span>
-          <button className="btn btn-secondary" disabled={pagina >= Math.ceil(dependencias.length / POR_PAGINA)} onClick={() => { setPagina(pagina + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Siguiente</button>
-        </nav>
-      )}
-
-      {/* Modal de Alta / Edición */}
-      <DependenciaModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onSubmit={handleModalSubmit}
-        dependenciaToEdit={editTarget}
-        dependenciasDisponibles={dependencias}
-      />
-
-      {/* Toast de confirmación */}
-      {toastMsg && (
-        <div className="dep-toast">
-          <span>✅</span>
-          <span>{toastMsg}</span>
-        </div>
-      )}
-    </div>
-  );
-};
+  return <CatalogPage<Dep>
+    columns={columnas}
+    title="Dependencias" subtitle="Comisarías, comandos, DDI y demás dependencias policiales"
+    singular="dependencia" tipoObservaciones="Dependencia" removalMode="deactivate"
+    list={list} remove={dependenciasService.deleteDependencia} activate={activate} save={save}
+    id={d => d.idDependencia} label={d => d.nombre}
+    filters={[
+      { name: 'localidad', label: 'Localidad', options: conDependencias(localidades.map(l => ({ value: String(l.idLocalidad), label: `${l.nombre} (${l.partido})` })), cargadas.map(d => String(d.idLocalidad))), value: d => String(d.idLocalidad) },
+      { name: 'superior', label: 'Superintendencia', options: superiores, value: d => String(d.idSuperintendencia ?? '') },
+    ]}
+    fields={[
+      { name: 'nombre', label: 'Nombre', maxLength: 80, required: true },
+      { name: 'calle', label: 'Calle', maxLength: 50, required: true },
+      { name: 'numero', label: 'Número o altura', maxLength: 50, required: true },
+      { name: 'idLocalidad', label: 'Localidad', type: 'select', required: true, options: localidades.map(l => ({ value: String(l.idLocalidad), label: `${l.nombre} (${l.partido})${l.activo === false ? ' (inactiva)' : ''}` })) },
+      { name: 'idSuperintendencia', label: 'Superintendencia o dependencia superior', type: 'select', options: cargadas.map(d => ({ value: String(d.idDependencia), label: etiqueta(d) + (d.activo === false ? ' (inactiva)' : '') })) },
+    ]}
+    values={d => ({ nombre: d?.nombre ?? '', calle: d?.calle ?? '', numero: d?.numero ?? '', idLocalidad: d?.idLocalidad ? String(d.idLocalidad) : '', idSuperintendencia: d?.idSuperintendencia != null ? String(d.idSuperintendencia) : '' })}
+    searchText={d => [d.nombre, d.localidad, d.partido, direccion(d), nombreDe(d.idSuperintendencia)].join(' ')}
+    details={d => <>
+      <p><strong>Localidad:</strong> {d.localidad || 'Sin cargar'}{d.partido ? ` · Partido de ${d.partido}` : ''}</p>
+      <p><strong>Dirección:</strong> {direccion(d) || 'Sin cargar'}</p>
+      <p><strong>Superintendencia:</strong> {nombreDe(d.idSuperintendencia) || 'Sin dependencia superior'}</p>
+    </>}
+    extraActions={d => <ObservacionesButton tipoEntidad="Dependencia" entidadId={d.idDependencia} nombre={d.nombre} />}
+  />;
+}
