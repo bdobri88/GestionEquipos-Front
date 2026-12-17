@@ -64,3 +64,5 @@
   .catalog-tabla .catalog-tabla-ver { display: none; }
 }
 .catalog-tabla .btn { padding: .3rem .85rem; font-size: .85rem; }
+.catalog-tabla .badge { white-space: nowrap; }
+@media (max-width: 768px) { .catalog-tabla td.catalog-celda-principal { font-weight: 700; font-size: 1rem; } }

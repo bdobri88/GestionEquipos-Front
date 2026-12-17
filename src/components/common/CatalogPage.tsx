@@ -303,7 +303,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         ? <><p>Todavía no hay {props.title.toLowerCase()} cargados.</p>{canModify && <button className="btn btn-primary" onClick={() => open(null)}>Agregar {props.singular}</button>}</>
         : <><p>Ningún registro coincide con la búsqueda y los filtros elegidos.</p><button className="btn btn-secondary" onClick={limpiarFiltros}>Limpiar filtros</button></>}</div>}
       {tabla && !!visibles.length && <div className="glass-card catalog-tabla-contenedor"><table className="catalog-tabla">
-        <thead><tr>{props.columns!.map(c => <th key={c.key} className={c.className} aria-sort={orden?.key === c.key ? (orden.asc ? 'ascending' : 'descending') : undefined}>
+        <thead><tr>{props.columns!.map(c => <th key={c.key} aria-sort={orden?.key === c.key ? (orden.asc ? 'ascending' : 'descending') : undefined}>
           {c.sortValue ? <button type="button" className="catalog-orden" onClick={() => ordenarPor(c.key)}>
             {c.label}<span aria-hidden="true">{orden?.key === c.key ? (orden.asc ? ' ↑' : ' ↓') : ''}</span>
           </button> : c.label}
