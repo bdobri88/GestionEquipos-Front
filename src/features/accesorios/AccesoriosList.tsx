@@ -1,12 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { CatalogPage } from '../../components/common/CatalogPage';
+import type { CatalogColumn } from '../../components/common/CatalogPage';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../services/errorHandler';
 import { DocumentoSelector } from '../documentos/DocumentoSelector';
 import { accesoriosService } from './accesoriosService';
 import { TiposAccesorioAdmin } from './TiposAccesorioAdmin';
 import type { Accesorio, TipoAccesorio } from './accesoriosService';
+const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
+const COLUMNAS: CatalogColumn<Accesorio>[] = [
+ { key: 'tipo', label: 'Tipo', className: 'catalog-celda-principal', sortValue: a => a.tipoDescripcion, render: a => a.tipoDescripcion || 'Tipo ' + a.tipo },
+ { key: 'marca', label: 'Marca', sortValue: a => a.marca, render: a => a.marca || vacio('Sin cargar') },
+ { key: 'modelo', label: 'Modelo', sortValue: a => a.modelo, render: a => a.modelo || vacio('Sin cargar') },
+ { key: 'disponible', label: 'Disponible', sortValue: a => a.cantidadDisponible, render: a => a.cantidadDisponible },
+ { key: 'operativa', label: 'Operativa', sortValue: a => a.cantidadOperativa, render: a => a.cantidadOperativa },
+ { key: 'qrt', label: 'QRT', sortValue: a => a.cantidadQrt, render: a => a.cantidadQrt },
+ { key: 'total', label: 'Total', sortValue: a => a.cantidadTotal, render: a => a.cantidadTotal },
+];
 export function AccesoriosList() {
  const { hasRole } = useAuth();
  const [qrtTarget, setQrtTarget] = useState<Accesorio | null>(null);
@@ -63,6 +74,7 @@ export function AccesoriosList() {
 
  <CatalogPage<Accesorio> key={reloadKey} title="Accesorios" singular="accesorio" list={list}
   headerActions={hasRole('Admin') && <TiposAccesorioAdmin onChanged={() => setReloadKey(value => value + 1)} />}
+  columns={COLUMNAS}
   removalMode="deactivate" remove={accesoriosService.deactivate} canEdit={a => a.activo} showActiveField={false}
   deactivationHint="Se conservarán las cantidades, asociaciones e historial. Esta baja afecta al catálogo, no a las unidades del stock. No se podrá editar ni reactivar el accesorio."
   formReady={ready && tipos.length > 0} formLoadError={error}

@@ -1,4 +1,5 @@
 import { CatalogPage } from '../../../components/common/CatalogPage';
+import type { CatalogColumn } from '../../../components/common/CatalogPage';
 import { eventosService } from '../services/eventosService';
 import { EquiposEventoButton } from './EquiposEventoButton';
 import type { IEvento } from '../../../types/evento.types';
@@ -15,10 +16,17 @@ function displayDate(value?: string | null): string {
   return day + '/' + month + '/' + year;
 }
 
+const COLUMNAS: CatalogColumn<IEvento>[] = [
+  { key: 'descripcion', label: 'Descripción', className: 'catalog-celda-principal', sortValue: e => e.descripcion, render: e => e.descripcion },
+  { key: 'desde', label: 'Inicio', sortValue: e => calendarDate(e.desde), render: e => displayDate(e.desde) },
+  { key: 'hasta', label: 'Finalización', sortValue: e => calendarDate(e.hasta) || null, render: e => e.hasta ? displayDate(e.hasta) : <span className="catalog-celda-vacia">Sin definir</span> },
+];
+
 export function EventosList() {
   return <CatalogPage<IEvento>
     title="Eventos" singular="evento"
     removalMode="deactivate"
+    columns={COLUMNAS}
     fields={[
       { name: 'descripcion', label: 'Descripción', required: true, maxLength: 255 },
       { name: 'desde', label: 'Fecha de inicio', type: 'date', required: true },
