@@ -25,6 +25,7 @@ import { MovilesList } from '../features/moviles/components/MovilesList';
 import { InstalacionMovilPage } from '../features/instalaciones/InstalacionMovilPage';
 import { HistorialEquipoMovilesPage } from '../features/instalaciones/HistorialEquipoMovilesPage';
 import { PlantillaInstalacionPage } from '../features/instalaciones/PlantillaInstalacionPage';
+import { AuditoriaPage } from '../features/auditoria/AuditoriaPage';
 
 export const AppRouter: React.FC = () => {
   return (
@@ -56,6 +57,7 @@ export const AppRouter: React.FC = () => {
         <Route path="/eventos" element={<EventosList />} />
         <Route path="/localidades" element={<LocalidadesList />} />
         <Route path="/usuarios" element={<RoleRoute allowedRoles={['Admin']}><UsuariosList /></RoleRoute>} />
+        <Route path="/auditoria" element={<RoleRoute allowedRoles={['Admin']}><AuditoriaPage /></RoleRoute>} />
         <Route path="/modelos-movil" element={<ModelosMovilList />} />
         <Route path="/modelos-movil/:id/plantilla-instalacion" element={<PlantillaInstalacionPage />} />
         <Route path="/moviles" element={<MovilesList />} />
