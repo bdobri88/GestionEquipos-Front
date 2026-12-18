@@ -53,6 +53,7 @@ const SECCIONES: SeccionMenu[] = [
     label: 'Administración',
     items: [
       { to: '/usuarios', label: 'Usuarios', soloAdmin: true },
+      { to: '/auditoria', label: 'Auditoría', soloAdmin: true },
     ],
   },
 ];

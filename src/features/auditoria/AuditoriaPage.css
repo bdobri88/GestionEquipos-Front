@@ -1,0 +1,14 @@
+.auditoria-page .catalog-tabla tbody tr { cursor: pointer; }
+.auditoria-fecha { white-space: nowrap; }
+.auditoria-legajo { color: var(--text-muted); }
+.auditoria-resumen { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auditoria-dialogo { width: min(720px, calc(100% - 2rem)); }
+.auditoria-datos { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin-bottom: 1.25rem; }
+.auditoria-datos dt { font-weight: 600; color: var(--text-muted); }
+.auditoria-cambios { overflow-x: auto; }
+.auditoria-cambios table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.auditoria-cambios th, .auditoria-cambios td { padding: .45rem .6rem; border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.auditoria-cambios thead th { color: var(--text-muted); font-weight: 600; }
+.auditoria-antes { color: var(--status-fueraservicio); text-decoration: line-through; text-decoration-thickness: 1px; }
+.auditoria-despues { color: var(--status-operativo); font-weight: 600; }
+@media (max-width: 768px) { .auditoria-resumen { max-width: none; white-space: normal; } }
