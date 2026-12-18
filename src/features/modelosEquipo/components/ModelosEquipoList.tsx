@@ -1,13 +1,24 @@
 import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
 import { CatalogPage } from '../../../components/common/CatalogPage';
+import type { CatalogColumn } from '../../../components/common/CatalogPage';
 import { modelosEquipoService } from '../services/modelosEquipoService';
 import type { IModeloEquipo } from '../../../types/modeloEquipo.types';
+
+const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
+
+const COLUMNAS: CatalogColumn<IModeloEquipo>[] = [
+  { key: 'marca', label: 'Marca', sortValue: m => m.marca, render: m => m.marca },
+  { key: 'modelo', label: 'Modelo', className: 'catalog-celda-principal', sortValue: m => m.modelo, render: m => m.modelo },
+  { key: 'tipo', label: 'Tipo', sortValue: m => m.tipo, render: m => m.tipo || vacio('Sin especificar') },
+  { key: 'descripcion', label: 'Descripción', render: m => m.descripcion || vacio('Sin descripción') },
+];
 
 export function ModelosEquipoList() {
   return <CatalogPage<IModeloEquipo>
     title="Modelos de equipos" singular="modelo de equipo"
     tipoObservaciones="ModeloEquipo"
     removalMode="deactivate"
+    columns={COLUMNAS}
     fields={[
       { name: 'marca', label: 'Marca', required: true, maxLength: 50 },
       { name: 'modelo', label: 'Modelo', required: true, maxLength: 50 },
