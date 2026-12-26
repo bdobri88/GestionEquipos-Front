@@ -13,7 +13,7 @@ import './AuditoriaPage.css';
 const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
 
 function quien(r: RegistroAuditoria) {
-  if (r.operacion === 'INGRESO_FALLIDO') return vacio(r.usuario ? `Intento sobre ${r.usuario}` : 'Legajo desconocido');
+  if (r.operacion === 'INGRESO_FALLIDO' || r.operacion === 'INGRESO_BLOQUEADO') return vacio(r.usuario ? `Intento sobre ${r.usuario}` : 'Legajo desconocido');
   if (!r.usuario) return vacio(r.idEfectivo ? `Efectivo #${r.idEfectivo}` : 'Sistema');
   return <>{r.usuario}{r.legajo != null && <small className="auditoria-legajo"> · {r.legajo}</small>}</>;
 }

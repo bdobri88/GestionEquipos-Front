@@ -47,6 +47,7 @@ export const OPERACIONES: { value: Operacion; label: string }[] = [
   { value: 'DELETE', label: 'Eliminación' },
   { value: 'INGRESO', label: 'Ingreso al sistema' },
   { value: 'INGRESO_FALLIDO', label: 'Ingreso fallido' },
+  { value: 'INGRESO_BLOQUEADO', label: 'Ingreso bloqueado' },
 ];
 
 const capitalizar = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
@@ -78,6 +79,7 @@ export function accion(r: RegistroAuditoria): { texto: string; badge: string } {
     case 'DELETE': return { texto: 'Eliminación', badge: 'badge-fueraservicio' };
     case 'INGRESO': return { texto: 'Ingreso', badge: 'badge-neutro' };
     case 'INGRESO_FALLIDO': return { texto: 'Ingreso fallido', badge: 'badge-mantenimiento' };
+    case 'INGRESO_BLOQUEADO': return { texto: 'Ingreso bloqueado', badge: 'badge-fueraservicio' };
     default: return { texto: r.operacion, badge: 'badge-neutro' };
   }
 }
@@ -101,7 +103,7 @@ export function campos(r: RegistroAuditoria): string[] {
 
 /** Resumen corto para la tabla: qué campos cambiaron, o el dato que identifica al registro. */
 export function resumen(r: RegistroAuditoria): string {
-  if (r.operacion === 'INGRESO' || r.operacion === 'INGRESO_FALLIDO') {
+  if (r.operacion.startsWith('INGRESO')) {
     const legajo = (r.despues as Valores | null)?.legajo;
     return legajo != null ? `Legajo ${String(legajo)}` : '';
   }
