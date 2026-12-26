@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { recibosService } from '../services/recibosService';
-import { validarRecibo, esTipoTemporal } from '../reciboRules';
+import { validarRecibo, esTipoTemporal, origenSugerido } from '../reciboRules';
 import { eventosService } from '../../eventos/services/eventosService';
 import type { IEvento } from '../../../types/evento.types';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
@@ -16,7 +16,7 @@ import { opcionesDependencia } from '../../dependencias/opcionesDependencia';
 import './Recibos.css';
 import '../../../components/common/CatalogPage.css';
 
-interface Props { equipos: { idEquipo: number; serie: string }[]; onClose: () => void }
+interface Props { equipos: { idEquipo: number; serie: string; cargo?: string | null; custodia?: string | null }[]; onClose: () => void }
 export function CrearReciboModal({ equipos, onClose }: Props) {
   const navigate = useNavigate();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -47,13 +47,13 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
       if (!active) return;
       const errors: string[] = [];
       if (t.status === 'fulfilled') setTipos(t.value); else errors.push('Tipos: ' + parseApiError(t.reason).message);
-      if (d.status === 'fulfilled') setDependencias(d.value); else errors.push('Dependencias: ' + parseApiError(d.reason).message);
+      if (d.status === 'fulfilled') { setDependencias(d.value); setOrigen(actual => actual || origenSugerido(equipos, d.value)); } else errors.push('Dependencias: ' + parseApiError(d.reason).message);
       if (ev.status === 'fulfilled') setEventos(ev.value.filter(e => e.activo)); else errors.push('Eventos: ' + parseApiError(ev.reason).message);
       setLoadError(errors.join(' '));
       setLoading(false);
     });
     return () => { active = false; };
-  }, [retry]);
+  }, [retry, equipos]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -83,7 +83,7 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
     <form onSubmit={submit}>
       <fieldset disabled={busy || loading || !!loadError} className="recibo-fields">
         <label>Tipo de recibo *<select className="form-select" required value={tipo} onChange={e => setTipo(e.target.value)}><option value="">Seleccionar…</option>{tipos.map(t => <option key={t.idTipoRecibo} value={t.idTipoRecibo}>{t.codigo} · {t.descripcion}</option>)}</select></label>
-        <label>Dependencia de origen *<SearchSelect required value={origen} onChange={setOrigen} options={opcionesDependencia(dependencias.filter(d => d.activo !== false))} /></label>
+        <label>Dependencia de origen *<SearchSelect required value={origen} onChange={setOrigen} options={opcionesDependencia(dependencias.filter(d => d.activo !== false))} /><small>Tiene que ser quien hoy tiene los equipos a cargo o en custodia.</small></label>
         <label>Dependencia de destino *<SearchSelect required value={destino} onChange={setDestino} options={opcionesDependencia(dependencias.filter(d => d.activo !== false))} /></label>
         {temporal && <>
           <label>Evento *<select className="form-select" required value={evento} onChange={e => setEvento(e.target.value)}><option value="">Seleccionar…</option>{eventos.map(e => <option key={e.idEvento} value={e.idEvento}>{e.descripcion}</option>)}</select></label>

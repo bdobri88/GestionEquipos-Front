@@ -1,4 +1,5 @@
 import type { CrearRecibo, EstadoRecibo } from '../../types/recibo.types';
+import type { IDependencia } from '../../types/dependencia.types';
 
 export const estadosRecibo: Record<EstadoRecibo, string> = {
   Pendiente: 'Pendiente',
@@ -11,6 +12,18 @@ export function puedeEditarRecibo(estado: string): boolean {
 /** Préstamo temporal y cargo temporal: exigen evento. */
 export const CODIGOS_TEMPORALES = ['02', '04'];
 export const esTipoTemporal = (codigo: string | undefined) => !!codigo && CODIGOS_TEMPORALES.includes(codigo);
+
+/**
+ * Dependencia que tiene hoy todos los equipos (custodia o, si falta, cargo), para proponerla
+ * como origen. Vacío si son varias o si el nombre no alcanza para identificarla.
+ */
+export function origenSugerido(equipos: { cargo?: string | null; custodia?: string | null }[], dependencias: IDependencia[]): string {
+  const nombres = new Set(equipos.map(e => e.custodia || e.cargo || null));
+  const [nombre] = nombres;
+  if (nombres.size !== 1 || !nombre) return '';
+  const posibles = dependencias.filter(d => d.nombre === nombre);
+  return posibles.length === 1 && posibles[0].activo !== false ? String(posibles[0].idDependencia) : '';
+}
 
 export function validarRecibo(data: CrearRecibo): string | null {
   const positive = (id: number) => Number.isSafeInteger(id) && id > 0;

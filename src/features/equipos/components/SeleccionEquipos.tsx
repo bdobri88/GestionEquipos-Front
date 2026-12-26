@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../../components/common/PageHeader';
@@ -73,6 +73,7 @@ export function SeleccionEquipos() {
   }, [consulta]);
   useEffect(() => () => scanRequest.current?.abort(), []);
 
+  const elegidos = useMemo(() => Array.from(seleccion.values()), [seleccion]);
   const disponibles = pagina?.items.filter(item => item.puedeAsignarse) ?? [];
   const marcados = disponibles.filter(item => seleccion.has(item.idEquipo)).length;
   useEffect(() => { if (allCheckbox.current) allCheckbox.current.indeterminate = marcados > 0 && marcados < disponibles.length; }, [marcados, disponibles.length]);
@@ -189,6 +190,6 @@ export function SeleccionEquipos() {
         {hasRole('Admin') && <div className="catalog-actions"><button className="btn btn-primary" disabled={!seleccion.size || scanBusy || loading || Array.from(seleccion.values()).some(e => !e.puedeAsignarse)} onClick={() => setPreparar(true)}>Preparar recibo</button></div>}
       </aside>
     </div>
-    {preparar && hasRole('Admin') && <CrearReciboModal equipos={Array.from(seleccion.values())} onClose={() => setPreparar(false)} />}
+    {preparar && hasRole('Admin') && <CrearReciboModal equipos={elegidos} onClose={() => setPreparar(false)} />}
   </section>;
 }
