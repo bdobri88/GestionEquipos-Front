@@ -123,6 +123,19 @@ test('recibos temporales (02 y 04) exigen evento; el evento sin fechas exige per
   assert.equal(rules.validarRecibo({ ...valid, idEvento: 5, vigenciaDesde: '2026-12-01', vigenciaHasta: '2026-12-10' }), null);
 });
 
+test('propone como origen a la dependencia que tiene todos los equipos', () => {
+  const deps = [{ idDependencia: 1, nombre: 'Centro', activo: true }, { idDependencia: 2, nombre: 'Primera', activo: true },
+    { idDependencia: 3, nombre: 'Repetida', activo: true }, { idDependencia: 4, nombre: 'Repetida', activo: true }, { idDependencia: 5, nombre: 'Cerrada', activo: false }];
+  const equipo = (cargo, custodia) => ({ cargo, custodia });
+  assert.equal(rules.origenSugerido([equipo('Primera', 'Centro'), equipo('Centro', 'Centro')], deps), '1');
+  assert.equal(rules.origenSugerido([equipo('Primera', null)], deps), '2');
+  assert.equal(rules.origenSugerido([equipo('Primera', 'Primera'), equipo('Centro', 'Centro')], deps), '');
+  assert.equal(rules.origenSugerido([equipo('Primera', 'Primera'), equipo(null, null)], deps), '');
+  assert.equal(rules.origenSugerido([equipo('Repetida', 'Repetida')], deps), '');
+  assert.equal(rules.origenSugerido([equipo('Cerrada', 'Cerrada')], deps), '');
+  assert.equal(rules.origenSugerido([], deps), '');
+});
+
 test('el panel clasifica los estados por descripción, incluidos los nuevos 17 a 20', () => {
   const { grupoDeEstado } = load('src/features/dashboard/estadosEquipo.ts');
   const casos = { 'OPERATIVO': 'operativo', 'Operativo': 'operativo', 'QRT PARA REPARAR EN CDMDP': 'reparacion', 'QRT PARA REPARAR EN RADIOMOVIL': 'reparacion',
