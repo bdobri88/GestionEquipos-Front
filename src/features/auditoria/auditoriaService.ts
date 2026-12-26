@@ -1,7 +1,7 @@
 import { apiClient } from '../../services/apiClient';
 import { unwrapResponse } from '../../services/apiResponse';
 
-export type Operacion = 'INSERT' | 'UPDATE' | 'DELETE' | 'INGRESO' | 'INGRESO_FALLIDO';
+export type Operacion = 'INSERT' | 'UPDATE' | 'DELETE' | 'INGRESO' | 'INGRESO_FALLIDO' | 'INGRESO_BLOQUEADO';
 export type Valores = Record<string, unknown>;
 
 export interface RegistroAuditoria {

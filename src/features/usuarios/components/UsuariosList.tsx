@@ -95,8 +95,8 @@ export function UsuariosList() {
       setFormError('Seleccioná un efectivo sin cuenta asignada.');
       return;
     }
-    if ((!target || password !== '') && (password.length < 6 || !password.trim())) {
-      setFormError('La contraseña debe tener al menos 6 caracteres y no puede contener solo espacios.');
+    if ((!target || password !== '') && (password.length < 12 || new Set(password).size < 5 || /^[\d\s]+$/.test(password))) {
+      setFormError('La contraseña debe tener al menos 12 caracteres, sin repetir siempre los mismos y no solo números.');
       return;
     }
     if (password !== confirmacion) { setFormError('Las contraseñas no coinciden.'); return; }
@@ -175,7 +175,8 @@ export function UsuariosList() {
           <select id="usuario-rol" className="form-select" value={rol} onChange={e => setRol(e.target.value)} required disabled={busy}><option value="User">Usuario</option><option value="Admin">Administrador</option></select>
         </div>
         <div className="form-group"><label className="form-label" htmlFor="usuario-password">{target ? 'Nueva contraseña (opcional)' : 'Contraseña *'}</label>
-          <input id="usuario-password" className="form-input" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required={!target} minLength={6} disabled={busy} />
+          <input id="usuario-password" className="form-input" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required={!target} minLength={12} aria-describedby="usuario-password-ayuda" disabled={busy} />
+          <p id="usuario-password-ayuda">12 caracteres o más, no solo números. Una frase corta sirve.</p>
           {target && <p>Dejá los campos de contraseña vacíos para conservar la actual.</p>}
         </div>
         <div className="form-group"><label className="form-label" htmlFor="usuario-confirmacion">Confirmar contraseña</label>
