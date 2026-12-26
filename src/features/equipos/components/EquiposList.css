@@ -81,7 +81,7 @@
 .codigo-tag {
   font-family: var(--font-mono);
   font-size: 0.85rem;
-  color: var(--pba-teal-primary);
+  color: var(--texto-acento);
 }
 
 .serie-text {

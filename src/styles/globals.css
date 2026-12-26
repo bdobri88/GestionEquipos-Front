@@ -16,7 +16,7 @@ html, body {
 }
 
 a {
-  color: var(--pba-teal-primary);
+  color: var(--texto-acento);
   text-decoration: none;
   transition: color var(--transition-fast);
 }

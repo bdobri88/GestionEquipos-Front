@@ -10,8 +10,8 @@ interface PbaLogoProps {
 export const PbaLogo: React.FC<PbaLogoProps> = ({ variant = 'white', subtitle = 'GESTIÓN DE EQUIPOS', compact = false }) => {
   const isWhite = variant === 'white';
   const primaryColor = isWhite ? '#ffffff' : '#007485';
-  const secondaryColor = isWhite ? 'rgba(255, 255, 255, 0.85)' : '#475569';
-  const accentColor = isWhite ? '#7dd3fc' : '#00a5bc';
+  const secondaryColor = isWhite ? 'rgba(255, 255, 255, 0.95)' : '#475569';
+  const accentColor = isWhite ? '#d3f1fc' : '#00a5bc';
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', userSelect: 'none' }}>

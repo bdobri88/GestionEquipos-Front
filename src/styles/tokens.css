@@ -28,19 +28,19 @@
   --accent-purple: #007485;
 
   /* Estados Operativos de Equipos */
-  --status-operativo: #0d9488;      /* Verde azulado institucional */
+  --status-operativo: #0f766e;      /* Verde azulado institucional */
   --status-operativo-bg: #e6f7f5;
-  --status-mantenimiento: #d97706;  /* Ámbar institucional */
+  --status-mantenimiento: #92400e;  /* Ámbar institucional */
   --status-mantenimiento-bg: #fef3c7;
-  --status-fueraservicio: #dc2626;  /* Rojo */
+  --status-fueraservicio: #b91c1c;  /* Rojo */
   --status-fueraservicio-bg: #fee2e2;
-  --status-revision: #0284c7;       /* Azul técnico */
+  --status-revision: #0369a1;       /* Azul técnico */
   --status-revision-bg: #e0f2fe;
 
   /* Texto y Contrastes */
   --text-primary: #1e293b;          /* Gris oscuro para máxima legibilidad */
   --text-secondary: #475569;        /* Gris medio */
-  --text-muted: #64748b;
+  --text-muted: #56657a;
   --text-inverse: #ffffff;
   --text-heading: var(--pba-teal-primary); /* Títulos en el teal característico */
   --texto-teal: var(--pba-teal-dark);      /* Texto teal oscuro (en modo noche se aclara) */

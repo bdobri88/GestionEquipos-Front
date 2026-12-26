@@ -42,7 +42,7 @@
 .toggle-password-btn {
   background: none;
   border: none;
-  color: var(--pba-teal-primary);
+  color: var(--texto-acento);
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;

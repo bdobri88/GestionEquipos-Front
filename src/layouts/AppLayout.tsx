@@ -97,7 +97,7 @@ export const AppLayout: React.FC = () => {
       <header className="pba-navbar">
         <div className="pba-navbar-inner">
           <div className="pba-nav-left" onClick={() => navigate('/dashboard')} role="link" tabIndex={0}
-            onKeyDown={e => { if (e.key === 'Enter') navigate('/dashboard'); }} aria-label="Ir al inicio">
+            onKeyDown={e => { if (e.key === 'Enter') navigate('/dashboard'); }} title="Ir al inicio">
             <PbaLogo variant="white" subtitle="GESTIÓN DE EQUIPOS" compact />
           </div>
 
