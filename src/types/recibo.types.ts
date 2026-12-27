@@ -62,3 +62,9 @@ export interface OpcionesCompletadoEquipo {
   estadosDestinoPermitidos: EstadoOpcion[]; requiereEleccion: boolean;
 }
 export interface EstadoDestinoEquipo { idEquipo: number; idEstadoDestino: number }
+/** Tipos que sirven para los equipos elegidos. `idDestinoFijo` viene cuando hay un solo destino posible. */
+export interface TipoDisponible extends TipoRecibo { idDestinoFijo: number | null }
+export interface TiposDisponibles {
+  tipos: TipoDisponible[];
+  equipos: { idEquipo: number; serie: string | null; estado: string; tipos: string[] }[];
+}

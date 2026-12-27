@@ -2,7 +2,7 @@ import { apiClient } from '../../../services/apiClient';
 import { unwrapResponse } from '../../../services/apiResponse';
 import { API_CONFIG } from '../../../config/api.config';
 import type { IEquipo } from '../../../types/equipo.types';
-import type { CrearRecibo, ReciboDetalle, TipoRecibo, FiltrosRecibos, PaginaRecibos, OpcionesCompletadoEquipo, EstadoDestinoEquipo } from '../../../types/recibo.types';
+import type { CrearRecibo, ReciboDetalle, TipoRecibo, TiposDisponibles, FiltrosRecibos, PaginaRecibos, OpcionesCompletadoEquipo, EstadoDestinoEquipo } from '../../../types/recibo.types';
 
 const TIPOS_RECIBO_OCULTOS = ['07', '08'];
 const base = API_CONFIG.ENDPOINTS.RECIBOS.BASE;
@@ -16,6 +16,9 @@ export const recibosService = {
     // 07 y 08 (salidas de reparación) todavía no tienen transiciones en la API: se ocultan.
     const tipos = unwrapResponse<TipoRecibo[]>((await apiClient.get(base + '/tipos')).data);
     return tipos.filter(t => !TIPOS_RECIBO_OCULTOS.includes(t.codigo));
+  },
+  async tiposDisponibles(equiposIds: number[]): Promise<TiposDisponibles> {
+    return unwrapResponse<TiposDisponibles>((await apiClient.post(base + '/tipos-disponibles', { equiposIds })).data);
   },
   async get(id: number): Promise<ReciboDetalle> {
     return unwrapResponse<ReciboDetalle>((await apiClient.get(`${base}/${id}`)).data);

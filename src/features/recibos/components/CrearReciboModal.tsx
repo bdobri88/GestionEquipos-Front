@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { recibosService } from '../services/recibosService';
-import { validarRecibo, esTipoTemporal, origenSugerido } from '../reciboRules';
+import { validarRecibo, esTipoTemporal, origenSugerido, motivoSinTipos } from '../reciboRules';
 import { eventosService } from '../../eventos/services/eventosService';
 import type { IEvento } from '../../../types/evento.types';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
@@ -10,7 +10,7 @@ import { EfectivoPorLegajo } from '../../efectivos/components/EfectivoPorLegajo'
 import { parseApiError } from '../../../services/errorHandler';
 import type { IDependencia } from '../../../types/dependencia.types';
 import type { IEfectivo } from '../../../types/efectivo.types';
-import type { TipoRecibo } from '../../../types/recibo.types';
+import type { TiposDisponibles } from '../../../types/recibo.types';
 import { SearchSelect } from '../../../components/common/SearchSelect';
 import { opcionesDependencia } from '../../dependencias/opcionesDependencia';
 import './Recibos.css';
@@ -21,7 +21,7 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
   const navigate = useNavigate();
   const dialog = useRef<HTMLDialogElement>(null);
   const lock = useRef(false);
-  const [tipos, setTipos] = useState<TipoRecibo[]>([]);
+  const [disponibles, setDisponibles] = useState<TiposDisponibles>({ tipos: [], equipos: [] });
   const [dependencias, setDependencias] = useState<IDependencia[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -37,16 +37,20 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
   const [evento, setEvento] = useState('');
   const [vigDesde, setVigDesde] = useState('');
   const [vigHasta, setVigHasta] = useState('');
-  const temporal = esTipoTemporal(tipos.find(t => String(t.idTipoRecibo) === tipo)?.codigo);
+  const tipos = disponibles.tipos;
+  const tipoElegido = tipos.find(t => String(t.idTipoRecibo) === tipo);
+  const destinoFijo = tipoElegido?.idDestinoFijo ? String(tipoElegido.idDestinoFijo) : '';
+  const activas = dependencias.filter(d => d.activo !== false);
+  const temporal = esTipoTemporal(tipoElegido?.codigo);
   const eventoElegido = eventos.find(e => String(e.idEvento) === evento);
   const eventoTienePeriodo = !!(eventoElegido?.desde && eventoElegido?.hasta);
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => {
     let active = true;
-    void Promise.allSettled([recibosService.tipos(), dependenciasService.getDependencias(), eventosService.list()]).then(([t, d, ev]) => {
+    void Promise.allSettled([recibosService.tiposDisponibles(equipos.map(e => e.idEquipo)), dependenciasService.getDependencias(), eventosService.list()]).then(([t, d, ev]) => {
       if (!active) return;
       const errors: string[] = [];
-      if (t.status === 'fulfilled') setTipos(t.value); else errors.push('Tipos: ' + parseApiError(t.reason).message);
+      if (t.status === 'fulfilled') setDisponibles(t.value); else errors.push('Tipos: ' + parseApiError(t.reason).message);
       if (d.status === 'fulfilled') { setDependencias(d.value); setOrigen(actual => actual || origenSugerido(equipos, d.value)); } else errors.push('Dependencias: ' + parseApiError(d.reason).message);
       if (ev.status === 'fulfilled') setEventos(ev.value.filter(e => e.activo)); else errors.push('Eventos: ' + parseApiError(ev.reason).message);
       setLoadError(errors.join(' '));
@@ -54,6 +58,14 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
     });
     return () => { active = false; };
   }, [retry, equipos]);
+
+  function elegirTipo(valor: string) {
+    const fijo = tipos.find(t => String(t.idTipoRecibo) === valor)?.idDestinoFijo;
+    setTipo(valor);
+    if (!fijo) { if (destinoFijo) setDestino(''); return; }
+    setDestino(String(fijo));
+    if (!origen || origen === String(fijo)) setOrigen(origenSugerido(equipos, dependencias, String(fijo)));
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -79,12 +91,13 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
     <p>Sin efectivo de entrega se creará Pendiente; si lo indicás se creará En proceso. Quién recibe se informa al completar.</p>
     {loading && <p role="status">Cargando opciones…</p>}
     {loadError && <div className="alert alert-error" role="alert">{loadError} <button className="btn btn-secondary" onClick={() => { setLoading(true); setRetry(n => n + 1); }}>Reintentar</button></div>}
-    {!loading && !loadError && (!tipos.length || !dependencias.some(d => d.activo !== false)) && <p role="alert">Faltan tipos de recibo o dependencias activas. Cargalos antes de crear el recibo.</p>}
+    {!loading && !loadError && !activas.length && <p role="alert">Faltan dependencias activas. Cargalas antes de crear el recibo.</p>}
+    {!loading && !loadError && !tipos.length && <p className="alert alert-error" role="alert">{motivoSinTipos(disponibles.equipos)}</p>}
     <form onSubmit={submit}>
-      <fieldset disabled={busy || loading || !!loadError} className="recibo-fields">
-        <label>Tipo de recibo *<select className="form-select" required value={tipo} onChange={e => setTipo(e.target.value)}><option value="">Seleccionar…</option>{tipos.map(t => <option key={t.idTipoRecibo} value={t.idTipoRecibo}>{t.codigo} · {t.descripcion}</option>)}</select></label>
-        <label>Dependencia de origen *<SearchSelect required value={origen} onChange={setOrigen} options={opcionesDependencia(dependencias.filter(d => d.activo !== false))} /><small>Tiene que ser quien hoy tiene los equipos a cargo o en custodia.</small></label>
-        <label>Dependencia de destino *<SearchSelect required value={destino} onChange={setDestino} options={opcionesDependencia(dependencias.filter(d => d.activo !== false))} /></label>
+      <fieldset disabled={busy || loading || !!loadError || !tipos.length} className="recibo-fields">
+        <label>Tipo de recibo *<select className="form-select" required value={tipo} onChange={e => elegirTipo(e.target.value)}><option value="">Seleccionar…</option>{tipos.map(t => <option key={t.idTipoRecibo} value={t.idTipoRecibo}>{t.codigo} · {t.descripcion}</option>)}</select><small>Solo aparecen los que corresponden al estado de los equipos. El inicio de sumario no lleva recibo: se registra en Equipos, con «Acciones disponibles».</small></label>
+        <label>Dependencia de origen *<SearchSelect required value={origen} onChange={setOrigen} disabled={!tipos.length} options={opcionesDependencia(activas)} /><small>Tiene que ser quien hoy tiene los equipos a cargo o en custodia.</small></label>
+        <label>Dependencia de destino *<SearchSelect required value={destino} disabled={!tipoElegido || !!destinoFijo} placeholder={tipoElegido ? undefined : 'Primero elegí el tipo de recibo'} onChange={setDestino} options={opcionesDependencia(activas.filter(d => destinoFijo ? String(d.idDependencia) === destinoFijo : String(d.idDependencia) !== origen))} />{destinoFijo && <small>Este tipo de recibo siempre va a esa dependencia.</small>}</label>
         {temporal && <>
           <label>Evento *<select className="form-select" required value={evento} onChange={e => setEvento(e.target.value)}><option value="">Seleccionar…</option>{eventos.map(e => <option key={e.idEvento} value={e.idEvento}>{e.descripcion}</option>)}</select></label>
           {!eventos.length && <p role="alert">No hay eventos activos. Cargá uno en Eventos antes de crear el recibo.</p>}
@@ -97,7 +110,7 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
       <p>El número interno se asignará automáticamente.</p>
       <details><summary>{equipos.length} equipos incluidos</summary><ul>{equipos.map(e => <li key={e.idEquipo}>{e.serie}</li>)}</ul></details>
       {error && <p className="alert alert-error" role="alert">{error}</p>}
-      <div className="catalog-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Volver a la selección</button><button className="btn btn-primary" disabled={busy || loading || !!loadError || !equipos.length}>{busy ? 'Creando…' : 'Crear recibo'}</button></div>
+      <div className="catalog-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Volver a la selección</button><button className="btn btn-primary" disabled={busy || loading || !!loadError || !equipos.length || !tipos.length}>{busy ? 'Creando…' : 'Crear recibo'}</button></div>
     </form>
   </dialog>;
 }

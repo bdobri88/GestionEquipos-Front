@@ -144,3 +144,20 @@ test('el panel clasifica los estados por descripción, incluidos los nuevos 17 a
   for (const [estado, grupo] of Object.entries(casos)) assert.equal(grupoDeEstado(estado), grupo, estado);
   assert.equal(grupoDeEstado(null), 'otro');
 });
+test('el origen sugerido no es la dependencia que recibe', () => {
+  const deps = [{ idDependencia: 1, nombre: 'Centro', activo: true }, { idDependencia: 2, nombre: 'Primera', activo: true }];
+  const enTecnica = [{ custodia: 'Centro', cargo: 'Primera' }];
+  assert.equal(rules.origenSugerido(enTecnica, deps), '1');
+  assert.equal(rules.origenSugerido(enTecnica, deps, '1'), '2');
+  assert.equal(rules.origenSugerido([{ custodia: 'Centro', cargo: 'Centro' }], deps, '1'), '');
+});
+test('explica por qué no hay recibo para los equipos elegidos', () => {
+  const e = (idEquipo, estado, tipos) => ({ idEquipo, serie: 'S' + idEquipo, estado, tipos });
+  assert.match(rules.motivoSinTipos([e(1, 'NO APLICA', [])]), /S1 \(NO APLICA\)/);
+  assert.match(rules.motivoSinTipos([e(1, 'OPERATIVO', ['05']), e(2, 'DISPONIBLE', ['03'])]), /OPERATIVO, DISPONIBLE/);
+});
+test('pide los tipos disponibles para los equipos elegidos', async () => {
+  const { service, calls } = serviceFixture();
+  await service.tiposDisponibles([101, 102]);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['post', '/recibos/tipos-disponibles', { equiposIds: [101, 102] }]]);
+});

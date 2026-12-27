@@ -1,4 +1,4 @@
-import type { CrearRecibo, EstadoRecibo } from '../../types/recibo.types';
+import type { CrearRecibo, EstadoRecibo, TiposDisponibles } from '../../types/recibo.types';
 import type { IDependencia } from '../../types/dependencia.types';
 
 export const estadosRecibo: Record<EstadoRecibo, string> = {
@@ -16,13 +16,28 @@ export const esTipoTemporal = (codigo: string | undefined) => !!codigo && CODIGO
 /**
  * Dependencia que tiene hoy todos los equipos (custodia o, si falta, cargo), para proponerla
  * como origen. Vacío si son varias o si el nombre no alcanza para identificarla.
+ * `destino` es el destino fijo del tipo elegido: quien ya va a recibir no puede ser el origen.
  */
-export function origenSugerido(equipos: { cargo?: string | null; custodia?: string | null }[], dependencias: IDependencia[]): string {
-  const nombres = new Set(equipos.map(e => e.custodia || e.cargo || null));
+export function origenSugerido(equipos: { cargo?: string | null; custodia?: string | null }[], dependencias: IDependencia[], destino = ''): string {
+  const nombreDestino = destino && dependencias.find(d => String(d.idDependencia) === destino)?.nombre;
+  const nombres = new Set(equipos.map(e => [e.custodia, e.cargo].find(n => n && n !== nombreDestino) || null));
   const [nombre] = nombres;
   if (nombres.size !== 1 || !nombre) return '';
   const posibles = dependencias.filter(d => d.nombre === nombre);
   return posibles.length === 1 && posibles[0].activo !== false ? String(posibles[0].idDependencia) : '';
+}
+
+/** Por qué no hay ningún tipo de recibo para los equipos elegidos. */
+export function motivoSinTipos(equipos: TiposDisponibles['equipos']): string {
+  const estados = [...new Set(equipos.map(e => e.estado))];
+  const sinRecibo = equipos.filter(e => !e.tipos.length);
+  if (sinRecibo.length) {
+    const series = sinRecibo.slice(0, 5).map(e => `${e.serie || '#' + e.idEquipo} (${e.estado})`).join(', ');
+    return `Hoy no admiten ningún recibo: ${series}${sinRecibo.length > 5 ? ` y ${sinRecibo.length - 5} más` : ''}.`;
+  }
+  return estados.length > 1
+    ? `No hay un recibo que sirva para todos: elegiste equipos en estado ${estados.join(', ')}. Hacé un recibo por cada estado.`
+    : 'No hay un recibo que sirva para todos los equipos elegidos. Hacé recibos separados.';
 }
 
 export function validarRecibo(data: CrearRecibo): string | null {
