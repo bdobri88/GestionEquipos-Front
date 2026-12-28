@@ -138,8 +138,8 @@ test('propone como origen a la dependencia que tiene todos los equipos', () => {
 
 test('el panel clasifica los estados por descripción, incluidos los nuevos 17 a 20', () => {
   const { grupoDeEstado } = load('src/features/dashboard/estadosEquipo.ts');
-  const casos = { 'OPERATIVO': 'operativo', 'Operativo': 'operativo', 'QRT PARA REPARAR EN CDMDP': 'reparacion', 'QRT PARA REPARAR EN RADIOMOVIL': 'reparacion',
-    'QRT PARA REPARAR EN LABORATORIO LP': 'laboratorio', 'QRT DE TECNICA MDP': 'reparacion', 'REPARADO DE RADIOMOVIL': 'reparacion', 'QRT PARA BAJA': 'baja',
+  const casos = { 'OPERATIVO': 'operativo', 'Operativo': 'operativo', 'QRT PARA REPARAR EN CDMDP': 'reparacion', 'QRT PARA REPARAR EN TECNICA': 'reparacion', 'QRT PARA REPARAR EN RADIOMOVIL': 'reparacion',
+    'QRT PARA REPARAR EN LABORATORIO LP': 'laboratorio', 'QRT DE TECNICA MDP': 'reparacion', 'QRT DE TECNICA': 'reparacion', 'REPARADO DE TECNICA': 'reparacion', 'REPARADO DE RADIOMOVIL': 'reparacion', 'QRT PARA BAJA': 'baja',
     'BAJA REZAGO': 'baja', 'DISPONIBLE': 'otro', 'SUMARIO': 'otro' };
   for (const [estado, grupo] of Object.entries(casos)) assert.equal(grupoDeEstado(estado), grupo, estado);
   assert.equal(grupoDeEstado(null), 'otro');

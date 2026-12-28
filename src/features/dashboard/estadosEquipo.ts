@@ -1,6 +1,6 @@
 /**
  * Clasifica los equipos por la descripción del estado. Los IDs de los estados no son
- * estables entre entornos y el catálogo crece (17 a 20: QRT/REPARADO de Técnica MDP y Radiomóvil),
+ * estables entre entornos y el catálogo crece (17 a 20: QRT/REPARADO de Técnica y Radiomóvil),
  * así que no se usan IDs fijos.
  */
 const normalizar = (estado: string | null | undefined) =>
