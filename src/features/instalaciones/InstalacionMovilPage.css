@@ -1,4 +1,4 @@
-.instalacion-page { display: grid; gap: 1.25rem; }
+.instalacion-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .instalacion-block { padding: 1.25rem; }
 .instalacion-block h2 { margin-top: 0; }
 .instalacion-block ul { padding-left: 1.25rem; }
@@ -29,3 +29,5 @@
 .instalacion-respaldo label:has(textarea) { flex-basis: 100%; }
 .instalacion-plegable summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; color: var(--texto-acento); }
 .instalacion-plegable[open] summary { margin-bottom: .5rem; }
+.instalacion-form .instalacion-aviso { flex: 1 1 100%; margin: 0; }
+.instalacion-form label > * { min-width: 0; width: 100%; box-sizing: border-box; }

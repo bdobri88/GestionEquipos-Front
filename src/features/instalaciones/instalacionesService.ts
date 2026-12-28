@@ -1,8 +1,8 @@
 import { apiClient } from '../../services/apiClient';
 import { unwrapResponse } from '../../services/apiResponse';
 
-export interface EquipoInstalado { idEquipo: number; serie: string; desde: string | null }
-export interface EquipoDisponibleInstalacion { idEquipo: number; serie: string }
+export interface EquipoInstalado { idEquipo: number; serie: string; desde: string | null; tipoInstalacion: string | null }
+export interface EquipoDisponibleInstalacion { idEquipo: number; serie: string; tipoInstalacion: string }
 export interface ComponenteInstalado {
   idAccesorio: number; nombre: string; cantidadRequerida: number;
   cantidadInstalada: number; cantidadLibreDependencia: number; cantidadQrtCentro: number; idDependencia: number | null;
