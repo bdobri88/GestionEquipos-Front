@@ -90,7 +90,8 @@ function Detalle({ id }: { id: number }) {
   }
   const sinDestino = opciones.filter(o => o.estadosDestinoPermitidos.length === 0);
   const faltaElegir = opciones.some(o => o.requiereEleccion && !elecciones[o.idEquipo]);
-  const completarBloqueado = accion?.type === 'completar' && (opcionesLoading || !!opcionesError || sinDestino.length > 0 || faltaElegir);
+  const mismoEfectivo = accion?.type === 'completar' && !!efectivoAccion && efectivoAccion.idEfectivo === recibo?.idEfectivoEntrega;
+  const completarBloqueado = accion?.type === 'completar' && (opcionesLoading || !!opcionesError || sinDestino.length > 0 || faltaElegir || mismoEfectivo);
   async function execute() {
     if (!accion || !editable || lock.current) return;
     if (accion.type !== 'quitar' && !efectivoAccion?.activo) return;
@@ -150,6 +151,7 @@ function Detalle({ id }: { id: number }) {
         {opciones.filter(o => o.requiereEleccion).map(o => <label key={o.idEquipo}>Estado destino de {o.serie || 'equipo ' + o.idEquipo} *<select className="form-select" value={elecciones[o.idEquipo] ?? ''} onChange={e => setElecciones({ ...elecciones, [o.idEquipo]: e.target.value })}><option value="">Seleccionar…</option>{o.estadosDestinoPermitidos.map(d => <option key={d.idEstado} value={d.idEstado}>{d.descripcion}</option>)}</select></label>)}
       </>}
       {accion && accion.type !== 'quitar' && <EfectivoPorLegajo key={accion.type} label={accion.type === 'proceso' ? 'Efectivo que entrega (obligatorio)' : 'Efectivo que recibe (obligatorio)'} value={efectivoAccion} onChange={setEfectivoAccion} disabled={busy} />}
+      {mismoEfectivo && <p className="alert alert-error" role="alert">Es el mismo efectivo que entrega. Elegí a quien recibe.</p>}
       <div className="catalog-actions"><button className="btn btn-secondary" disabled={busy} onClick={() => dialog.current?.close()}>Cancelar</button><button className="btn btn-primary" disabled={busy || completarBloqueado || (accion?.type !== 'quitar' && !efectivoAccion?.activo)} onClick={() => void execute()}>{busy ? 'Procesando…' : 'Confirmar'}</button></div>
     </dialog>
   </section>;

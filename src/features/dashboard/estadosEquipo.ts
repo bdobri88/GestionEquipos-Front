@@ -22,3 +22,12 @@ export function contarPorGrupo(equipos: { estado?: string | null }[]): Record<Gr
   for (const e of equipos) total[grupoDeEstado(e.estado)]++;
   return total;
 }
+
+/** Nombres de los grupos: los usan las tarjetas del Inicio y el filtro de Equipos. */
+export const GRUPOS: Record<GrupoEstado, string> = {
+  operativo: 'Operativos',
+  reparacion: 'En reparación',
+  laboratorio: 'En laboratorio',
+  baja: 'Bajas',
+  otro: 'Otros estados',
+};

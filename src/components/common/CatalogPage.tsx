@@ -66,6 +66,8 @@ interface Props<T> {
   formReady?: boolean;
   formLoadError?: string;
   lookup?: { label: string; field: string; maxLength: number; find: (value: string) => Promise<T | null> };
+  /** Filtros elegidos al abrir la página, por nombre. */
+  initialFilters?: Record<string, string>;
   /** Filtros de la barra. `matches` permite que un ítem coincida por más de un campo (por ejemplo, varias dependencias). */
   filters?: { name: string; label: string; options: { value: string; label: string }[]; value?: (item: T) => string; matches?: (item: T, selected: string) => boolean }[];
 }
@@ -85,7 +87,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const [actionError, setActionError] = useState('');
   const [query, setQueryState] = useState('');
   const [status, setStatusState] = useState('activos');
-  const [filters, setFiltersState] = useState<Record<string, string>>({});
+  const [filters, setFiltersState] = useState<Record<string, string>>(props.initialFilters ?? {});
   // Con columnas definidas se puede elegir entre lista (tabla) y mosaico (tarjetas); la elección se recuerda.
   const admiteLista = !!props.columns?.length;
   const claveVista = `catalogo-vista:${props.title}`;

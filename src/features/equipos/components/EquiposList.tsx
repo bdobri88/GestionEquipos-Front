@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CatalogPage } from '../../../components/common/CatalogPage';
 import type { CatalogColumn, CatalogValues } from '../../../components/common/CatalogPage';
+import { GRUPOS, grupoDeEstado } from '../../dashboard/estadosEquipo';
 import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
 import { modelosEquipoService } from '../../modelosEquipo/services/modelosEquipoService';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
@@ -27,6 +28,9 @@ const COLUMNAS: CatalogColumn<IEquipo>[] = [
 ];
 
 export function EquiposList() {
+  const [parametros] = useSearchParams();
+  const pedido = parametros.get('grupo') ?? '';
+  const grupo = Object.hasOwn(GRUPOS, pedido) ? pedido : '';
   const { hasRole } = useAuth();
   const [modelos, setModelos] = useState<IModeloEquipo[]>([]);
   const [dependencias, setDependencias] = useState<IDependencia[]>([]);
@@ -101,10 +105,12 @@ export function EquiposList() {
     lookup={{ label: 'Número de serie / lectora de código de barras', field: 'serie', maxLength: 50, find: equiposService.findBySerie }}
     formReady={ready} formLoadError={loadError}
     list={list} save={save} remove={equiposService.deactivate} activate={equiposService.activate}
+    key={grupo} initialFilters={{ grupo }}
     id={item => item.idEquipo} label={item => item.serie || 'Equipo #' + item.idEquipo}
     filters={[
       { name: 'modelo', label: 'Modelo', options: modelos.map(m => ({ value: String(m.idModelo), label: m.marca + ' ' + m.modelo })), value: item => String(item.idModelo) },
       { name: 'tipo', label: 'Tipo de instalación', options: tipos.map(t => ({ value: String(t.idTipoInstalacion), label: t.descripcion })), value: item => String(item.idTipoInstalacion) },
+      { name: 'grupo', label: 'Grupo de estados', options: Object.entries(GRUPOS).map(([value, label]) => ({ value, label })), value: item => grupoDeEstado(item.estado) },
       { name: 'estado', label: 'Estado del equipo', options: estados, value: item => String(item.idEstado) },
       { name: 'dependencia', label: 'Dependencia (propietaria, custodia o cargo)', options: dependenciasConEquipos,
         matches: (item, elegido) => [item.idPropietario, item.idCustodia, item.idCargo].some(id => String(id ?? '') === elegido) },
