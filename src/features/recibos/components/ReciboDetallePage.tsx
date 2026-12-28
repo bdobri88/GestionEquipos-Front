@@ -6,7 +6,7 @@ import { recibosService } from '../services/recibosService';
 import { equiposService } from '../../equipos/services/equiposService';
 import { efectivosService } from '../../efectivos/services/efectivosService';
 import { parseApiError } from '../../../services/errorHandler';
-import { estadosRecibo, puedeEditarRecibo } from '../reciboRules';
+import { claseEstadoRecibo, estadosRecibo, puedeEditarRecibo } from '../reciboRules';
 import type { ReciboDetalle, ReciboEquipo, OpcionesCompletadoEquipo } from '../../../types/recibo.types';
 import type { IEfectivo } from '../../../types/efectivo.types';
 import '../../../components/common/CatalogPage.css';
@@ -21,7 +21,7 @@ export function ReciboDetallePage() {
   return <Detalle key={value} id={value} />;
 }
 
-type Accion = { type: 'completar' } | { type: 'proceso' } | { type: 'quitar'; equipo: ReciboEquipo };
+type Accion = { type: 'completar' } | { type: 'proceso' } | { type: 'anular' } | { type: 'quitar'; equipo: ReciboEquipo };
 function Detalle({ id }: { id: number }) {
   const [recibo, setRecibo] = useState<ReciboDetalle | null>(null);
   const [efectivos, setEfectivos] = useState<IEfectivo[]>([]);
@@ -90,19 +90,21 @@ function Detalle({ id }: { id: number }) {
   }
   const sinDestino = opciones.filter(o => o.estadosDestinoPermitidos.length === 0);
   const faltaElegir = opciones.some(o => o.requiereEleccion && !elecciones[o.idEquipo]);
+  const pideEfectivo = accion?.type === 'completar' || accion?.type === 'proceso';
   const mismoEfectivo = accion?.type === 'completar' && !!efectivoAccion && efectivoAccion.idEfectivo === recibo?.idEfectivoEntrega;
   const completarBloqueado = accion?.type === 'completar' && (opcionesLoading || !!opcionesError || sinDestino.length > 0 || faltaElegir || mismoEfectivo);
   async function execute() {
     if (!accion || !editable || lock.current) return;
-    if (accion.type !== 'quitar' && !efectivoAccion?.activo) return;
+    if (pideEfectivo && !efectivoAccion?.activo) return;
     if (accion.type === 'completar' && (recibo?.estado !== 'EnProceso' || !recibo.idEfectivoEntrega)) return;
     lock.current = true; setBusy(true); setError(''); setNotice('');
     try {
       if (accion.type === 'completar') await recibosService.completar(id, efectivoAccion!.idEfectivo,
         opciones.some(o => o.requiereEleccion) ? opciones.map(o => ({ idEquipo: o.idEquipo, idEstadoDestino: Number(elecciones[o.idEquipo]) })) : []);
       else if (accion.type === 'proceso') await recibosService.enProceso(id, efectivoAccion!.idEfectivo);
+      else if (accion.type === 'anular') await recibosService.anular(id);
       else await recibosService.removeEquipo(id, accion.equipo.idEquipo);
-      setNotice(accion.type === 'completar' ? 'Recibo completado. Los movimientos fueron generados.' : accion.type === 'proceso' ? 'Recibo en proceso. Todavía no se aplicaron movimientos.' : 'Equipo quitado del recibo.');
+      setNotice(accion.type === 'completar' ? 'Recibo completado. Los movimientos fueron generados.' : accion.type === 'proceso' ? 'Recibo en proceso. Todavía no se aplicaron movimientos.' : accion.type === 'anular' ? 'Recibo anulado.' : 'Equipo quitado del recibo.');
       dialog.current?.close();
     } catch (err) {
       // Ante un conflicto o respuesta incierta, releer el estado antes de permitir otra operación.
@@ -112,12 +114,12 @@ function Detalle({ id }: { id: number }) {
 
   return <section className="recibos-page">
     {recibo && !loading && <ReciboImpresion recibo={recibo} entrega={efectivo(recibo.idEfectivoEntrega, recibo.jerarquiaEfectivoEntrega)} recibe={efectivo(recibo.idEfectivoRecibe, recibo.jerarquiaEfectivoRecibe)} />}
-    <PageHeader title={recibo ? `Recibo N.º ${recibo.numeroSistema}` : 'Recibo'} subtitle={`ID de consulta: ${id}`} actions={<Link className="btn btn-secondary" to="/recibos">Volver a Recibos</Link>} />
+    <PageHeader title={recibo ? `Recibo N.º ${recibo.numeroRecibo}` : 'Recibo'} subtitle={`ID de consulta: ${id}`} actions={<Link className="btn btn-secondary" to="/recibos">Volver a Recibos</Link>} />
     <div className="recibo-inline"><button className="btn btn-secondary" disabled={busy || loading} onClick={reload}>Actualizar detalle</button><button className="btn btn-primary" disabled={!recibo || busy || loading} onClick={() => window.print()}>Imprimir recibo</button></div>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert" className="alert alert-error">{error}</p>}
     {loading ? <p role="status">Cargando recibo…</p> : recibo && <>
-      <div><span className={`badge ${recibo.estado === 'Completado' ? 'badge-operativo' : 'badge-revision'}`}>{estadosRecibo[recibo.estado] || recibo.estado}</span></div>
+      <div><span className={claseEstadoRecibo(recibo.estado)}>{estadosRecibo[recibo.estado] || recibo.estado}</span></div>
       <dl className="glass-card recibo-header">
         <div><dt>Tipo</dt><dd>{recibo.codigoTipoRecibo} · {recibo.tipoRecibo}</dd></div>
         {recibo.numeroExterno?.trim() && <div><dt>Recibo manual</dt><dd>{recibo.numeroExterno.trim()}</dd></div>}
@@ -139,20 +141,21 @@ function Detalle({ id }: { id: number }) {
       {editable ? <div className="catalog-actions">
         {recibo.estado === 'Pendiente' && <button className="btn btn-secondary" disabled={busy} onClick={() => confirm({ type: 'proceso' })}>Registrar entrega / En proceso</button>}
         {recibo.estado === 'EnProceso' && <button className="btn btn-primary" disabled={busy || !recibo.equipos.length || !recibo.idEfectivoEntrega} onClick={() => confirm({ type: 'completar' })}>Registrar recepción / Completar</button>}
-      </div> : <p>{recibo.estado === 'Completado' ? 'Este recibo está completado y no admite modificaciones.' : 'El estado recibido no permite modificar este comprobante.'}</p>}
+        <button className="btn btn-danger" disabled={busy} onClick={() => confirm({ type: 'anular' })}>Anular recibo</button>
+      </div> : <p>{recibo.estado === 'Completado' ? 'Este recibo está completado y no admite modificaciones.' : recibo.estado === 'Anulado' ? 'Este recibo está anulado: no movió equipos y no admite modificaciones.' : 'El estado recibido no permite modificar este comprobante.'}</p>}
     </>}
     <dialog ref={dialog} className="catalog-dialog" aria-labelledby="recibo-confirm-title" onCancel={e => { if (busy) e.preventDefault(); }}>
-      <h2 id="recibo-confirm-title">{accion?.type === 'completar' ? 'Completar recibo' : accion?.type === 'proceso' ? 'Pasar a En proceso' : 'Quitar equipo'}</h2>
-      {accion?.type === 'completar' ? <p>Vas a completar el recibo N.º {recibo?.numeroSistema}, de tipo {recibo?.tipoRecibo}, con {recibo?.equipos.length} equipos y destino {recibo?.dependenciaDestino}. Se generarán movimientos y se aplicarán los cambios de cargo y/o custodia que correspondan. Después no podrá editarse.</p> : accion?.type === 'proceso' ? <p>El recibo quedará En proceso. Podrás seguir modificando sus equipos; todavía no se aplicarán movimientos.</p> : <p>¿Querés quitar «{accion?.type === 'quitar' ? accion.equipo.serie || accion.equipo.idEquipo : ''}» del recibo? El equipo seguirá registrado en el inventario.</p>}
+      <h2 id="recibo-confirm-title">{accion?.type === 'completar' ? 'Completar recibo' : accion?.type === 'proceso' ? 'Pasar a En proceso' : accion?.type === 'anular' ? 'Anular recibo' : 'Quitar equipo'}</h2>
+      {accion?.type === 'completar' ? <p>Vas a completar el recibo N.º {recibo?.numeroRecibo}, de tipo {recibo?.tipoRecibo}, con {recibo?.equipos.length} equipos y destino {recibo?.dependenciaDestino}. Se generarán movimientos y se aplicarán los cambios de cargo y/o custodia que correspondan. Después no podrá editarse.</p> : accion?.type === 'proceso' ? <p>El recibo quedará En proceso. Podrás seguir modificando sus equipos; todavía no se aplicarán movimientos.</p> : accion?.type === 'anular' ? <p>El recibo N.º {recibo?.numeroRecibo} quedará guardado como Anulado, con su número, y no se podrá modificar. Sus equipos no se mueven y se pueden usar en otro recibo.</p> : <p>¿Querés quitar «{accion?.type === 'quitar' ? accion.equipo.serie || accion.equipo.idEquipo : ''}» del recibo? El equipo seguirá registrado en el inventario.</p>}
       {accion?.type === 'completar' && <>
         {opcionesLoading && <p role="status">Consultando destinos de los equipos…</p>}
         {opcionesError && <p className="alert alert-error" role="alert">{opcionesError}</p>}
         {sinDestino.length > 0 && <p className="alert alert-error" role="alert">No se puede completar: {sinDestino.map(o => o.serie || 'Equipo ' + o.idEquipo).join(', ')} no tiene destino permitido con este tipo de recibo.</p>}
         {opciones.filter(o => o.requiereEleccion).map(o => <label key={o.idEquipo}>Estado destino de {o.serie || 'equipo ' + o.idEquipo} *<select className="form-select" value={elecciones[o.idEquipo] ?? ''} onChange={e => setElecciones({ ...elecciones, [o.idEquipo]: e.target.value })}><option value="">Seleccionar…</option>{o.estadosDestinoPermitidos.map(d => <option key={d.idEstado} value={d.idEstado}>{d.descripcion}</option>)}</select></label>)}
       </>}
-      {accion && accion.type !== 'quitar' && <EfectivoPorLegajo key={accion.type} label={accion.type === 'proceso' ? 'Efectivo que entrega (obligatorio)' : 'Efectivo que recibe (obligatorio)'} value={efectivoAccion} onChange={setEfectivoAccion} disabled={busy} />}
+      {accion && pideEfectivo && <EfectivoPorLegajo key={accion.type} label={accion.type === 'proceso' ? 'Efectivo que entrega (obligatorio)' : 'Efectivo que recibe (obligatorio)'} value={efectivoAccion} onChange={setEfectivoAccion} disabled={busy} />}
       {mismoEfectivo && <p className="alert alert-error" role="alert">Es el mismo efectivo que entrega. Elegí a quien recibe.</p>}
-      <div className="catalog-actions"><button className="btn btn-secondary" disabled={busy} onClick={() => dialog.current?.close()}>Cancelar</button><button className="btn btn-primary" disabled={busy || completarBloqueado || (accion?.type !== 'quitar' && !efectivoAccion?.activo)} onClick={() => void execute()}>{busy ? 'Procesando…' : 'Confirmar'}</button></div>
+      <div className="catalog-actions"><button className="btn btn-secondary" disabled={busy} onClick={() => dialog.current?.close()}>Cancelar</button><button className="btn btn-primary" disabled={busy || completarBloqueado || (pideEfectivo && !efectivoAccion?.activo)} onClick={() => void execute()}>{busy ? 'Procesando…' : 'Confirmar'}</button></div>
     </dialog>
   </section>;
 }

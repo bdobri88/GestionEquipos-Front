@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../../components/common/PageHeader';
 import { recibosService } from '../services/recibosService';
-import { estadosRecibo } from '../reciboRules';
+import { claseEstadoRecibo, estadosRecibo } from '../reciboRules';
 import { parseApiError } from '../../../services/errorHandler';
 import type { EstadoRecibo, FiltrosRecibos, PaginaRecibos, TipoRecibo } from '../../../types/recibo.types';
 import './Recibos.css';
@@ -47,8 +47,8 @@ export function RecibosHome() {
     {loading ? <p role="status">Cargando recibos…</p> : error ? <div className="alert alert-error" role="alert">{error} <button className="btn btn-secondary" onClick={() => setConsulta({ ...consulta })}>Reintentar</button></div> : pagina && <>
       <p role="status">{pagina.totalCount} {pagina.totalCount === 1 ? 'recibo encontrado' : 'recibos encontrados'}</p>
       <div className="glass-card recibo-block recibo-table" tabIndex={0} role="region" aria-label="Listado de recibos">
-        {pagina.items.length ? <table><thead><tr><th>Número interno</th><th>Recibo manual</th><th>Fecha</th><th>Tipo</th><th>Origen</th><th>Destino</th><th>Estado</th><th>Equipos</th><th>Detalle</th></tr></thead><tbody>
-          {pagina.items.map(r => <tr key={r.idRecibo}><td>{r.numeroSistema}</td><td>{r.numeroExterno?.trim() || '—'}</td><td>{new Date(r.fechaCreacion).toLocaleString('es-AR')}</td><td>{r.codigoTipoRecibo} · {r.tipoRecibo}</td><td>{r.dependenciaOrigen || 'Sin indicar'}</td><td>{r.dependenciaDestino || 'Sin indicar'}</td><td><span className={'badge ' + (r.estado === 'Completado' ? 'badge-operativo' : 'badge-revision')}>{estadosRecibo[r.estado] || r.estado}</span></td><td>{r.cantidadEquipos}</td><td><Link className="btn btn-secondary" aria-label={'Ver recibo ' + r.numeroSistema} to={'/recibos/' + r.idRecibo}>Ver recibo</Link></td></tr>)}
+        {pagina.items.length ? <table><thead><tr><th>Número</th><th>Recibo manual</th><th>Fecha</th><th>Tipo</th><th>Origen</th><th>Destino</th><th>Estado</th><th>Equipos</th><th>Detalle</th></tr></thead><tbody>
+          {pagina.items.map(r => <tr key={r.idRecibo}><td>{r.numeroRecibo}</td><td>{r.numeroExterno?.trim() || '—'}</td><td>{new Date(r.fechaCreacion).toLocaleString('es-AR')}</td><td>{r.codigoTipoRecibo} · {r.tipoRecibo}</td><td>{r.dependenciaOrigen || 'Sin indicar'}</td><td>{r.dependenciaDestino || 'Sin indicar'}</td><td><span className={claseEstadoRecibo(r.estado)}>{estadosRecibo[r.estado] || r.estado}</span></td><td>{r.cantidadEquipos}</td><td><Link className="btn btn-secondary" aria-label={'Ver recibo ' + r.numeroRecibo} to={'/recibos/' + r.idRecibo}>Ver recibo</Link></td></tr>)}
         </tbody></table> : <p className="catalog-empty">{consulta.estado || consulta.idTipoRecibo ? 'Ningún recibo coincide con los filtros elegidos.' : 'Todavía no hay recibos. Para armar uno, usá «Nuevo recibo» y elegí los equipos.'}</p>}
       </div>
       {pagina.totalCount > 10 && <nav className="catalog-paginacion" aria-label="Páginas de recibos">

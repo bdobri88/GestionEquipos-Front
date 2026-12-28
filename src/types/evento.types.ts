@@ -33,7 +33,7 @@ export interface IEquipoEvento {
   alias: string | null;
   idMovimiento: number;
   idRecibo: number | null;
-  numeroSistemaRecibo: number | null;
+  numeroRecibo: string | null;
   tipoRecibo: string | null;
   dependencia: string | null;
   desde: string;

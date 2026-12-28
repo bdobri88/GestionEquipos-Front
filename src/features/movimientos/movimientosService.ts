@@ -2,7 +2,7 @@ import { apiClient } from '../../services/apiClient';
 import { unwrapResponse } from '../../services/apiResponse';
 export interface Movimiento {
  idMovimiento: number; fecha: string | null; codigoTipo: string; tipoMovimiento: string;
- observaciones: string | null; idRecibo: number | null; numeroRecibo: number | null;
+ observaciones: string | null; idRecibo: number | null; numeroRecibo: string | null;
  idEquipo: number | null; serie: string | null; alias: string | null; marca: string | null; modelo: string | null;
 }
 export interface MovimientoDetalle extends Movimiento {

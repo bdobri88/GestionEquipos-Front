@@ -5,7 +5,11 @@ export const estadosRecibo: Record<EstadoRecibo, string> = {
   Pendiente: 'Pendiente',
   EnProceso: 'En proceso',
   Completado: 'Completado',
+  Anulado: 'Anulado',
 };
+/** Color del estado, igual en el listado y en el detalle. */
+export const claseEstadoRecibo = (estado: string) =>
+  'badge ' + (estado === 'Completado' ? 'badge-operativo' : estado === 'Anulado' ? 'badge-fueraservicio' : 'badge-revision');
 export function puedeEditarRecibo(estado: string): boolean {
   return estado === 'Pendiente' || estado === 'EnProceso';
 }

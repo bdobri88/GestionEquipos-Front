@@ -5,7 +5,7 @@ export interface DocumentoOpcion {
   idDocumento: number;
   titulo: string | null;
   fecha: string | null;
-  numeroSistema: number | null;
+  numeroRecibo: string | null;
   numeroExterno: string | null;
   dependenciaOrigen: string | null;
   dependenciaDestino: string | null;

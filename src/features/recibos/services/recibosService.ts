@@ -57,6 +57,9 @@ export const recibosService = {
     if (!Number.isSafeInteger(idEfectivoEntrega) || idEfectivoEntrega <= 0) throw new Error('Seleccioná quién entrega.');
     unwrapResponse((await apiClient.post(`${base}/${id}/en-proceso`, { idEfectivoEntrega })).data);
   },
+  async anular(id: number): Promise<void> {
+    unwrapResponse((await apiClient.post(`${base}/${id}/anular`)).data);
+  },
   async opcionesCompletado(id: number): Promise<OpcionesCompletadoEquipo[]> {
     return unwrapResponse<OpcionesCompletadoEquipo[]>((await apiClient.get(`${base}/${id}/opciones-completado`)).data);
   },

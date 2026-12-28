@@ -67,7 +67,7 @@ export const DashboardView: React.FC = () => {
         if (cancelado) return;
         const activos = equipos.filter(e => e.activo !== false);
         const movilesActivos = moviles.filter(m => m.activo !== false);
-        const abiertos = recibosPorEstado?.filter(r => r.etiqueta !== estadosRecibo.Completado).reduce((s, r) => s + r.valor, 0) ?? null;
+        const abiertos = recibosPorEstado?.filter(r => r.etiqueta === estadosRecibo.Pendiente || r.etiqueta === estadosRecibo.EnProceso).reduce((s, r) => s + r.valor, 0) ?? null;
         setResumen({
           equipos: { ...contarPorGrupo(activos), total: activos.length },
           moviles: movilesActivos.length,

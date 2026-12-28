@@ -111,11 +111,13 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const ordenarPor = (key: string) => { setOrden(prev => prev?.key === key ? { key, asc: !prev.asc } : { key, asc: true }); setPage(1); };
   /** Serie escaneada o escrita que no existe: se ofrece registrarla. */
   const [lookupMissing, setLookupMissing] = useState('');
+  /** Lo buscado no es una serie exacta, pero la lista muestra las que lo contienen. */
+  const [lookupPartial, setLookupPartial] = useState('');
   // Cualquier cambio de búsqueda o filtro vuelve a la primera página.
-  const setQuery = (value: string) => { setQueryState(value); setPage(1); setLookupMissing(''); setLookupError(''); };
+  const setQuery = (value: string) => { setQueryState(value); setPage(1); setLookupMissing(''); setLookupPartial(''); setLookupError(''); };
   const setStatus = (value: string) => { setStatusState(value); setPage(1); };
   const setFilter = (name: string, value: string) => { setFiltersState(prev => ({ ...prev, [name]: value })); setPage(1); };
-  const limpiarFiltros = () => { setQueryState(''); setStatusState('activos'); setFiltersState({}); setPage(1); setLookupMissing(''); setLookupError(''); };
+  const limpiarFiltros = () => { setQueryState(''); setStatusState('activos'); setFiltersState({}); setPage(1); setLookupMissing(''); setLookupPartial(''); setLookupError(''); };
   const [target, setTarget] = useState<T | null>(null);
   const [values, setValues] = useState<CatalogValues>({});
   const [activo, setActivo] = useState(true);
@@ -182,11 +184,14 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
     lookupLock.current = true;
     setLookupBusy(true);
     setLookupError('');
+    setLookupPartial('');
     setLookupMissing('');
     try {
       const item = await props.lookup.find(value);
       setFound(item);
       if (item) lookupDialog.current?.showModal();
+      else if (loading) setLookupError('Todavía se está cargando la lista. Probá de nuevo en un momento.');
+      else if (filtered.length) setLookupPartial(value);
       else if (canModify) setLookupMissing(value);
       else setLookupError(`No existe un ${props.singular} con la serie «${value}». Un administrador puede registrarlo.`);
     } catch (err) { setLookupError(parseApiError(err).message); }
@@ -296,9 +301,9 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         <label className="catalog-busqueda-campo">{props.lookup ? 'Buscar o escanear serie' : 'Buscar'}
           <input ref={lookupInput} type="search" className="form-input" value={query} onChange={e => setQuery(e.target.value)} readOnly={lookupBusy}
             maxLength={props.lookup?.maxLength} autoComplete="off"
-            placeholder={props.lookup ? 'Escribí para filtrar, o escaneá y presioná Enter' : `Buscar en ${props.title.toLowerCase()}`} />
+            placeholder={props.lookup ? 'Serie o parte de ella, o escaneá' : `Buscar en ${props.title.toLowerCase()}`} />
         </label>
-        {props.lookup && <button className="btn btn-primary" disabled={lookupBusy || busy}>{lookupBusy ? 'Buscando…' : 'Buscar serie exacta'}</button>}
+        {props.lookup && <button className="btn btn-primary" disabled={lookupBusy || busy}>{lookupBusy ? 'Buscando…' : 'Buscar'}</button>}
       </div>
       <div className="catalog-filtros-fila">
         <label>Situación<select className="form-select" value={status} onChange={e => setStatus(e.target.value)}><option value="activos">Activos</option><option value="inactivos">Dados de baja</option><option value="todos">Todos</option></select></label>
@@ -311,6 +316,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         </div>
       </div>
       {lookupError && <div className="alert alert-error" role="alert">{lookupError}</div>}
+      {lookupPartial && !!filtered.length && <p role="status">No hay una serie exacta «{lookupPartial}». {filtered.length === 1 ? 'Este registro la contiene' : `Estos ${filtered.length} registros la contienen`}.</p>}
       {lookupMissing && <div className="alert catalog-no-existe" role="status">No existe un {props.singular} con la serie «{lookupMissing}».
         <button type="button" className="btn btn-primary" onClick={() => { open(null, { [props.lookup!.field]: lookupMissing }); setLookupMissing(''); }}>Registrar {props.singular}</button></div>}
     </form>

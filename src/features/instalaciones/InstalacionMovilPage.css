@@ -6,7 +6,7 @@
 .instalacion-block li button { margin-left: .75rem; }
 .instalacion-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-top: 1rem; }
 .instalacion-form label { display: grid; gap: .35rem; min-width: 170px; flex: 1; }
-.instalacion-form input, .instalacion-form select, .instalacion-form textarea, .instalacion-qrt input { padding: .55rem; border: 1px solid var(--border-subtle); border-radius: .35rem; background: var(--surface, #fff); color: inherit; }
+.instalacion-form input, .instalacion-form select, .instalacion-form textarea, .instalacion-qrt input { padding: .55rem; border: 1px solid var(--border-subtle); border-radius: .35rem; background: var(--bg-surface); color: inherit; }
 .instalacion-qrt { display: flex; align-items: center; gap: .5rem; margin: .65rem 0; }
 .instalacion-qrt input { width: 5rem; margin-left: auto; }
 .instalacion-scroll { overflow-x: auto; }

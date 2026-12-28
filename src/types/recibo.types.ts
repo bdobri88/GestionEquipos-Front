@@ -1,8 +1,8 @@
-export type EstadoRecibo = 'Pendiente' | 'EnProceso' | 'Completado';
+export type EstadoRecibo = 'Pendiente' | 'EnProceso' | 'Completado' | 'Anulado';
 export interface TipoRecibo { idTipoRecibo: number; codigo: string; descripcion: string }
 export interface FiltrosRecibos { estado?: EstadoRecibo; idTipoRecibo?: number; pageNumber: number; pageSize: number }
 export interface ReciboLista {
-  idRecibo: number; numeroSistema: number; numeroExterno: string | null; estado: EstadoRecibo;
+  idRecibo: number; numeroSistema: number; numeroRecibo: string; numeroExterno: string | null; estado: EstadoRecibo;
   codigoTipoRecibo: string; tipoRecibo: string; dependenciaOrigen: string | null;
   dependenciaDestino: string | null; fechaCreacion: string; cantidadEquipos: number;
 }
@@ -34,7 +34,7 @@ export interface ReciboEquipo {
 }
 export interface ReciboDetalle {
   idRecibo: number;
-  numeroSistema: number;
+  numeroSistema: number; numeroRecibo: string;
   numeroExterno: string | null;
   estado: EstadoRecibo;
   idDocumento: number;

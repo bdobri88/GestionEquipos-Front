@@ -5,8 +5,8 @@ import type { DocumentoOpcion } from './documentosService';
 import './DocumentoSelector.css';
 
 function etiqueta(documento: DocumentoOpcion) {
-  const nombre = documento.numeroSistema != null
-    ? `Recibo ${documento.numeroSistema}${documento.numeroExterno ? ` (${documento.numeroExterno})` : ''}`
+  const nombre = documento.numeroRecibo != null
+    ? `Recibo ${documento.numeroRecibo}${documento.numeroExterno ? ` (${documento.numeroExterno})` : ''}`
     : documento.titulo?.trim() || 'Documento sin título';
   const trayecto = [documento.dependenciaOrigen, documento.dependenciaDestino].filter(Boolean).join(' → ');
   const fecha = documento.fecha ? new Date(documento.fecha).toLocaleDateString('es-AR') : '';

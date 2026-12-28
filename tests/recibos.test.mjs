@@ -161,3 +161,9 @@ test('pide los tipos disponibles para los equipos elegidos', async () => {
   await service.tiposDisponibles([101, 102]);
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['post', '/recibos/tipos-disponibles', { equiposIds: [101, 102] }]]);
 });
+
+test('un recibo anulado no se edita y se distingue de los demás', () => {
+  assert.equal(rules.puedeEditarRecibo('Anulado'), false);
+  assert.equal(rules.estadosRecibo.Anulado, 'Anulado');
+  assert.equal(new Set(['Pendiente', 'Completado', 'Anulado'].map(rules.claseEstadoRecibo)).size, 3);
+});
