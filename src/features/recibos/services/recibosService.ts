@@ -60,6 +60,9 @@ export const recibosService = {
   async anular(id: number): Promise<void> {
     unwrapResponse((await apiClient.post(`${base}/${id}/anular`)).data);
   },
+  async cargarAsset(id: number, equipos: { idEquipo: number; numeroAsset: number | null }[]): Promise<void> {
+    unwrapResponse((await apiClient.put(`${base}/${id}/asset`, { equipos })).data);
+  },
   async opcionesCompletado(id: number): Promise<OpcionesCompletadoEquipo[]> {
     return unwrapResponse<OpcionesCompletadoEquipo[]>((await apiClient.get(`${base}/${id}/opciones-completado`)).data);
   },

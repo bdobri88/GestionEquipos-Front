@@ -55,3 +55,10 @@ export function validarRecibo(data: CrearRecibo): string | null {
   if (!data.equiposIds.length || !data.equiposIds.every(positive) || new Set(data.equiposIds).size !== data.equiposIds.length) return 'Seleccioná al menos un equipo, sin duplicados.';
   return null;
 }
+
+/** Carga en Asset de un recibo completado, según cuántos de sus equipos ya tienen número. */
+export const textoAsset = (cargados: number, total: number) =>
+  cargados === 0 ? 'Pendiente' : cargados < total ? `Cargado en parte (${cargados} de ${total})` : 'Cargado';
+export const claseAsset = (cargados: number, total: number) =>
+  'badge ' + (cargados > 0 && cargados >= total ? 'badge-operativo' : 'badge-revision');
+export const numeroAssetValido = (texto: string) => /^\d+$/.test(texto) && Number(texto) > 0 && Number.isSafeInteger(Number(texto));

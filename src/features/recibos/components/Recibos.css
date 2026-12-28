@@ -31,3 +31,6 @@
   .recibo-impresion th:first-child { width: 10%; }
   .recibo-impresion footer { margin-top: 14pt; font-size: 9pt; }
 }
+.recibo-asset { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.recibo-asset > p { margin: 0; }
+.recibo-fields .recibo-asset-opcion { display: flex; align-items: center; gap: .5rem; }

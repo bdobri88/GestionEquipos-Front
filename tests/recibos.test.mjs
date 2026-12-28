@@ -167,3 +167,15 @@ test('un recibo anulado no se edita y se distingue de los demás', () => {
   assert.equal(rules.estadosRecibo.Anulado, 'Anulado');
   assert.equal(new Set(['Pendiente', 'Completado', 'Anulado'].map(rules.claseEstadoRecibo)).size, 3);
 });
+
+test('el estado de Asset distingue pendiente, en parte y cargado', () => {
+  assert.equal(rules.textoAsset(0, 4), 'Pendiente');
+  assert.equal(rules.textoAsset(3, 4), 'Cargado en parte (3 de 4)');
+  assert.equal(rules.textoAsset(4, 4), 'Cargado');
+  assert.notEqual(rules.claseAsset(3, 4), rules.claseAsset(4, 4));
+});
+
+test('el número de Asset lleva solo dígitos', () => {
+  for (const malo of ['', '0', '-1', '1.5', '1e5', 'A12', '12-3', '9007199254740992']) assert.equal(rules.numeroAssetValido(malo), false, malo);
+  for (const bueno of ['1', '9007199254740991']) assert.equal(rules.numeroAssetValido(bueno), true, bueno);
+});
