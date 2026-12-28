@@ -7,6 +7,7 @@ import { categoriasBienService } from '../../categoriasBien/categoriasBienServic
 import { BienesEfectivoButton } from '../../responsables/ResponsableButton';
 import type { IEfectivo, IEfectivoCreateDto } from '../../../types/efectivo.types';
 import type { IDependencia } from '../../../types/dependencia.types';
+import { OPERAN } from '../../../permisos';
 
 const nombreCompleto = (ef: IEfectivo) => `${ef.apellido}, ${ef.nombres}`;
 const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
@@ -77,7 +78,7 @@ export function EfectivosList() {
   return <CatalogPage<IEfectivo>
     columns={COLUMNAS}
     title="Personal policial" subtitle="Efectivos, jerarquías y dependencia asignada"
-    singular="efectivo" removalMode="deactivate"
+    singular="efectivo" removalMode="deactivate" rolesAlta={OPERAN}
     list={list} remove={efectivosService.deleteEfectivo} activate={activate} save={save}
     id={ef => ef.idEfectivo} label={ef => `${nombreCompleto(ef)} · Legajo ${ef.legajo}`}
     filters={[

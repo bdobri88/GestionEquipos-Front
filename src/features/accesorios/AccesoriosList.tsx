@@ -14,6 +14,7 @@ import { TITULOS, operacionesPosibles } from './stockAccesorio';
 import type { OperacionStock } from './stockAccesorio';
 import { TiposAccesorioAdmin } from './TiposAccesorioAdmin';
 import type { Accesorio, CentroStock, TipoAccesorio } from './accesoriosService';
+import { OPERAN } from '../../permisos';
 const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
 const COLUMNAS: CatalogColumn<Accesorio>[] = [
  { key: 'tipo', label: 'Tipo', className: 'catalog-celda-principal', sortValue: a => a.tipoDescripcion, render: a => a.tipoDescripcion || 'Tipo ' + a.tipo },
@@ -103,7 +104,7 @@ export function AccesoriosList() {
  {centrosError && <p role="alert" className="alert alert-error">{centrosError}</p>}
 
  <CatalogPage<Accesorio> key={reloadKey} title="Accesorios" singular="accesorio" list={list}
-  headerActions={hasRole('Admin') && <><Link className="btn btn-secondary" to="/accesorios/historial">Historial</Link><TiposAccesorioAdmin onChanged={() => setReloadKey(value => value + 1)} /></>}
+  headerActions={hasRole(OPERAN) && <><Link className="btn btn-secondary" to="/accesorios/historial">Historial</Link>{hasRole('Admin') && <TiposAccesorioAdmin onChanged={() => setReloadKey(value => value + 1)} />}</>}
   subtitle={nombreCentro ? 'Stock de ' + nombreCentro : eligeCentro ? 'Stock de todos los centros de despacho' : undefined}
   belowHeader={eligeCentro && <div className="glass-card catalog-filtros">
    <label className="catalog-busqueda-campo">Stock de<select className="form-select" value={centro} onChange={e => { setCentro(Number(e.target.value)); setQrtNotice(''); }}>
@@ -122,7 +123,7 @@ export function AccesoriosList() {
   details={a => <><p style={{ whiteSpace: 'pre-wrap' }}>{a.detalle || 'Sin detalle'}</p><dl><dt>Total</dt><dd>{a.cantidadTotal}</dd><dt>Operativa</dt><dd>{a.cantidadOperativa}</dd><dt>Disponible</dt><dd>{a.cantidadDisponible}</dd><dt>QRT</dt><dd>{a.cantidadQrt}</dd><dt>Sumariado</dt><dd>{a.cantidadSumariado}</dd><dt>Baja</dt><dd>{a.cantidadBaja}</dd></dl></>}
   extraActions={a => {
    const operaciones = operacionesPosibles(a);
-   if (!hasRole('Admin')) return null;
+   if (!hasRole(OPERAN)) return null;
    const historial = <Link className="btn btn-secondary" to={'/accesorios/historial?idAccesorio=' + a.idAccesorio}>Historial</Link>;
    if (!operaciones.length && a.cantidadQrt <= 0) return historial;
    if (eligeCentro && !centro) return <>{historial}<p>Para mover stock o resolver QRT, elegí un centro en «Stock de».</p></>;

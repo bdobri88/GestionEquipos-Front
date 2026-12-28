@@ -9,10 +9,13 @@ import { usuariosService } from '../services/usuariosService';
 import { efectivosService } from '../../efectivos/services/efectivosService';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
 import { useAuth } from '../../../context/AuthContext';
-import { alcanceInicial, datosAlcance, informaAlcance, opcionesAlcance, textoAlcance, TODOS_LOS_CENTROS } from '../usuarioAlcance';
+import { alcanceInicial, alcanceParaRol, datosAlcance, estaLimitado, informaAlcance, opcionesAlcance, textoAlcance, TODOS_LOS_CENTROS } from '../usuarioAlcance';
 import type { IDependencia } from '../../../types/dependencia.types';
 import type { IUsuario } from '../../../types/usuario.types';
 import type { IEfectivo } from '../../../types/efectivo.types';
+import { talleresService } from '../../talleres/talleresService';
+import type { Taller } from '../../talleres/talleresService';
+import { ROLES, nombreRol } from '../../../permisos';
 
 const nombre = (usuario: IUsuario) => usuario.nombreCompleto || `Usuario #${usuario.idUsuario}`;
 
@@ -31,6 +34,8 @@ export function UsuariosList() {
   const [idEfectivo, setIdEfectivo] = useState('');
   const [rol, setRol] = useState('User');
   const [alcance, setAlcance] = useState('');
+  const [talleres, setTalleres] = useState<Taller[]>([]);
+  const [taller, setTaller] = useState('');
   const [activo, setActivo] = useState(true);
   const [password, setPassword] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
@@ -71,11 +76,20 @@ export function UsuariosList() {
     return () => { pending.version++; };
   }, []);
 
+  // Si falla, sólo no se puede asignar el rol Taller.
+  useEffect(() => {
+    let vigente = true;
+    talleresService.list().then(lista => { if (vigente) setTalleres(lista); }).catch(() => undefined);
+    return () => { vigente = false; };
+  }, []);
+
   const yo = usuarios.find(u => u.legajo != null && u.legajo === user?.legajo);
-  const alcances = opcionesAlcance(dependencias, yo, target);
+  const esTaller = rol === 'Taller';
+  const alcances = opcionesAlcance(dependencias, yo, target, rol);
+  const roles = ROLES.filter(r => r.value !== 'Taller' || target?.rol === 'Taller' || (talleres.length > 0 && !estaLimitado(yo)));
   const disponibles = efectivos.filter(ef => !usuarios.some(u => u.idEfectivo === ef.idEfectivo));
   const visibles = usuarios.filter(u =>
-    `${nombre(u)} ${u.legajo ?? ''} ${u.rol ?? ''} ${informaAlcance(u) ? textoAlcance(u) : ''}`.toLocaleLowerCase('es').includes(busqueda.trim().toLocaleLowerCase('es')) &&
+    `${nombre(u)} ${u.legajo ?? ''} ${nombreRol(u.rol)} ${informaAlcance(u) ? textoAlcance(u) : ''}`.toLocaleLowerCase('es').includes(busqueda.trim().toLocaleLowerCase('es')) &&
     (estado === 'todos' || (estado === 'activos' ? u.activo === true : u.activo === false))
   );
 
@@ -83,13 +97,19 @@ export function UsuariosList() {
     setTarget(usuario);
     setIdEfectivo('');
     setRol(usuario?.rol ?? 'User');
-    setAlcance(alcanceInicial(opcionesAlcance(dependencias, yo, usuario), usuario));
+    setAlcance(alcanceInicial(opcionesAlcance(dependencias, yo, usuario, usuario?.rol ?? 'User'), usuario));
+    setTaller(usuario?.codigoTaller ?? '');
     setActivo(usuario?.activo === true);
     setPassword('');
     setConfirmacion('');
     setFormError('');
     setNotice('');
     formDialog.current?.showModal();
+  }
+
+  function cambiarRol(nuevo: string) {
+    setRol(nuevo);
+    setAlcance(actual => alcanceParaRol(actual, opcionesAlcance(dependencias, yo, target, nuevo)));
   }
 
   function cerrar() {
@@ -111,17 +131,19 @@ export function UsuariosList() {
       return;
     }
     if (password !== confirmacion) { setFormError('Las contraseñas no coinciden.'); return; }
-    if (!['User', 'Admin'].includes(rol)) { setFormError('Seleccioná un rol válido.'); return; }
-    if (alcances.length && !alcance) { setFormError('Elegí de qué centro ve los equipos.'); return; }
+    if (!roles.some(r => r.value === rol)) { setFormError('Seleccioná un rol válido.'); return; }
+    if (esTaller && !taller) { setFormError('Elegí en qué taller trabaja.'); return; }
+    if (!esTaller && alcances.length && !alcance) { setFormError('Elegí de qué centro ve los equipos.'); return; }
+    const alcanceElegido = (usuario: IUsuario | null) => esTaller ? { codigoTaller: taller } : datosAlcance(alcance, usuario);
     setBusy(true);
     try {
       if (target) {
         await usuariosService.update(target.idUsuario, {
-          idUsuario: target.idUsuario, rol: rol.trim(), activo, ...datosAlcance(alcance, target),
+          idUsuario: target.idUsuario, rol: rol.trim(), activo, ...alcanceElegido(target),
           ...(password !== '' ? { nuevaContraseña: password } : {}),
         });
       } else {
-        await usuariosService.create({ idEfectivo: Number(idEfectivo), rol: rol.trim(), contraseña: password, ...datosAlcance(alcance, null) });
+        await usuariosService.create({ idEfectivo: Number(idEfectivo), rol: rol.trim(), contraseña: password, ...alcanceElegido(null) });
       }
       cerrar();
       setNotice('Usuario guardado correctamente.');
@@ -160,7 +182,7 @@ export function UsuariosList() {
       <div className="catalog-grid">{visibles.map(u => <article className="glass-card catalog-item" key={u.idUsuario}>
         <h2>{nombre(u)}</h2>
         <span className={`badge ${u.activo === null ? '' : u.activo ? 'badge-operativo' : 'badge-fueraservicio'}`}>{u.activo === null ? 'Estado sin informar' : u.activo ? 'Activo' : 'Inactivo'}</span>
-        <div className="catalog-details"><p>Legajo: {u.legajo ?? 'Sin informar'}</p><p>Rol: {u.rol || 'Sin asignar'}</p>{informaAlcance(u) && <p>Ve equipos de: {textoAlcance(u)}</p>}</div>
+        <div className="catalog-details"><p>Legajo: {u.legajo ?? 'Sin informar'}</p><p>Rol: {nombreRol(u.rol)}</p>{informaAlcance(u) && <p>Ve equipos de: {textoAlcance(u)}</p>}</div>
         <div className="catalog-actions">
           <button className="btn btn-secondary" disabled={busy} onClick={() => abrir(u)}>Editar</button>
           {u.activo === true && <button className="btn btn-danger" disabled={busy} onClick={() => { setBaja(u); setFormError(''); setNotice(''); bajaDialog.current?.showModal(); }}><span aria-hidden="true">🗑️</span> Dar de Baja</button>}
@@ -184,14 +206,21 @@ export function UsuariosList() {
             options={disponibles.map(ef => ({ value: String(ef.idEfectivo), label: `${ef.legajo} — ${ef.apellido}, ${ef.nombres}` }))} />
         </div>}
         <div className="form-group"><label className="form-label" htmlFor="usuario-rol">Rol *</label>
-          <select id="usuario-rol" className="form-select" value={rol} onChange={e => setRol(e.target.value)} required disabled={busy}><option value="User">Usuario</option><option value="Admin">Administrador</option></select>
+          <select id="usuario-rol" className="form-select" value={rol} onChange={e => cambiarRol(e.target.value)} required aria-describedby="usuario-rol-ayuda" disabled={busy}>{roles.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}</select>
+          <p id="usuario-rol-ayuda">{roles.find(r => r.value === rol)?.ayuda}</p>
         </div>
-        {alcances.length > 0 && <div className="form-group"><label className="form-label" htmlFor="usuario-alcance">Ve equipos de *</label>
+        {esTaller && <div className="form-group"><label className="form-label" htmlFor="usuario-taller">Taller *</label>
+          <select id="usuario-taller" className="form-select" value={taller} onChange={e => setTaller(e.target.value)} required disabled={busy}>
+            {!taller && <option value="">Elegí un taller…</option>}
+            {talleres.map(t => <option key={t.codigoIngreso} value={t.codigoIngreso}>{t.nombre}</option>)}
+          </select>
+        </div>}
+        {!esTaller && alcances.length > 0 && <div className="form-group"><label className="form-label" htmlFor="usuario-alcance">Ve equipos de *</label>
           <select id="usuario-alcance" className="form-select" value={alcance} onChange={e => setAlcance(e.target.value)} required aria-describedby="usuario-alcance-ayuda" disabled={busy}>
             {!alcance && <option value="">Elegí un centro…</option>}
             {alcances.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <p id="usuario-alcance-ayuda">Solo va a ver y modificar esos equipos.{alcances.some(o => o.value === TODOS_LOS_CENTROS) && ' «Todos los centros» es para quien controla a todos, como el Ministerio.'}</p>
+          <p id="usuario-alcance-ayuda">Solo va a trabajar con esos equipos.{alcances.some(o => o.value === TODOS_LOS_CENTROS) && ' «Todos los centros» es para quien controla a todos, como el Ministerio.'}</p>
         </div>}
         <div className="form-group"><label className="form-label" htmlFor="usuario-password">{target ? 'Nueva contraseña (opcional)' : 'Contraseña *'}</label>
           <input id="usuario-password" className="form-input" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required={!target} minLength={12} aria-describedby="usuario-password-ayuda" disabled={busy} />

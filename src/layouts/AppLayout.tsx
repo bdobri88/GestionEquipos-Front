@@ -4,11 +4,14 @@ import { useAuth } from '../context/AuthContext';
 import { PbaLogo } from '../components/common/PbaLogo';
 import { ThemeToggle } from '../components/common/ThemeToggle';
 import './AppLayout.css';
+import { ADMINISTRAN, OPERAN, nombreRol } from '../permisos';
+import type { UserRole } from '../types/auth.types';
 
 interface ItemMenu {
   to: string;
   label: string;
-  soloAdmin?: boolean;
+  /** Sin indicar, lo ven todos. */
+  roles?: UserRole[];
 }
 
 interface SeccionMenu {
@@ -32,8 +35,8 @@ const SECCIONES: SeccionMenu[] = [
     id: 'operaciones',
     label: 'Operaciones',
     items: [
-      { to: '/movimientos', label: 'Movimientos', soloAdmin: true },
-      { to: '/recibos', label: 'Recibos', soloAdmin: true },
+      { to: '/movimientos', label: 'Movimientos', roles: OPERAN },
+      { to: '/recibos', label: 'Recibos', roles: OPERAN },
       { to: '/reparaciones', label: 'Reparaciones' },
       { to: '/eventos', label: 'Eventos' },
     ],
@@ -45,7 +48,7 @@ const SECCIONES: SeccionMenu[] = [
       { to: '/dependencias', label: 'Dependencias' },
       { to: '/efectivos', label: 'Personal policial' },
       { to: '/localidades', label: 'Localidades' },
-      { to: '/categorias-bien', label: 'Categorías de bienes', soloAdmin: true },
+      { to: '/categorias-bien', label: 'Categorías de bienes', roles: ADMINISTRAN },
       { to: '/modelos-equipo', label: 'Modelos de equipos' },
       { to: '/modelos-movil', label: 'Modelos de móviles' },
     ],
@@ -54,10 +57,10 @@ const SECCIONES: SeccionMenu[] = [
     id: 'administracion',
     label: 'Administración',
     items: [
-      { to: '/usuarios', label: 'Usuarios', soloAdmin: true },
-      { to: '/centros', label: 'Centros de despacho', soloAdmin: true },
-      { to: '/talleres', label: 'Talleres', soloAdmin: true },
-      { to: '/auditoria', label: 'Auditoría', soloAdmin: true },
+      { to: '/usuarios', label: 'Usuarios', roles: ADMINISTRAN },
+      { to: '/centros', label: 'Centros de despacho', roles: ADMINISTRAN },
+      { to: '/talleres', label: 'Talleres', roles: ADMINISTRAN },
+      { to: '/auditoria', label: 'Auditoría', roles: ADMINISTRAN },
     ],
   },
 ];
@@ -70,9 +73,8 @@ export const AppLayout: React.FC = () => {
   const [seccionAbierta, setSeccionAbierta] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
 
-  const isAdmin = hasRole(['Admin']);
   const secciones = SECCIONES
-    .map(s => ({ ...s, items: s.items.filter(i => !i.soloAdmin || isAdmin) }))
+    .map(s => ({ ...s, items: s.items.filter(i => !i.roles || hasRole(i.roles)) }))
     .filter(s => s.items.length > 0);
 
   const cerrarMenus = () => { setSeccionAbierta(null); setMenuMovilAbierto(false); };
@@ -159,7 +161,7 @@ export const AppLayout: React.FC = () => {
               <span className="pba-user-name" title={user?.nombre}>{user?.nombre}</span>
               <span className="pba-user-detalle">
                 <span className="pba-user-texto">{user?.jerarquia ? `${user.jerarquia} · ` : ''}Legajo {user?.legajo ?? user?.email}</span>
-                {user?.roles.map(r => <span key={r} className="pba-role-pill">{r}</span>)}
+                {user?.roles.map(r => <span key={r} className="pba-role-pill">{nombreRol(r)}</span>)}
               </span>
             </div>
 

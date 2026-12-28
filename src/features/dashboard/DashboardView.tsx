@@ -17,6 +17,7 @@ import type { DatoBarra } from './graficoDatos';
 import { contarPorGrupo } from './estadosEquipo';
 import type { GrupoEstado } from './estadosEquipo';
 import './DashboardView.css';
+import { OPERAN } from '../../permisos';
 
 interface Resumen {
   equipos: Record<GrupoEstado, number> & { total: number };
@@ -40,7 +41,7 @@ const ESTADOS: { grupo: GrupoEstado; label: string; descripcion: string; tono: s
 
 export const DashboardView: React.FC = () => {
   const { user, hasRole } = useAuth();
-  const isAdmin = hasRole(['Admin']);
+  const puedeOperar = hasRole(OPERAN);
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +49,7 @@ export const DashboardView: React.FC = () => {
     let cancelado = false;
     // Recibos: un pedido por estado, pidiendo solo el total.
     const contarRecibos = async (): Promise<DatoBarra[] | null> => {
-      if (!isAdmin) return null;
+      if (!puedeOperar) return null;
       const estados = Object.keys(estadosRecibo) as EstadoRecibo[];
       const paginas = await Promise.all(estados.map(estado => recibosService.list({ estado, pageNumber: 1, pageSize: 1 })));
       return estados.map((estado, i) => ({ etiqueta: estadosRecibo[estado], valor: paginas[i].totalCount }));
@@ -77,7 +78,7 @@ export const DashboardView: React.FC = () => {
       })
       .catch(err => { if (!cancelado) setError(parseApiError(err).message); });
     return () => { cancelado = true; };
-  }, [isAdmin]);
+  }, [puedeOperar]);
 
   const cargando = !resumen && !error;
   const valor = (n: number | undefined) => (cargando ? '…' : n ?? 0);
@@ -98,7 +99,7 @@ export const DashboardView: React.FC = () => {
           <span className="inicio-acceso-titulo">Buscar equipo</span>
           <span className="inicio-acceso-texto">Por serie, lector o filtros</span>
         </Link>
-        {isAdmin && (
+        {puedeOperar && (
           <Link to="/equipos/seleccion" className="inicio-acceso glass-card">
             <span className="inicio-acceso-titulo">Nuevo recibo</span>
             <span className="inicio-acceso-texto">Elegí los equipos a entregar</span>
@@ -108,7 +109,7 @@ export const DashboardView: React.FC = () => {
           <span className="inicio-acceso-titulo">Instalación en móvil</span>
           <span className="inicio-acceso-texto">Equipos y componentes de cada móvil</span>
         </Link>
-        {isAdmin && (
+        {puedeOperar && (
           <Link to="/movimientos" className="inicio-acceso glass-card">
             <span className="inicio-acceso-titulo">Historial</span>
             <span className="inicio-acceso-texto">Movimientos de equipos</span>
@@ -141,7 +142,7 @@ export const DashboardView: React.FC = () => {
 
       <h2 className="inicio-seccion">Operación</h2>
       <section className="inicio-numeros">
-        {isAdmin && (
+        {puedeOperar && (
           <Link to="/recibos" className="inicio-numero glass-card tono-info">
             <span className="inicio-numero-label">Recibos abiertos</span>
             <span className="inicio-numero-valor">{valor(resumen?.recibosAbiertos ?? undefined)}</span>
@@ -169,7 +170,7 @@ export const DashboardView: React.FC = () => {
         <GraficoBarras titulo="Móviles por modelo" detalle="Móviles activos" cargando={cargando}
           datos={contar(resumen?.movilesActivos ?? [], m => modelo(m.marcaModelo, m.modelo), 'Sin modelo')}
           vacio="Todavía no hay móviles cargados." enlace={{ to: '/moviles', texto: 'Ver móviles' }} />
-        {isAdmin && <GraficoBarras titulo="Recibos por estado" cargando={cargando}
+        {puedeOperar && <GraficoBarras titulo="Recibos por estado" cargando={cargando}
           datos={resumen?.recibosPorEstado ?? []}
           vacio={resumen && !resumen.recibosPorEstado ? 'No se pudieron leer los recibos.' : 'Todavía no hay recibos.'} enlace={{ to: '/recibos', texto: 'Ver recibos' }} />}
         <GraficoBarras titulo="Accesorios por situación" detalle="Unidades de todos los accesorios activos" cargando={cargando}

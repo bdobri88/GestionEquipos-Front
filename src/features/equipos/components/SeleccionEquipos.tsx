@@ -14,6 +14,7 @@ import { opcionesDependencia } from '../../dependencias/opcionesDependencia';
 import './SeleccionEquipos.css';
 import { useAuth } from '../../../context/AuthContext';
 import { CrearReciboModal } from '../../recibos/components/CrearReciboModal';
+import { OPERAN } from '../../../permisos';
 
 const prioridad = (s: EstadoEquipo) => s.descripcion === 'DISPONIBLE' ? 0 : s.descripcion === 'OPERATIVO' ? 1 : s.admiteRecibo ? 2 : 3;
 
@@ -187,9 +188,9 @@ export function SeleccionEquipos() {
         {!seleccion.size && <p>Marcá equipos en la tabla o escaneá sus series.</p>}
         <ul>{Array.from(seleccion.values()).map(item => <li key={item.idEquipo}><strong>{item.serie}</strong><div>{item.marca} {item.modelo}</div>{!item.puedeAsignarse && <p role="status">{item.motivoNoAsignable || 'Ya no es asignable'}</p>}<button className="btn btn-secondary" aria-label={'Quitar ' + item.serie} onClick={() => toggle(item, false)}>Quitar</button></li>)}</ul>
         {!!seleccion.size && <button className="btn btn-secondary" onClick={() => setSeleccion(new Map())}>Vaciar selección</button>}
-        {hasRole('Admin') && <div className="catalog-actions"><button className="btn btn-primary" disabled={!seleccion.size || scanBusy || loading || Array.from(seleccion.values()).some(e => !e.puedeAsignarse)} onClick={() => setPreparar(true)}>Preparar recibo</button></div>}
+        {hasRole(OPERAN) && <div className="catalog-actions"><button className="btn btn-primary" disabled={!seleccion.size || scanBusy || loading || Array.from(seleccion.values()).some(e => !e.puedeAsignarse)} onClick={() => setPreparar(true)}>Preparar recibo</button></div>}
       </aside>
     </div>
-    {preparar && hasRole('Admin') && <CrearReciboModal equipos={elegidos} onClose={() => setPreparar(false)} />}
+    {preparar && hasRole(OPERAN) && <CrearReciboModal equipos={elegidos} onClose={() => setPreparar(false)} />}
   </section>;
 }

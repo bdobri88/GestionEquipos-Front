@@ -14,23 +14,27 @@ export const valorAlcance = (usuario: IUsuario | null) =>
   !usuario ? '' : usuario.veTodosLosCentros ? TODOS_LOS_CENTROS : usuario.idCentro ? String(usuario.idCentro) : '';
 
 export function textoAlcance(usuario: IUsuario): string {
+  if (usuario.codigoTaller) return `Los que están en reparación en ${usuario.taller || 'su taller'}`;
   if (usuario.veTodosLosCentros) return 'Todos los centros';
   return usuario.idCentro ? usuario.centro || `Centro #${usuario.idCentro}` : 'Ninguno: falta asignarle un centro';
 }
+
+/** Quien usa la pantalla administra un solo centro: no puede asignar talleres ni «Todos». */
+export const estaLimitado = (yo: IUsuario | undefined) => !!yo && informaAlcance(yo) && !yo.veTodosLosCentros;
 
 /**
  * Qué alcances puede asignar quien usa la pantalla: si está limitado a un centro, sólo el suyo.
  * Incluye el que ya tiene el usuario, aunque ese centro esté dado de baja.
  */
-export function opcionesAlcance(dependencias: IDependencia[], yo: IUsuario | undefined, usuario: IUsuario | null): OpcionAlcance[] {
-  const limitado = !!yo && informaAlcance(yo) && !yo.veTodosLosCentros;
+export function opcionesAlcance(dependencias: IDependencia[], yo: IUsuario | undefined, usuario: IUsuario | null, rol = 'User'): OpcionAlcance[] {
+  const limitado = estaLimitado(yo);
   const opciones = dependencias
-    .filter(d => d.esCentroDespacho && d.activo !== false && (!limitado || d.idDependencia === yo.idCentro))
+    .filter(d => d.esCentroDespacho && d.activo !== false && (!limitado || d.idDependencia === yo?.idCentro))
     .map(d => ({ value: String(d.idDependencia), label: d.nombre }));
   if (!opciones.length) return [];
-  if (!limitado) opciones.push({ value: TODOS_LOS_CENTROS, label: 'Todos los centros' });
+  if (!limitado && rol !== 'Patrimonial') opciones.push({ value: TODOS_LOS_CENTROS, label: 'Todos los centros' });
   const actual = valorAlcance(usuario);
-  if (usuario && actual && !opciones.some(o => o.value === actual)) opciones.unshift({ value: actual, label: textoAlcance(usuario) });
+  if (usuario && actual && !(actual === TODOS_LOS_CENTROS && rol === 'Patrimonial') && !opciones.some(o => o.value === actual)) opciones.unshift({ value: actual, label: textoAlcance(usuario) });
   return opciones;
 }
 
@@ -45,4 +49,9 @@ export function alcanceInicial(opciones: OpcionAlcance[], usuario: IUsuario | nu
 export function datosAlcance(alcance: string, usuario: IUsuario | null): { idCentro?: number; veTodosLosCentros?: boolean } {
   if (!alcance || alcance === valorAlcance(usuario)) return {};
   return alcance === TODOS_LOS_CENTROS ? { veTodosLosCentros: true } : { idCentro: Number(alcance) };
+}
+
+/** Al cambiar el rol: conserva el alcance elegido si el rol nuevo lo admite. */
+export function alcanceParaRol(alcance: string, opciones: OpcionAlcance[]): string {
+  return opciones.some(o => o.value === alcance) ? alcance : alcanceInicial(opciones, null);
 }

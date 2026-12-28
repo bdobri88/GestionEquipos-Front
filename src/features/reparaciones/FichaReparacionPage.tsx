@@ -12,6 +12,7 @@ import type { DatosFicha, Reparacion, Resultado } from './reparacionesService';
 import '../../components/common/CatalogPage.css';
 import '../recibos/components/Recibos.css';
 import './Reparaciones.css';
+import { OPERAN, REPARAN } from '../../permisos';
 
 const fecha = (valor: string | null) => valor ? new Date(valor).toLocaleString('es-AR') : 'Sin fecha';
 interface Formulario { fallaInformada: string; diagnostico: string; trabajoRealizado: string; idTecnico: string; repuestos: { clave: number; descripcion: string; cantidad: string }[] }
@@ -43,8 +44,7 @@ export function FichaReparacionPage() {
     return () => { vigente = false; };
   }, [id, recarga]);
 
-  const admin = hasRole('Admin');
-  const editable = admin && !!ficha && !ficha.fechaCierre;
+  const editable = hasRole(REPARAN) && !!ficha && !ficha.fechaCierre;
   const tecnicos = useOpcionesTecnico(editable);
   // El técnico actual puede estar dado de baja: se mantiene en la lista.
   const opciones = ficha?.idTecnico && !tecnicos.opciones.some(o => o.value === String(ficha.idTecnico))
@@ -115,7 +115,7 @@ export function FichaReparacionPage() {
     </form> : <div className="glass-card recibo-block">
       <DatosCerrados ficha={ficha} />
       {formError && !cerrando && <p role="alert" className="alert alert-error">{formError}</p>}
-      {admin && <div className="catalog-actions"><button className="btn btn-secondary" disabled={busy} onClick={() => void ejecutar(() => reparacionesService.reabrir(id), 'Ficha abierta de nuevo.')}>Volver a abrir</button></div>}
+      {hasRole(OPERAN) && <div className="catalog-actions"><button className="btn btn-secondary" disabled={busy} onClick={() => void ejecutar(() => reparacionesService.reabrir(id), 'Ficha abierta de nuevo.')}>Volver a abrir</button></div>}
     </div>}
 
     <dialog ref={cierre} className="catalog-dialog" aria-labelledby="cerrar-ficha" onCancel={e => { if (busy) e.preventDefault(); }} onClose={() => { setCerrando(false); setFormError(''); }}>

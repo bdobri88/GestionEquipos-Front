@@ -32,6 +32,7 @@ import { CategoriasBienPage } from '../features/categoriasBien/CategoriasBienPag
 import { CentrosPage } from '../features/centros/CentrosPage';
 import { TalleresPage } from '../features/talleres/TalleresPage';
 import { AuditoriaPage } from '../features/auditoria/AuditoriaPage';
+import { ADMINISTRAN, OPERAN } from '../permisos';
 
 export const AppRouter: React.FC = () => {
   return (
@@ -50,30 +51,30 @@ export const AppRouter: React.FC = () => {
         }
       >
         <Route path="/dashboard" element={<DashboardView />} />
-        <Route path="/accesorios/historial" element={<RoleRoute allowedRoles={['Admin']}><HistorialAccesoriosPage /></RoleRoute>} />
+        <Route path="/accesorios/historial" element={<RoleRoute allowedRoles={OPERAN}><HistorialAccesoriosPage /></RoleRoute>} />
         <Route path="/accesorios" element={<AccesoriosList />} />
         <Route path="/equipos" element={<EquiposList />} />
         <Route path="/equipos/:id/historial-moviles" element={<HistorialEquipoMovilesPage />} />
         <Route path="/equipos/seleccion" element={<SeleccionEquipos />} />
-        <Route path="/recibos" element={<RoleRoute allowedRoles={['Admin']}><RecibosHome /></RoleRoute>} />
-        <Route path="/recibos/:id" element={<RoleRoute allowedRoles={['Admin']}><ReciboDetallePage /></RoleRoute>} />
-        <Route path="/movimientos" element={<RoleRoute allowedRoles={['Admin']}><MovimientosPage /></RoleRoute>} />
-        <Route path="/movimientos/:id" element={<RoleRoute allowedRoles={['Admin']}><MovimientoDetallePage /></RoleRoute>} />
+        <Route path="/recibos" element={<RoleRoute allowedRoles={OPERAN}><RecibosHome /></RoleRoute>} />
+        <Route path="/recibos/:id" element={<RoleRoute allowedRoles={OPERAN}><ReciboDetallePage /></RoleRoute>} />
+        <Route path="/movimientos" element={<RoleRoute allowedRoles={OPERAN}><MovimientosPage /></RoleRoute>} />
+        <Route path="/movimientos/:id" element={<RoleRoute allowedRoles={OPERAN}><MovimientoDetallePage /></RoleRoute>} />
         <Route path="/dependencias" element={<DependenciasList />} />
         <Route path="/efectivos" element={<EfectivosList />} />
         <Route path="/eventos" element={<EventosList />} />
         <Route path="/localidades" element={<LocalidadesList />} />
-        <Route path="/usuarios" element={<RoleRoute allowedRoles={['Admin']}><UsuariosList /></RoleRoute>} />
+        <Route path="/usuarios" element={<RoleRoute allowedRoles={ADMINISTRAN}><UsuariosList /></RoleRoute>} />
         <Route path="/reparaciones" element={<ReparacionesPage />} />
         <Route path="/reparaciones/:id" element={<FichaReparacionPage />} />
-        <Route path="/centros" element={<RoleRoute allowedRoles={['Admin']}><CentrosPage /></RoleRoute>} />
-        <Route path="/talleres" element={<RoleRoute allowedRoles={['Admin']}><TalleresPage /></RoleRoute>} />
-        <Route path="/auditoria" element={<RoleRoute allowedRoles={['Admin']}><AuditoriaPage /></RoleRoute>} />
+        <Route path="/centros" element={<RoleRoute allowedRoles={ADMINISTRAN}><CentrosPage /></RoleRoute>} />
+        <Route path="/talleres" element={<RoleRoute allowedRoles={ADMINISTRAN}><TalleresPage /></RoleRoute>} />
+        <Route path="/auditoria" element={<RoleRoute allowedRoles={ADMINISTRAN}><AuditoriaPage /></RoleRoute>} />
         <Route path="/modelos-movil" element={<ModelosMovilList />} />
         <Route path="/modelos-movil/:id/plantilla-instalacion" element={<PlantillaInstalacionPage />} />
         <Route path="/moviles" element={<MovilesList />} />
         <Route path="/moviles/:id/instalacion" element={<InstalacionMovilPage />} />
-        <Route path="/categorias-bien" element={<RoleRoute allowedRoles={['Admin']}><CategoriasBienPage /></RoleRoute>} />
+        <Route path="/categorias-bien" element={<RoleRoute allowedRoles={ADMINISTRAN}><CategoriasBienPage /></RoleRoute>} />
         <Route path="/modelos-equipo" element={<ModelosEquipoList />} />
 
         <Route path="/unauthorized" element={<UnauthorizedView />} />

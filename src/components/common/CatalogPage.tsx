@@ -14,6 +14,8 @@ import './CatalogPage.css';
 import { observacionesService } from '../../features/observaciones/services/observacionesService';
 import { ObservacionesResumen } from '../../features/observaciones/components/ObservacionesResumen';
 import type { TipoEntidadObservada } from '../../types/observacion.types';
+import { ADMINISTRAN } from '../../permisos';
+import type { UserRole } from '../../types/auth.types';
 
 export interface CatalogField {
   name: string;
@@ -51,6 +53,9 @@ interface Props<T> {
   activate?: (id: number) => Promise<void>;
   removalMode?: 'delete' | 'deactivate';
   canEdit?: (item: T) => boolean;
+  /** Quién agrega y quién edita; si no se indica, sólo un administrador. Dar de baja o reactivar es siempre del administrador. */
+  rolesAlta?: UserRole[];
+  rolesEdicion?: UserRole[];
   showActiveField?: boolean;
   deactivationHint?: string;
   save: (values: CatalogValues, target: T | null, activo: boolean) => Promise<void | number>;
@@ -80,7 +85,9 @@ const comparador = new Intl.Collator('es', { numeric: true, sensitivity: 'base' 
 
 export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const { hasRole } = useAuth();
-  const canModify = hasRole('Admin');
+  const esAdmin = hasRole(ADMINISTRAN);
+  const puedeAgregar = hasRole(props.rolesAlta ?? ADMINISTRAN);
+  const puedeEditar = hasRole(props.rolesEdicion ?? ADMINISTRAN);
   const deactivates = props.removalMode === 'deactivate';
   const [items, setItems] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
@@ -160,7 +167,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   }, [list]);
 
   function open(item: T | null, initialValues?: CatalogValues) {
-    if (!canModify) return;
+    if (!(item ? puedeEditar : puedeAgregar)) return;
     if (item && props.canEdit && !props.canEdit(item)) return;
     setCreatedId(null);
     setObservacion('');
@@ -185,7 +192,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
       const item = await props.lookup.find(value);
       setFound(item);
       if (item) lookupDialog.current?.showModal();
-      else if (canModify) setLookupMissing(value);
+      else if (puedeAgregar) setLookupMissing(value);
       else setLookupError(`No existe un ${props.singular} con la serie «${value}». Un administrador puede registrarlo.`);
     } catch (err) { setLookupError(parseApiError(err).message); }
     finally {
@@ -198,7 +205,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || !canModify || (props.formReady === false && createdId === null)) return;
+    if (busy || !(target ? puedeEditar : puedeAgregar) || (props.formReady === false && createdId === null)) return;
     setFormError('');
     const ocultos = new Set(props.fields.filter(field => field.visible?.(values) === false).map(field => field.name));
     const trimmed = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, ocultos.has(key) ? '' : value.trim()]));
@@ -222,7 +229,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   }
 
   async function confirmDelete() {
-    if (!deleteTarget || busy || !canModify) return;
+    if (!deleteTarget || busy || !esAdmin) return;
     setBusy(true);
     setFormError('');
     try {
@@ -235,7 +242,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   }
 
   async function activate(item: T) {
-    if (!props.activate || item.activo || busy || !canModify) return;
+    if (!props.activate || item.activo || busy || !esAdmin) return;
     setBusy(true);
     setActionError('');
     setNotice('');
@@ -282,7 +289,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   return <section className="catalog-page">
     <PageHeader title={props.title} subtitle={props.subtitle ?? `Administración de ${props.title.toLowerCase()}`} actions={<>
       {props.headerActions}
-      {canModify && <button className="btn btn-primary" onClick={() => open(null)} disabled={busy}>Agregar {props.singular}</button>}
+      {puedeAgregar && <button className="btn btn-primary" onClick={() => open(null)} disabled={busy}>Agregar {props.singular}</button>}
     </>} />
     {props.belowHeader}
     <form className="catalog-filtros glass-card" role="search" onSubmit={e => { if (props.lookup) void lookup(e); else e.preventDefault(); }}>
@@ -322,7 +329,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         </div>}
       </div>
       {!filtered.length && <div className="glass-card catalog-empty">{items.length === 0
-        ? <><p>Todavía no hay {props.title.toLowerCase()} cargados.</p>{canModify && <button className="btn btn-primary" onClick={() => open(null)}>Agregar {props.singular}</button>}</>
+        ? <><p>Todavía no hay {props.title.toLowerCase()} cargados.</p>{puedeAgregar && <button className="btn btn-primary" onClick={() => open(null)}>Agregar {props.singular}</button>}</>
         : <><p>Ningún registro coincide con la búsqueda y los filtros elegidos.</p><button className="btn btn-secondary" onClick={limpiarFiltros}>Limpiar filtros</button></>}</div>}
       {tabla && !!visibles.length && <div className="glass-card catalog-tabla-contenedor"><table className="catalog-tabla">
         <thead><tr>{props.columns!.map(c => <th key={c.key} aria-sort={orden?.key === c.key ? (orden.asc ? 'ascending' : 'descending') : undefined}>
@@ -342,10 +349,10 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         <div className="catalog-details">{props.details(item)}</div>
         <div className="catalog-actions">
           {props.extraActions?.(item, reload)}
-          {canModify && (!props.canEdit || props.canEdit(item)) && <button className="btn btn-secondary" disabled={busy} onClick={() => open(item)}>Editar</button>}
+          {puedeEditar && (!props.canEdit || props.canEdit(item)) && <button className="btn btn-secondary" disabled={busy} onClick={() => open(item)}>Editar</button>}
         </div>
         {/* Alta y baja quedan aparte y discretas: no se confunden con las acciones de todos los días. */}
-        {canModify && ((!item.activo && props.activate) || !deactivates || item.activo) && <div className="catalog-acciones-estado">
+        {esAdmin && ((!item.activo && props.activate) || !deactivates || item.activo) && <div className="catalog-acciones-estado">
           {!item.activo && props.activate && <button className="catalog-accion-texto" disabled={busy} onClick={() => void activate(item)}>Dar de alta</button>}
           {(!deactivates || item.activo) && <button className="catalog-accion-texto catalog-accion-peligro" disabled={busy} onClick={() => { setDeleteTarget(item); setFormError(''); setNotice(''); deletion.current?.showModal(); }}>{deactivates ? 'Dar de baja' : 'Eliminar'}</button>}
         </div>}
@@ -372,9 +379,9 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         <div className="catalog-details">{props.details(found)}</div>
         <div className="catalog-actions">
           {props.extraActions?.(found, reload)}
-          {canModify && (!props.canEdit || props.canEdit(found)) && <button className="btn btn-secondary" onClick={() => { lookupDialog.current?.close(); open(found); }}>Editar</button>}
+          {puedeEditar && (!props.canEdit || props.canEdit(found)) && <button className="btn btn-secondary" onClick={() => { lookupDialog.current?.close(); open(found); }}>Editar</button>}
         </div>
-        {canModify && ((!found.activo && props.activate) || !deactivates || found.activo) && <div className="catalog-acciones-estado">
+        {esAdmin && ((!found.activo && props.activate) || !deactivates || found.activo) && <div className="catalog-acciones-estado">
           {!found.activo && props.activate && <button className="catalog-accion-texto" disabled={busy} onClick={() => void activate(found)}>Dar de alta</button>}
           {(!deactivates || found.activo) && <button className="catalog-accion-texto catalog-accion-peligro" disabled={busy}
             onClick={() => { lookupDialog.current?.close(); setDeleteTarget(found); setFormError(''); setNotice(''); deletion.current?.showModal(); }}>{deactivates ? 'Dar de baja' : 'Eliminar'}</button>}
@@ -400,7 +407,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
             <textarea id={`catalog-${field.name}`} className="form-input" rows={3} required={field.required} maxLength={field.maxLength} value={values[field.name] || ''} onChange={e => setValues(prev => ({ ...prev, [field.name]: e.target.value }))} disabled={busy} /> :
             <input id={`catalog-${field.name}`} className="form-input" type={field.type || 'text'} min={field.min} max={field.max} step={field.type === 'datetime-local' ? 'any' : field.type === 'number' ? 1 : undefined} required={field.required} maxLength={field.maxLength} value={values[field.name] || ''} onChange={e => setValues(prev => ({ ...prev, [field.name]: e.target.value }))} disabled={busy} />}
         </div>)}
-        {target && props.showActiveField !== false && <label><input type="checkbox" checked={activo} onChange={e => setActivo(e.target.checked)} disabled={busy} /> Activo</label>}
+        {target && esAdmin && props.showActiveField !== false && <label><input type="checkbox" checked={activo} onChange={e => setActivo(e.target.checked)} disabled={busy} /> Activo</label>}
         </fieldset>
         {!target && props.tipoObservaciones && <div className="form-group">
           <label className="form-label" htmlFor="catalog-observacion">Observación inicial (opcional)</label>

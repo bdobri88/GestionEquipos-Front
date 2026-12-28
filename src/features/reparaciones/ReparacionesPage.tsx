@@ -11,6 +11,7 @@ import type { EquipoEnTaller, FiltrosReparaciones, PaginaReparaciones } from './
 import '../../components/common/CatalogPage.css';
 import '../recibos/components/Recibos.css';
 import './Reparaciones.css';
+import { REPARAN } from '../../permisos';
 
 const SITUACIONES = { 'sin-ficha': { texto: 'Sin ficha', badge: 'badge-neutro' }, abierta: { texto: 'Ficha abierta', badge: 'badge-revision' }, 'por-cerrar': { texto: 'Falta cerrar', badge: 'badge-mantenimiento' } };
 const POR_PAGINA = 50;
@@ -98,7 +99,7 @@ function EnTaller() {
         <td data-label="Técnico">{e.tecnico ?? '—'}</td>
         <td data-label="Ficha"><span className={'badge ' + s.badge}>{s.texto}</span></td>
         <td>{e.idReparacion !== null ? <Link className="btn btn-secondary btn-sm" to={'/reparaciones/' + e.idReparacion}>Ver ficha</Link>
-          : hasRole('Admin') && <button className="btn btn-primary btn-sm" onClick={() => { setElegido(e); setFalla(''); setTecnico(''); setDialogError(''); dialog.current?.showModal(); }}>Abrir ficha</button>}</td>
+          : hasRole(REPARAN) && <button className="btn btn-primary btn-sm" onClick={() => { setElegido(e); setFalla(''); setTecnico(''); setDialogError(''); dialog.current?.showModal(); }}>Abrir ficha</button>}</td>
       </tr>; })}</tbody></table></div>
       : <div className="glass-card catalog-empty"><p>{equipos.length ? 'Ningún equipo coincide con los filtros.' : 'No hay equipos en reparación.'}</p></div>}
     {paginas > 1 && <nav className="catalog-paginacion" aria-label="Páginas"><button className="btn btn-secondary" disabled={actual === 1} onClick={() => setPagina(actual - 1)}>Anterior</button><span>Página {actual} de {paginas}</span><button className="btn btn-secondary" disabled={actual === paginas} onClick={() => setPagina(actual + 1)}>Siguiente</button></nav>}

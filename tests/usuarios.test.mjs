@@ -59,3 +59,17 @@ test('el alcance se muestra en palabras', () => {
   assert.match(textoAlcance(sinCentro), /falta asignarle/);
   assert.equal(valorAlcance(sinCentro), '');
 });
+
+test('con el rol Patrimonial se elige un centro, nunca todos', () => {
+  assert.deepEqual(valores(opcionesAlcance([uno, dos], veTodo, null, 'Patrimonial')), ['1', '2']);
+  assert.deepEqual(valores(opcionesAlcance([uno, dos], veTodo, veTodo, 'Patrimonial')), ['1', '2']);
+  assert.equal(exports.alcanceParaRol('todos', opcionesAlcance([uno, dos], veTodo, veTodo, 'Patrimonial')), '');
+  assert.equal(exports.alcanceParaRol('todos', opcionesAlcance([uno], veTodo, veTodo, 'Patrimonial')), '1');
+  assert.equal(exports.alcanceParaRol('2', opcionesAlcance([uno, dos], veTodo, delUno, 'Admin')), '2');
+});
+
+test('un usuario de un taller ve lo que está en reparación ahí', () => {
+  const delTaller = { idUsuario: 4, idCentro: null, centro: null, veTodosLosCentros: false, codigoTaller: '06', taller: 'Radiomóvil' };
+  assert.equal(textoAlcance(delTaller), 'Los que están en reparación en Radiomóvil');
+  assert.deepEqual(plano(datosAlcance('1', delTaller)), { idCentro: 1 });
+});

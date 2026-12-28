@@ -16,6 +16,7 @@ import { claseEstadoEquipo } from '../estadoEquipo';
 import { ResponsableEquipoButton } from '../../responsables/ResponsableButton';
 import { categoriasDeModelos } from '../../categoriasBien/categoriasBienService';
 import { accesoriosService } from '../../accesorios/accesoriosService';
+import { OPERAN } from '../../../permisos';
 
 const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
 const modeloDe = (item: IEquipo) => [item.marcaModelo, item.modelo].filter(Boolean).join(' ');
@@ -112,9 +113,9 @@ export function EquiposList() {
   const variasCategorias = categorias.length > 1;
   const variosCentros = centros.length > 1;
   return <CatalogPage<IEquipo>
-    headerActions={hasRole('Admin') && <Link className="btn btn-secondary" to="/equipos/seleccion">Seleccionar varios para un recibo</Link>}
+    headerActions={hasRole(OPERAN) && <Link className="btn btn-secondary" to="/equipos/seleccion">Seleccionar varios para un recibo</Link>}
     columns={variasCategorias ? [COLUMNAS[0], COLUMNA_CATEGORIA, ...COLUMNAS.slice(1)] : COLUMNAS}
-    title="Equipos" singular="equipo" tipoObservaciones="Equipo" removalMode="deactivate"
+    title="Equipos" singular="equipo" rolesAlta={OPERAN} rolesEdicion={OPERAN} tipoObservaciones="Equipo" removalMode="deactivate"
     lookup={{ label: 'Número de serie / lectora de código de barras', field: 'serie', maxLength: 50, find: equiposService.findBySerie }}
     formReady={ready} formLoadError={loadError}
     list={list} save={save} remove={equiposService.deactivate} activate={equiposService.activate}
@@ -159,6 +160,6 @@ export function EquiposList() {
       {item.llevaResponsable && <p><strong>Responsable:</strong> {item.responsable || 'Sin asignar'}</p>}
       {variosCentros && <p><strong>Centro de despacho:</strong> {item.centro || 'Sin información'}</p>}
     </>}
-    extraActions={(item, reload) => <>{item.llevaResponsable && <><ResponsableEquipoButton idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} admiteCambio={item.activo} onCambio={() => void reload(true)} /> </>}<Link className="btn btn-secondary" to={`/equipos/${item.idEquipo}/historial-moviles`}>Historial de móviles</Link> <Link className="btn btn-secondary" to={`/reparaciones?idEquipo=${item.idEquipo}`}>Reparaciones</Link> {hasRole('Admin') && <Link className="btn btn-secondary" to={`/movimientos?idEquipo=${item.idEquipo}`}>Movimientos</Link>} <ObservacionesButton tipoEntidad="Equipo" entidadId={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} />{hasRole('Admin') && <> <AccionesEquipoButton onRegistrado={() => void reload(true)} idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} /></>}</>}
+    extraActions={(item, reload) => <>{item.llevaResponsable && <><ResponsableEquipoButton idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} admiteCambio={item.activo} onCambio={() => void reload(true)} /> </>}<Link className="btn btn-secondary" to={`/equipos/${item.idEquipo}/historial-moviles`}>Historial de móviles</Link> <Link className="btn btn-secondary" to={`/reparaciones?idEquipo=${item.idEquipo}`}>Reparaciones</Link> {hasRole(OPERAN) && <Link className="btn btn-secondary" to={`/movimientos?idEquipo=${item.idEquipo}`}>Movimientos</Link>} <ObservacionesButton tipoEntidad="Equipo" entidadId={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} />{hasRole(OPERAN) && <> <AccionesEquipoButton onRegistrado={() => void reload(true)} idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} /></>}</>}
   />;
 }

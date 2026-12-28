@@ -9,6 +9,9 @@ export interface IUsuario {
   idCentro?: number | null;
   centro?: string | null;
   veTodosLosCentros?: boolean;
+  /** Sólo con el rol Taller: área de reparación en la que trabaja. */
+  codigoTaller?: string | null;
+  taller?: string | null;
 }
 
 export interface IUsuarioCreateDto {
@@ -17,6 +20,7 @@ export interface IUsuarioCreateDto {
   rol: string;
   idCentro?: number;
   veTodosLosCentros?: boolean;
+  codigoTaller?: string;
 }
 
 export interface IUsuarioUpdateDto {
@@ -26,4 +30,5 @@ export interface IUsuarioUpdateDto {
   activo?: boolean;
   idCentro?: number;
   veTodosLosCentros?: boolean;
+  codigoTaller?: string;
 }

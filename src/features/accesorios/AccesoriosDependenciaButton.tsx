@@ -6,6 +6,7 @@ import { historialAccesoriosService } from './historialAccesoriosService';
 import type { ExistenciaAccesorio } from './historialAccesoriosService';
 import '../../components/common/CatalogPage.css';
 import '../recibos/components/Recibos.css';
+import { OPERAN } from '../../permisos';
 
 /** Accesorios que tiene una dependencia. Quien está limitado a un centro ve los que entregó el suyo. */
 export function AccesoriosDependenciaButton({ idDependencia, nombre }: { idDependencia: number; nombre: string }) {
@@ -38,7 +39,7 @@ export function AccesoriosDependenciaButton({ idDependencia, nombre }: { idDepen
         </table></div>}
       <div className="catalog-actions">
         <button type="button" className="btn btn-secondary" onClick={() => dialog.current?.close()}>Cerrar</button>
-        {hasRole('Admin') && <Link className="btn btn-secondary" to={`/accesorios/historial?idDependencia=${idDependencia}`}>Ver su historial</Link>}
+        {hasRole(OPERAN) && <Link className="btn btn-secondary" to={`/accesorios/historial?idDependencia=${idDependencia}`}>Ver su historial</Link>}
       </div>
     </dialog>
   </>;

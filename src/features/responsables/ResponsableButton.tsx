@@ -9,8 +9,9 @@ import { periodo, responsablesService } from './responsablesService';
 import type { Responsable } from './responsablesService';
 import '../../components/common/CatalogPage.css';
 import '../recibos/components/Recibos.css';
+import { OPERAN } from '../../permisos';
 
-/** De un equipo: quién lo tiene a su nombre, su historial y, para un administrador, el cambio. */
+/** De un equipo: quién lo tiene a su nombre, su historial y, para quien puede hacerlo, el cambio. */
 export function ResponsableEquipoButton({ idEquipo, nombre, admiteCambio, onCambio }: { idEquipo: number; nombre: string; admiteCambio: boolean; onCambio: () => void }) {
   return <Ventana texto="Responsable" titulo={'Responsable · ' + nombre} filtro={{ idEquipo }} vacio="Nunca tuvo responsable."
     cambio={admiteCambio ? { idEquipo, onCambio } : undefined} />;
@@ -63,7 +64,7 @@ function Ventana({ texto, titulo, filtro, vacio, cambio }: {
       {error ? <p role="alert" className="alert alert-error">{error} <button type="button" className="btn btn-secondary" onClick={cargar}>Reintentar</button></p>
         : !items ? <p role="status">Cargando…</p> : <>
           {deEquipo && <p><strong>Actual:</strong> {actual ? `${actual.efectivo} · Legajo ${actual.legajo}` : 'Sin responsable'}</p>}
-          {cambio && hasRole('Admin') && <form className="recibo-fields" onSubmit={(e: FormEvent) => { e.preventDefault(); if (nuevo) void cambiar(nuevo.idEfectivo); }}>
+          {cambio && hasRole(OPERAN) && <form className="recibo-fields" onSubmit={(e: FormEvent) => { e.preventDefault(); if (nuevo) void cambiar(nuevo.idEfectivo); }}>
             <EfectivoPorLegajo key={actual?.idHistorialResponsable ?? 0} label="Poner a nombre de" value={nuevo} onChange={setNuevo} disabled={busy} />
             {nuevo && <label>Observaciones<textarea className="form-input" rows={2} maxLength={500} value={nota} disabled={busy} onChange={e => setNota(e.target.value)} /></label>}
             {formError && <p role="alert" className="alert alert-error">{formError}</p>}
