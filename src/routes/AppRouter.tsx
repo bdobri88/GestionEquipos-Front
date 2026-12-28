@@ -32,7 +32,7 @@ import { CategoriasBienPage } from '../features/categoriasBien/CategoriasBienPag
 import { CentrosPage } from '../features/centros/CentrosPage';
 import { TalleresPage } from '../features/talleres/TalleresPage';
 import { AuditoriaPage } from '../features/auditoria/AuditoriaPage';
-import { ADMINISTRAN, OPERAN } from '../permisos';
+import { ADMINISTRAN, OPERAN, VEN_RECIBOS } from '../permisos';
 
 export const AppRouter: React.FC = () => {
   return (
@@ -56,8 +56,8 @@ export const AppRouter: React.FC = () => {
         <Route path="/equipos" element={<EquiposList />} />
         <Route path="/equipos/:id/historial-moviles" element={<HistorialEquipoMovilesPage />} />
         <Route path="/equipos/seleccion" element={<SeleccionEquipos />} />
-        <Route path="/recibos" element={<RoleRoute allowedRoles={OPERAN}><RecibosHome /></RoleRoute>} />
-        <Route path="/recibos/:id" element={<RoleRoute allowedRoles={OPERAN}><ReciboDetallePage /></RoleRoute>} />
+        <Route path="/recibos" element={<RoleRoute allowedRoles={VEN_RECIBOS}><RecibosHome /></RoleRoute>} />
+        <Route path="/recibos/:id" element={<RoleRoute allowedRoles={VEN_RECIBOS}><ReciboDetallePage /></RoleRoute>} />
         <Route path="/movimientos" element={<RoleRoute allowedRoles={OPERAN}><MovimientosPage /></RoleRoute>} />
         <Route path="/movimientos/:id" element={<RoleRoute allowedRoles={OPERAN}><MovimientoDetallePage /></RoleRoute>} />
         <Route path="/dependencias" element={<DependenciasList />} />

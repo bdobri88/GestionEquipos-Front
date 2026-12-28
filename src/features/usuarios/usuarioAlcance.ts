@@ -1,5 +1,6 @@
 import type { IDependencia } from '../../types/dependencia.types';
 import type { IUsuario } from '../../types/usuario.types';
+import { DE_UN_CENTRO } from '../../permisos';
 
 /** Valor del desplegable para quien ve los equipos de todos los centros de despacho. */
 export const TODOS_LOS_CENTROS = 'todos';
@@ -32,9 +33,9 @@ export function opcionesAlcance(dependencias: IDependencia[], yo: IUsuario | und
     .filter(d => d.esCentroDespacho && d.activo !== false && (!limitado || d.idDependencia === yo?.idCentro))
     .map(d => ({ value: String(d.idDependencia), label: d.nombre }));
   if (!opciones.length) return [];
-  if (!limitado && rol !== 'Patrimonial') opciones.push({ value: TODOS_LOS_CENTROS, label: 'Todos los centros' });
+  if (!limitado && !DE_UN_CENTRO.includes(rol)) opciones.push({ value: TODOS_LOS_CENTROS, label: 'Todos los centros' });
   const actual = valorAlcance(usuario);
-  if (usuario && actual && !(actual === TODOS_LOS_CENTROS && rol === 'Patrimonial') && !opciones.some(o => o.value === actual)) opciones.unshift({ value: actual, label: textoAlcance(usuario) });
+  if (usuario && actual && !(actual === TODOS_LOS_CENTROS && DE_UN_CENTRO.includes(rol)) && !opciones.some(o => o.value === actual)) opciones.unshift({ value: actual, label: textoAlcance(usuario) });
   return opciones;
 }
 

@@ -7,7 +7,7 @@ import { SearchSelect } from '../../components/common/SearchSelect';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../services/errorHandler';
 import { useOpcionesTecnico } from './useOpcionesTecnico';
-import { RESULTADOS, nombreResultado, reparacionesService, repuestosParaEnviar } from './reparacionesService';
+import { TECNICA, RESULTADOS, nombreResultado, reparacionesService, repuestosParaEnviar } from './reparacionesService';
 import type { DatosFicha, Reparacion, Resultado } from './reparacionesService';
 import '../../components/common/CatalogPage.css';
 import '../recibos/components/Recibos.css';
@@ -44,7 +44,7 @@ export function FichaReparacionPage() {
     return () => { vigente = false; };
   }, [id, recarga]);
 
-  const editable = hasRole(REPARAN) && !!ficha && !ficha.fechaCierre;
+  const editable = hasRole(REPARAN) && !!ficha && !ficha.fechaCierre && (!hasRole('Tecnico') || ficha.codigoIngreso === TECNICA);
   const tecnicos = useOpcionesTecnico(editable);
   // El técnico actual puede estar dado de baja: se mantiene en la lista.
   const opciones = ficha?.idTecnico && !tecnicos.opciones.some(o => o.value === String(ficha.idTecnico))
@@ -115,7 +115,7 @@ export function FichaReparacionPage() {
     </form> : <div className="glass-card recibo-block">
       <DatosCerrados ficha={ficha} />
       {formError && !cerrando && <p role="alert" className="alert alert-error">{formError}</p>}
-      {hasRole(OPERAN) && <div className="catalog-actions"><button className="btn btn-secondary" disabled={busy} onClick={() => void ejecutar(() => reparacionesService.reabrir(id), 'Ficha abierta de nuevo.')}>Volver a abrir</button></div>}
+      {hasRole(OPERAN) && ficha.fechaCierre && <div className="catalog-actions"><button className="btn btn-secondary" disabled={busy} onClick={() => void ejecutar(() => reparacionesService.reabrir(id), 'Ficha abierta de nuevo.')}>Volver a abrir</button></div>}
     </div>}
 
     <dialog ref={cierre} className="catalog-dialog" aria-labelledby="cerrar-ficha" onCancel={e => { if (busy) e.preventDefault(); }} onClose={() => { setCerrando(false); setFormError(''); }}>

@@ -4,9 +4,14 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const exports = {};
-const source = fs.readFileSync(new URL('../src/features/usuarios/usuarioAlcance.ts', import.meta.url), 'utf8');
-vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports });
+function cargar(archivo, require) {
+  const exports = {};
+  const source = fs.readFileSync(new URL(archivo, import.meta.url), 'utf8');
+  vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require });
+  return exports;
+}
+const permisos = cargar('../src/permisos.ts');
+const exports = cargar('../src/features/usuarios/usuarioAlcance.ts', () => permisos);
 const { opcionesAlcance, alcanceInicial, datosAlcance, textoAlcance, valorAlcance } = exports;
 const plano = valor => JSON.parse(JSON.stringify(valor));
 const valores = opciones => plano(opciones).map(o => o.value);
@@ -60,7 +65,8 @@ test('el alcance se muestra en palabras', () => {
   assert.equal(valorAlcance(sinCentro), '');
 });
 
-test('con el rol Patrimonial se elige un centro, nunca todos', () => {
+test('con el rol Patrimonial o Técnico se elige un centro, nunca todos', () => {
+  assert.deepEqual(valores(opcionesAlcance([uno, dos], veTodo, veTodo, 'Tecnico')), ['1', '2']);
   assert.deepEqual(valores(opcionesAlcance([uno, dos], veTodo, null, 'Patrimonial')), ['1', '2']);
   assert.deepEqual(valores(opcionesAlcance([uno, dos], veTodo, veTodo, 'Patrimonial')), ['1', '2']);
   assert.equal(exports.alcanceParaRol('todos', opcionesAlcance([uno, dos], veTodo, veTodo, 'Patrimonial')), '');

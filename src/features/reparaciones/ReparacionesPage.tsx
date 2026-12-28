@@ -6,7 +6,7 @@ import { SearchSelect } from '../../components/common/SearchSelect';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../services/errorHandler';
 import { useOpcionesTecnico } from './useOpcionesTecnico';
-import { TALLERES, diasEnTaller, nombreResultado, reparacionesService, situacionFicha, textoDias } from './reparacionesService';
+import { TECNICA, TALLERES, diasEnTaller, nombreResultado, reparacionesService, situacionFicha, textoDias } from './reparacionesService';
 import type { EquipoEnTaller, FiltrosReparaciones, PaginaReparaciones } from './reparacionesService';
 import '../../components/common/CatalogPage.css';
 import '../recibos/components/Recibos.css';
@@ -99,7 +99,7 @@ function EnTaller() {
         <td data-label="Técnico">{e.tecnico ?? '—'}</td>
         <td data-label="Ficha"><span className={'badge ' + s.badge}>{s.texto}</span></td>
         <td>{e.idReparacion !== null ? <Link className="btn btn-secondary btn-sm" to={'/reparaciones/' + e.idReparacion}>Ver ficha</Link>
-          : hasRole(REPARAN) && <button className="btn btn-primary btn-sm" onClick={() => { setElegido(e); setFalla(''); setTecnico(''); setDialogError(''); dialog.current?.showModal(); }}>Abrir ficha</button>}</td>
+          : hasRole(REPARAN) && (!hasRole('Tecnico') || e.codigoIngreso === TECNICA) && <button className="btn btn-primary btn-sm" onClick={() => { setElegido(e); setFalla(''); setTecnico(''); setDialogError(''); dialog.current?.showModal(); }}>Abrir ficha</button>}</td>
       </tr>; })}</tbody></table></div>
       : <div className="glass-card catalog-empty"><p>{equipos.length ? 'Ningún equipo coincide con los filtros.' : 'No hay equipos en reparación.'}</p></div>}
     {paginas > 1 && <nav className="catalog-paginacion" aria-label="Páginas"><button className="btn btn-secondary" disabled={actual === 1} onClick={() => setPagina(actual - 1)}>Anterior</button><span>Página {actual} de {paginas}</span><button className="btn btn-secondary" disabled={actual === paginas} onClick={() => setPagina(actual + 1)}>Siguiente</button></nav>}

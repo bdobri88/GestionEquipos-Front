@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { PbaLogo } from '../components/common/PbaLogo';
 import { ThemeToggle } from '../components/common/ThemeToggle';
 import './AppLayout.css';
-import { ADMINISTRAN, OPERAN, nombreRol } from '../permisos';
+import { ADMINISTRAN, OPERAN, VEN_RECIBOS, nombreRol } from '../permisos';
 import type { UserRole } from '../types/auth.types';
 
 interface ItemMenu {
@@ -36,7 +36,7 @@ const SECCIONES: SeccionMenu[] = [
     label: 'Operaciones',
     items: [
       { to: '/movimientos', label: 'Movimientos', roles: OPERAN },
-      { to: '/recibos', label: 'Recibos', roles: OPERAN },
+      { to: '/recibos', label: 'Recibos', roles: VEN_RECIBOS },
       { to: '/reparaciones', label: 'Reparaciones' },
       { to: '/eventos', label: 'Eventos' },
     ],

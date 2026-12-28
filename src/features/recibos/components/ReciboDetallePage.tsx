@@ -5,6 +5,8 @@ import { PageHeader } from '../../../components/common/PageHeader';
 import { recibosService } from '../services/recibosService';
 import { equiposService } from '../../equipos/services/equiposService';
 import { efectivosService } from '../../efectivos/services/efectivosService';
+import { useAuth } from '../../../context/AuthContext';
+import { OPERAN } from '../../../permisos';
 import { parseApiError } from '../../../services/errorHandler';
 import { CODIGO_TRANSFERENCIA, claseEstadoRecibo, contenidoRecibo, estadosRecibo, permisosRecibo, puedeEditarRecibo, textoAlias, textoIdLogico } from '../reciboRules';
 import type { ReciboDetalle, ReciboEquipo, OpcionesCompletadoEquipo } from '../../../types/recibo.types';
@@ -26,6 +28,8 @@ export function ReciboDetallePage() {
 
 type Accion = { type: 'completar' } | { type: 'proceso' } | { type: 'anular' } | { type: 'quitar'; equipo: ReciboEquipo };
 function Detalle({ id }: { id: number }) {
+  const { hasRole } = useAuth();
+  const opera = hasRole(OPERAN);
   const [recibo, setRecibo] = useState<ReciboDetalle | null>(null);
   const [efectivos, setEfectivos] = useState<IEfectivo[]>([]);
   const [personError, setPersonError] = useState('');
@@ -146,9 +150,9 @@ function Detalle({ id }: { id: number }) {
         <label>Agregar equipo por serie exacta o lectora<input ref={scanner} className="form-input" maxLength={50} required autoComplete="off" value={serie} disabled={busy} onChange={e => setSerie(e.target.value)} /></label>
         <button className="btn btn-primary" disabled={busy || !serie.trim()}>{busy ? 'Procesando…' : 'Agregar equipo'}</button>
       </form>}
-      {completado && recibo.equipos.length > 0 && <AssetRecibo recibo={recibo} disabled={busy || loading} onSaved={() => { setNotice('Número de Asset guardado.'); setError(''); void refreshAfterAction(); }} />}
+      {completado && recibo.equipos.length > 0 && <AssetRecibo recibo={recibo} soloVer={!opera} disabled={busy || loading} onSaved={() => { setNotice('Número de Asset guardado.'); setError(''); void refreshAfterAction(); }} />}
       <EntregaRecibo recibo={recibo} editable={editable} disabled={busy || loading} onSaved={() => { setNotice('Instalación y accesorios guardados.'); setError(''); void refreshAfterAction(); }} />
-      <Link className="btn btn-secondary" to={"/movimientos?idRecibo=" + id}>Ver movimientos del recibo</Link>
+      {opera && <Link className="btn btn-secondary" to={"/movimientos?idRecibo=" + id}>Ver movimientos del recibo</Link>}
       <div className="glass-card recibo-block"><h2>{recibo.equipos.length} {recibo.equipos.length === 1 ? 'equipo' : 'equipos'}</h2>{recibo.equipos.some(e => e.datosNoDisponibles) && <p role="alert">No se pudieron consultar algunos datos de los equipos. Actualizá el detalle para reintentar.</p>}<div className="recibo-table" tabIndex={0} role="region" aria-label="Equipos del recibo"><table><thead><tr><th>Serie</th><th>Marca</th><th>Modelo</th><th>Alias</th><th>ID lógico</th>{completado && <th>Asset</th>}{editable && <th>Acción</th>}</tr></thead><tbody>{recibo.equipos.map(e => <tr key={e.idEquipo}><td>{e.serie || 'Sin serie'}</td><td>{e.marca || 'Sin información'}</td><td>{e.modelo || 'Sin información'}</td><td>{textoAlias(e)}</td><td>{textoIdLogico(e)}</td>{completado && <td>{e.numeroAsset ?? 'Pendiente'}</td>}{editable && <td><button className="btn btn-danger" disabled={busy} onClick={() => confirm({ type: 'quitar', equipo: e })}>Quitar del recibo</button></td>}</tr>)}</tbody></table></div>{!recibo.equipos.length && !transferencia && <p>Agregá al menos un equipo para completar el recibo.</p>}</div>
       {transferencia && <AccesoriosTransferencia idRecibo={id} idCentroOrigen={recibo.idDependenciaOrigen} accesorios={recibo.accesorios ?? []} editable={editable} disabled={busy} onCambio={refreshAfterAction} />}
       {transferencia && abierto && <p role="status">{vacio ? 'Agregá al menos un equipo o un accesorio.'

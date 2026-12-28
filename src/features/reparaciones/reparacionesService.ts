@@ -29,6 +29,8 @@ export const RESULTADOS: { value: Resultado; label: string; ayuda: string }[] = 
   { value: 'DERIVADO', label: 'Derivado a otra área', ayuda: 'Sigue en otra área, que abre su propia ficha.' },
 ];
 export const nombreResultado = (r: Resultado | null) => RESULTADOS.find(x => x.value === r)?.label ?? 'Abierta';
+/** La del centro de cada equipo: es la única área donde carga fichas el rol Técnico. */
+export const TECNICA = '05';
 export const TALLERES = [{ codigo: '05', nombre: 'Técnica' }, { codigo: '06', nombre: 'Radiomóvil' }, { codigo: '31', nombre: 'Laboratorio LP' }];
 
 export const reparacionesService = {

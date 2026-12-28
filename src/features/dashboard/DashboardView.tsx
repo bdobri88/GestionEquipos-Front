@@ -17,7 +17,7 @@ import type { DatoBarra } from './graficoDatos';
 import { contarPorGrupo, GRUPOS } from './estadosEquipo';
 import type { GrupoEstado } from './estadosEquipo';
 import './DashboardView.css';
-import { OPERAN } from '../../permisos';
+import { OPERAN, VEN_RECIBOS } from '../../permisos';
 
 interface Resumen {
   equipos: Record<GrupoEstado, number> & { total: number };
@@ -42,6 +42,7 @@ const ESTADOS: { grupo: GrupoEstado; descripcion: string; tono: string }[] = [
 export const DashboardView: React.FC = () => {
   const { user, hasRole } = useAuth();
   const puedeOperar = hasRole(OPERAN);
+  const veRecibos = hasRole(VEN_RECIBOS);
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,7 +50,7 @@ export const DashboardView: React.FC = () => {
     let cancelado = false;
     // Recibos: un pedido por estado, pidiendo solo el total.
     const contarRecibos = async (): Promise<DatoBarra[] | null> => {
-      if (!puedeOperar) return null;
+      if (!veRecibos) return null;
       const estados = Object.keys(estadosRecibo) as EstadoRecibo[];
       const paginas = await Promise.all(estados.map(estado => recibosService.list({ estado, pageNumber: 1, pageSize: 1 })));
       return estados.map((estado, i) => ({ etiqueta: estadosRecibo[estado], valor: paginas[i].totalCount }));
@@ -78,7 +79,7 @@ export const DashboardView: React.FC = () => {
       })
       .catch(err => { if (!cancelado) setError(parseApiError(err).message); });
     return () => { cancelado = true; };
-  }, [puedeOperar]);
+  }, [veRecibos]);
 
   const cargando = !resumen && !error;
   const valor = (n: number | undefined) => (cargando ? '…' : n ?? 0);
@@ -142,7 +143,7 @@ export const DashboardView: React.FC = () => {
 
       <h2 className="inicio-seccion">Operación</h2>
       <section className="inicio-numeros">
-        {puedeOperar && (
+        {veRecibos && (
           <Link to="/recibos" className="inicio-numero glass-card tono-info">
             <span className="inicio-numero-label">Recibos abiertos</span>
             <span className="inicio-numero-valor">{valor(resumen?.recibosAbiertos ?? undefined)}</span>
@@ -170,7 +171,7 @@ export const DashboardView: React.FC = () => {
         <GraficoBarras titulo="Móviles por modelo" detalle="Móviles activos" cargando={cargando}
           datos={contar(resumen?.movilesActivos ?? [], m => modelo(m.marcaModelo, m.modelo), 'Sin modelo')}
           vacio="Todavía no hay móviles cargados." enlace={{ to: '/moviles', texto: 'Ver móviles' }} />
-        {puedeOperar && <GraficoBarras titulo="Recibos por estado" cargando={cargando}
+        {veRecibos && <GraficoBarras titulo="Recibos por estado" cargando={cargando}
           datos={resumen?.recibosPorEstado ?? []}
           vacio={resumen && !resumen.recibosPorEstado ? 'No se pudieron leer los recibos.' : 'Todavía no hay recibos.'} enlace={{ to: '/recibos', texto: 'Ver recibos' }} />}
         <GraficoBarras titulo="Accesorios por situación" detalle="Unidades de todos los accesorios activos" cargando={cargando}
