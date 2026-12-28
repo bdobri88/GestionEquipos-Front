@@ -1,9 +1,9 @@
 import { CatalogPage } from '../../../components/common/CatalogPage';
 import type { CatalogColumn } from '../../../components/common/CatalogPage';
+import { OPERAN } from '../../../permisos';
 import { eventosService } from '../services/eventosService';
 import { EquiposEventoButton } from './EquiposEventoButton';
 import type { IEvento } from '../../../types/evento.types';
-import { OPERAN } from '../../../permisos';
 
 // Calendar dates must not be shifted by the browser's timezone.
 function calendarDate(value?: string | null): string {
@@ -26,7 +26,8 @@ const COLUMNAS: CatalogColumn<IEvento>[] = [
 export function EventosList() {
   return <CatalogPage<IEvento>
     title="Eventos" singular="evento"
-    removalMode="deactivate" rolesAlta={OPERAN} rolesEdicion={OPERAN}
+    removalMode="deactivate"
+    permisos={{ agregar: OPERAN, editar: OPERAN }}
     columns={COLUMNAS}
     fields={[
       { name: 'descripcion', label: 'Descripción', required: true, maxLength: 255 },

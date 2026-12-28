@@ -83,3 +83,4 @@
 @media (max-width: 768px) {
   .catalog-tabla .badge { white-space: normal; overflow-wrap: anywhere; }
 }
+.cambiar-contrasena { max-width: 30rem; padding: 1.5rem; }

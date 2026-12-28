@@ -5,12 +5,12 @@ import type { CatalogColumn, CatalogValues } from '../../../components/common/Ca
 import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
 import { modelosMovilService } from '../../modelosMovil/services/modelosMovilService';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
+import { OPERAN } from '../../../permisos';
 import { movilesService } from '../services/movilesService';
 import type { IMovil } from '../../../types/movil.types';
 import type { IMovilCreateDto } from '../../../types/movil.types';
 import type { IModeloMovil } from '../../../types/modeloMovil.types';
 import type { IDependencia } from '../../../types/dependencia.types';
-import { OPERAN } from '../../../permisos';
 
 function nombre(movil: IMovil) {
   return movil.numeroPloteado ? `Móvil ${movil.numeroPloteado}` : movil.ro != null ? `RO ${movil.ro}` : `Móvil #${movil.id}`;
@@ -78,8 +78,9 @@ export function MovilesList() {
   }
 
   return <CatalogPage<IMovil>
+    permisos={{ agregar: OPERAN, editar: OPERAN }}
     columns={COLUMNAS}
-    title="Móviles" singular="móvil" rolesAlta={OPERAN} rolesEdicion={OPERAN} tipoObservaciones="Movil" removalMode="deactivate"
+    title="Móviles" singular="móvil" tipoObservaciones="Movil" removalMode="deactivate"
     list={list} remove={movilesService.deactivate} activate={movilesService.activate} save={save}
     id={item => item.id} label={nombre}
     filters={[

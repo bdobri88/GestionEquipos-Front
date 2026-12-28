@@ -2,12 +2,12 @@ import { useCallback, useRef, useState } from 'react';
 import { CatalogPage } from '../../../components/common/CatalogPage';
 import type { CatalogColumn, CatalogValues } from '../../../components/common/CatalogPage';
 import { efectivosService, JERARQUIAS_PBA } from '../services/efectivosService';
+import { OPERAN } from '../../../permisos';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
 import { categoriasBienService } from '../../categoriasBien/categoriasBienService';
 import { BienesEfectivoButton } from '../../responsables/ResponsableButton';
 import type { IEfectivo, IEfectivoCreateDto } from '../../../types/efectivo.types';
 import type { IDependencia } from '../../../types/dependencia.types';
-import { OPERAN } from '../../../permisos';
 
 const nombreCompleto = (ef: IEfectivo) => `${ef.apellido}, ${ef.nombres}`;
 const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
@@ -76,9 +76,10 @@ export function EfectivosList() {
   const jerarquias = [...JERARQUIAS_PBA, ...new Set(cargados.map(ef => ef.jerarquia).filter(j => j && !JERARQUIAS_PBA.includes(j)))];
 
   return <CatalogPage<IEfectivo>
+    permisos={{ agregar: OPERAN }}
     columns={COLUMNAS}
     title="Personal policial" subtitle="Efectivos, jerarquías y dependencia asignada"
-    singular="efectivo" removalMode="deactivate" rolesAlta={OPERAN}
+    singular="efectivo" removalMode="deactivate"
     list={list} remove={efectivosService.deleteEfectivo} activate={activate} save={save}
     id={ef => ef.idEfectivo} label={ef => `${nombreCompleto(ef)} · Legajo ${ef.legajo}`}
     filters={[

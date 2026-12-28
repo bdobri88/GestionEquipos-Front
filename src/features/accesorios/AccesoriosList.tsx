@@ -6,6 +6,7 @@ import type { CatalogColumn } from '../../components/common/CatalogPage';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../services/errorHandler';
 import { DocumentoSelector } from '../documentos/DocumentoSelector';
+import { OPERAN } from '../../permisos';
 import { accesoriosService } from './accesoriosService';
 import { StockAccesorioDialog } from './StockAccesorioDialog';
 import { TransferirAccesorioDialog } from './TransferirAccesorioDialog';
@@ -14,7 +15,6 @@ import { TITULOS, operacionesPosibles } from './stockAccesorio';
 import type { OperacionStock } from './stockAccesorio';
 import { TiposAccesorioAdmin } from './TiposAccesorioAdmin';
 import type { Accesorio, CentroStock, TipoAccesorio } from './accesoriosService';
-import { OPERAN } from '../../permisos';
 const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
 const COLUMNAS: CatalogColumn<Accesorio>[] = [
  { key: 'tipo', label: 'Tipo', className: 'catalog-celda-principal', sortValue: a => a.tipoDescripcion, render: a => a.tipoDescripcion || 'Tipo ' + a.tipo },

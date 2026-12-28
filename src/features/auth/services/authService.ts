@@ -94,6 +94,11 @@ export const authService = {
     }
   },
 
+  /** Al cambiarla, la API cierra todas las sesiones de la cuenta, incluida esta. */
+  async cambiarContrasena(actual: string, nueva: string): Promise<void> {
+    await apiClient.put(API_CONFIG.ENDPOINTS.AUTH.CONTRASENA, { actual, nueva });
+  },
+
   async getProfile(): Promise<User | null> {
     const token = tokenService.getToken();
     if (!token) return null;

@@ -5,10 +5,10 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../services/errorHandler';
 import { DocumentoSelector } from '../documentos/DocumentoSelector';
+import { ADMINISTRAN, INSTALAN, OPERAN } from '../../permisos';
 import { instalacionesService } from './instalacionesService';
 import type { InstalacionMovil, OperacionInstalacion, PlantillaInstalacion } from './instalacionesService';
 import './InstalacionMovilPage.css';
-import { OPERAN } from '../../permisos';
 
 /** Un equipo cargado como fijo se puede instalar, pero hay que corregir su tipo. */
 const esFijo = (e?: { tipoInstalacion: string | null }) => e?.tipoInstalacion === 'Fija';
@@ -23,7 +23,8 @@ export function InstalacionMovilPage() {
   const { id } = useParams();
   const idMovil = Number(id);
   const { hasRole } = useAuth();
-  const puedeOperar = hasRole(OPERAN);
+  const puedeInstalar = hasRole(INSTALAN);
+  const configura = hasRole(OPERAN);
   const [datos, setDatos] = useState<InstalacionMovil | null>(null);
   const [plantilla, setPlantilla] = useState<PlantillaInstalacion | null>(null);
   const [loading, setLoading] = useState(true);
@@ -130,7 +131,7 @@ export function InstalacionMovilPage() {
         {datos.instalacionAnteriorSinConciliar && <p role="alert" className="alert alert-error">Hay componentes registrados en el esquema anterior. Verificá y cargá la instalación actual antes de usar este estado como inventario.</p>}
         {faltantes.length > 0
           ? <p><strong>Faltan:</strong> {faltantes.map(c => `${c.nombre} (${c.cantidadRequerida - c.cantidadInstalada})`).join(', ')}</p>
-          : datos.estado !== 'completa' && <p className="instalacion-ayuda">{datos.equiposActuales.length && sinRequisitos ? 'El equipo ya quedó instalado. Para que figure Completa hay que definir los componentes obligatorios en «Configuración de la instalación», más abajo.' : 'Queda completa con al menos un equipo y todos los componentes obligatorios.'}</p>}
+          : datos.estado !== 'completa' && <p className="instalacion-ayuda">{datos.equiposActuales.length && sinRequisitos ? (configura ? 'El equipo ya quedó instalado. Para que figure Completa hay que definir los componentes obligatorios en «Configuración de la instalación», más abajo.' : 'El equipo ya quedó instalado. Para que figure Completa, Patrimonial o un administrador tiene que definir los componentes obligatorios.') : 'Queda completa con al menos un equipo y todos los componentes obligatorios.'}</p>}
       </div>
 
       {/* 2. Lo que tiene instalado */}
@@ -139,7 +140,7 @@ export function InstalacionMovilPage() {
         <h3>Equipos</h3>
         {datos.equiposActuales.length ? <ul className="instalacion-lista">{datos.equiposActuales.map(e => <li key={e.idEquipo}>
           <span><strong>{e.serie}</strong> · desde {fecha(e.desde)}{esFijo(e) && <> <span className="badge badge-revision">Cargado como fijo</span></>}</span>
-          {puedeOperar && <button className="catalog-accion-texto catalog-accion-peligro" disabled={busy} onClick={() => {
+          {puedeInstalar && <button className="catalog-accion-texto catalog-accion-peligro" disabled={busy} onClick={() => {
             if (!window.confirm(`¿Retirar el equipo ${e.serie} de este móvil?`)) return;
             void ejecutar(() => ({ accion: 'equipo_retirado', idEquipo: e.idEquipo, idDocumento: doc(false), observaciones: nota() }));
           }}>Retirar</button>}
@@ -149,11 +150,11 @@ export function InstalacionMovilPage() {
         {componentesRelevantes.length ? <div className="instalacion-scroll"><table><thead><tr><th>Componente</th><th>Obligatorios</th><th>Instalados</th><th>Libres en la dependencia</th><th>Situación</th></tr></thead><tbody>
           {componentesRelevantes.map(c => <tr key={c.idAccesorio}><td>{c.nombre}</td><td>{c.cantidadRequerida}</td><td>{c.cantidadInstalada}</td><td>{c.cantidadLibreDependencia}</td>
             <td><span className={`badge ${c.cantidadInstalada < c.cantidadRequerida ? 'badge-fueraservicio' : 'badge-operativo'}`}>{c.cantidadInstalada < c.cantidadRequerida ? 'Faltante' : 'Completo'}</span></td></tr>)}
-        </tbody></table></div> : <p className="instalacion-ayuda">No tiene componentes instalados ni obligatorios configurados.{puedeOperar && ' Podés definirlos en «Configuración de la instalación», más abajo.'}</p>}
+        </tbody></table></div> : <p className="instalacion-ayuda">No tiene componentes instalados ni obligatorios configurados.{configura && ' Podés definirlos en «Configuración de la instalación», más abajo.'}</p>}
       </div>
 
       {/* 3. Registrar un cambio: una operación a la vez */}
-      {puedeOperar && <div className="glass-card instalacion-block">
+      {puedeInstalar && <div className="glass-card instalacion-block">
         <h2>Registrar un cambio</h2>
         <div className="instalacion-pestanas" role="tablist" aria-label="Tipo de operación">
           {([['equipo', 'Instalar equipo'], ['componente', 'Componentes'], ['retiro', 'Desinstalar todo']] as const)
@@ -201,7 +202,7 @@ export function InstalacionMovilPage() {
       </div>}
 
       {/* 4. Configuración: se usa poco, queda plegada */}
-      {puedeOperar && <details className="glass-card instalacion-block instalacion-plegable">
+      {configura && <details className="glass-card instalacion-block instalacion-plegable">
         <summary>Configuración de la instalación</summary>
         {datos.idModeloMovil && <>
           <h3>Plantilla del modelo{plantilla ? ` · ${plantilla.modelo}` : ''}</h3>
@@ -210,7 +211,7 @@ export function InstalacionMovilPage() {
             <p className="instalacion-ayuda">Aplicarla copia esas cantidades a este móvil; no instala equipos ni mueve stock.</p>
             <button className="btn btn-secondary" disabled={busy} onClick={() => void aplicarPlantilla()}>Aplicar plantilla a este móvil</button>
           </> : <p className="instalacion-ayuda">Este modelo todavía no tiene una plantilla.</p>}
-          <p><Link to={`/modelos-movil/${datos.idModeloMovil}/plantilla-instalacion`}>Editar la plantilla del modelo</Link></p>
+          <p><Link to={`/modelos-movil/${datos.idModeloMovil}/plantilla-instalacion`}>{hasRole(ADMINISTRAN) ? 'Editar' : 'Ver'} la plantilla del modelo</Link></p>
         </>}
         <h3>Cantidad obligatoria de un componente en este móvil</h3>
         <form className="instalacion-form" onSubmit={e => enviar(e, () => {

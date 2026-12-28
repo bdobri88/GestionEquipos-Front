@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../../components/common/PageHeader';
-import { recibosService } from '../services/recibosService';
-import { claseAsset, claseEstadoRecibo, contenidoRecibo, estadosRecibo, textoAsset } from '../reciboRules';
 import { useAuth } from '../../../context/AuthContext';
 import { OPERAN } from '../../../permisos';
+import { recibosService } from '../services/recibosService';
+import { claseAsset, claseEstadoRecibo, contenidoRecibo, estadosRecibo, textoAsset } from '../reciboRules';
 import { parseApiError } from '../../../services/errorHandler';
 import type { EstadoRecibo, FiltrosRecibos, PaginaRecibos, TipoRecibo } from '../../../types/recibo.types';
 import './Recibos.css';

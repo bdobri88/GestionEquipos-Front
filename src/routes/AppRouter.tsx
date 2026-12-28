@@ -31,6 +31,7 @@ import { ReparacionesPage } from '../features/reparaciones/ReparacionesPage';
 import { CategoriasBienPage } from '../features/categoriasBien/CategoriasBienPage';
 import { CentrosPage } from '../features/centros/CentrosPage';
 import { TalleresPage } from '../features/talleres/TalleresPage';
+import { CambiarContrasenaPage } from '../features/auth/components/CambiarContrasenaPage';
 import { AuditoriaPage } from '../features/auditoria/AuditoriaPage';
 import { ADMINISTRAN, OPERAN, VEN_RECIBOS } from '../permisos';
 
@@ -58,8 +59,8 @@ export const AppRouter: React.FC = () => {
         <Route path="/equipos/seleccion" element={<SeleccionEquipos />} />
         <Route path="/recibos" element={<RoleRoute allowedRoles={VEN_RECIBOS}><RecibosHome /></RoleRoute>} />
         <Route path="/recibos/:id" element={<RoleRoute allowedRoles={VEN_RECIBOS}><ReciboDetallePage /></RoleRoute>} />
-        <Route path="/movimientos" element={<RoleRoute allowedRoles={OPERAN}><MovimientosPage /></RoleRoute>} />
-        <Route path="/movimientos/:id" element={<RoleRoute allowedRoles={OPERAN}><MovimientoDetallePage /></RoleRoute>} />
+        <Route path="/movimientos" element={<RoleRoute allowedRoles={VEN_RECIBOS}><MovimientosPage /></RoleRoute>} />
+        <Route path="/movimientos/:id" element={<RoleRoute allowedRoles={VEN_RECIBOS}><MovimientoDetallePage /></RoleRoute>} />
         <Route path="/dependencias" element={<DependenciasList />} />
         <Route path="/efectivos" element={<EfectivosList />} />
         <Route path="/eventos" element={<EventosList />} />
@@ -77,6 +78,7 @@ export const AppRouter: React.FC = () => {
         <Route path="/categorias-bien" element={<RoleRoute allowedRoles={ADMINISTRAN}><CategoriasBienPage /></RoleRoute>} />
         <Route path="/modelos-equipo" element={<ModelosEquipoList />} />
 
+        <Route path="/contrasena" element={<CambiarContrasenaPage />} />
         <Route path="/unauthorized" element={<UnauthorizedView />} />
       </Route>
 

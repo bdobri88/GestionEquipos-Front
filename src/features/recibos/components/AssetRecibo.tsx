@@ -6,7 +6,7 @@ import { claseAsset, numeroAssetValido, textoAsset } from '../reciboRules';
 import { recibosService } from '../services/recibosService';
 
 /** Estado de la carga en Asset de un recibo completado y el formulario para registrar sus números. */
-export function AssetRecibo({ recibo, soloVer, disabled, onSaved }: { recibo: ReciboDetalle; soloVer: boolean; disabled: boolean; onSaved: () => void }) {
+export function AssetRecibo({ recibo, editable, disabled, onSaved }: { recibo: ReciboDetalle; editable: boolean; disabled: boolean; onSaved: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [abierto, setAbierto] = useState(false);
   const [separados, setSeparados] = useState(false);
@@ -47,7 +47,7 @@ export function AssetRecibo({ recibo, soloVer, disabled, onSaved }: { recibo: Re
 
   return <div className="glass-card recibo-block recibo-asset">
     <p>Asset: <span className={claseAsset(cargados, equipos.length)}>{textoAsset(cargados, equipos.length)}</span></p>
-    {soloVer ? null : recibo.puedeCargarAsset === false ? <p>Lo carga el centro que ahora tiene los equipos.</p>
+    {!editable ? null : recibo.puedeCargarAsset === false ? <p>Lo carga el centro que ahora tiene los equipos.</p>
       : <button className="btn btn-primary" disabled={disabled} onClick={abrir}>{cargados === equipos.length ? 'Corregir Asset' : 'Cargar Asset'}</button>}
     <dialog ref={dialog} className="catalog-dialog" aria-labelledby="asset-title" onCancel={e => { if (busy) e.preventDefault(); }} onClose={() => setAbierto(false)}>
       <form className="recibo-fields" onSubmit={guardar}>

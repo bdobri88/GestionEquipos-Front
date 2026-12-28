@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../../components/common/PageHeader';
+import { OPERAN } from '../../../permisos';
 import { equiposService } from '../services/equiposService';
 import { modelosEquipoService } from '../../modelosEquipo/services/modelosEquipoService';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
@@ -14,7 +15,6 @@ import { opcionesDependencia } from '../../dependencias/opcionesDependencia';
 import './SeleccionEquipos.css';
 import { useAuth } from '../../../context/AuthContext';
 import { CrearReciboModal } from '../../recibos/components/CrearReciboModal';
-import { OPERAN } from '../../../permisos';
 
 const prioridad = (s: EstadoEquipo) => s.descripcion === 'DISPONIBLE' ? 0 : s.descripcion === 'OPERATIVO' ? 1 : s.admiteRecibo ? 2 : 3;
 

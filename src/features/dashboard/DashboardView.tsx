@@ -110,7 +110,7 @@ export const DashboardView: React.FC = () => {
           <span className="inicio-acceso-titulo">Instalación en móvil</span>
           <span className="inicio-acceso-texto">Equipos y componentes de cada móvil</span>
         </Link>
-        {puedeOperar && (
+        {veRecibos && (
           <Link to="/movimientos" className="inicio-acceso glass-card">
             <span className="inicio-acceso-titulo">Historial</span>
             <span className="inicio-acceso-texto">Movimientos de equipos</span>
@@ -122,7 +122,7 @@ export const DashboardView: React.FC = () => {
       {sinEquipos ? (
         <div className="glass-card inicio-vacio">
           <p>Todavía no hay equipos cargados.</p>
-          <Link to="/equipos" className="btn btn-primary">Registrar el primer equipo</Link>
+          {hasRole(OPERAN) && <Link to="/equipos" className="btn btn-primary">Registrar el primer equipo</Link>}
         </div>
       ) : (
         <section className="inicio-numeros" aria-busy={cargando}>
