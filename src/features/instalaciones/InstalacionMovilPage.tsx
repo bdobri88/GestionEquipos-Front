@@ -10,6 +10,8 @@ import type { InstalacionMovil, OperacionInstalacion, PlantillaInstalacion } fro
 import './InstalacionMovilPage.css';
 import { OPERAN } from '../../permisos';
 
+/** Un equipo cargado como fijo se puede instalar, pero hay que corregir su tipo. */
+const esFijo = (e?: { tipoInstalacion: string | null }) => e?.tipoInstalacion === 'Fija';
 const fecha = (value: string | null) => value ? new Date(value).toLocaleString('es-AR') : 'Actual';
 const accionNombre: Record<string, string> = {
   equipo_instalado: 'Equipo instalado', equipo_retirado: 'Equipo retirado',
@@ -96,6 +98,10 @@ export function InstalacionMovilPage() {
 
   if (!Number.isSafeInteger(idMovil) || idMovil <= 0) return <p role="alert">ID de móvil inválido.</p>;
   const disponibles = datos?.equiposDisponibles ?? [];
+  const elegido = disponibles.find(e => String(e.idEquipo) === equipo);
+  const instala = accion === 'accesorio_instalado';
+  const sinRequisitos = !!datos && !datos.componentes.some(c => c.cantidadRequerida > 0);
+  const sinUnidades = !!datos && !datos.componentes.some(c => (instala ? c.cantidadLibreDependencia : c.cantidadInstalada) > 0);
   const componentesInstalados = datos?.componentes.filter(c => c.cantidadInstalada > 0) || [];
   const qrtCantidades = componentesInstalados.map(c => ({ idAccesorio: c.idAccesorio, cantidad: Number(qrtTotal[c.idAccesorio] ?? 0), instalada: c.cantidadInstalada }));
   const qrtSeleccionados = qrtCantidades.filter(c => c.cantidad > 0).map(({ idAccesorio, cantidad }) => ({ idAccesorio, cantidad }));
@@ -124,7 +130,7 @@ export function InstalacionMovilPage() {
         {datos.instalacionAnteriorSinConciliar && <p role="alert" className="alert alert-error">Hay componentes registrados en el esquema anterior. Verificá y cargá la instalación actual antes de usar este estado como inventario.</p>}
         {faltantes.length > 0
           ? <p><strong>Faltan:</strong> {faltantes.map(c => `${c.nombre} (${c.cantidadRequerida - c.cantidadInstalada})`).join(', ')}</p>
-          : datos.estado !== 'completa' && <p className="instalacion-ayuda">Queda completa con al menos un equipo y todos los componentes obligatorios.</p>}
+          : datos.estado !== 'completa' && <p className="instalacion-ayuda">{datos.equiposActuales.length && sinRequisitos ? 'El equipo ya quedó instalado. Para que figure Completa hay que definir los componentes obligatorios en «Configuración de la instalación», más abajo.' : 'Queda completa con al menos un equipo y todos los componentes obligatorios.'}</p>}
       </div>
 
       {/* 2. Lo que tiene instalado */}
@@ -132,12 +138,13 @@ export function InstalacionMovilPage() {
         <h2>Instalado</h2>
         <h3>Equipos</h3>
         {datos.equiposActuales.length ? <ul className="instalacion-lista">{datos.equiposActuales.map(e => <li key={e.idEquipo}>
-          <span><strong>{e.serie}</strong> · desde {fecha(e.desde)}</span>
+          <span><strong>{e.serie}</strong> · desde {fecha(e.desde)}{esFijo(e) && <> <span className="badge badge-revision">Cargado como fijo</span></>}</span>
           {puedeOperar && <button className="catalog-accion-texto catalog-accion-peligro" disabled={busy} onClick={() => {
             if (!window.confirm(`¿Retirar el equipo ${e.serie} de este móvil?`)) return;
             void ejecutar(() => ({ accion: 'equipo_retirado', idEquipo: e.idEquipo, idDocumento: doc(false), observaciones: nota() }));
           }}>Retirar</button>}
         </li>)}</ul> : <p className="instalacion-ayuda">No tiene equipos instalados.</p>}
+        {datos.equiposActuales.some(esFijo) && <p className="alert alert-warning" role="status"><span>Hay un equipo cargado como fijo instalado en este móvil. Corregí su tipo de instalación a Móvil desde <Link to="/equipos">Equipos</Link>.</span></p>}
         <h3>Componentes</h3>
         {componentesRelevantes.length ? <div className="instalacion-scroll"><table><thead><tr><th>Componente</th><th>Obligatorios</th><th>Instalados</th><th>Libres en la dependencia</th><th>Situación</th></tr></thead><tbody>
           {componentesRelevantes.map(c => <tr key={c.idAccesorio}><td>{c.nombre}</td><td>{c.cantidadRequerida}</td><td>{c.cantidadInstalada}</td><td>{c.cantidadLibreDependencia}</td>
@@ -156,17 +163,19 @@ export function InstalacionMovilPage() {
 
         {pestana === 'equipo' && (disponibles.length
           ? <form className="instalacion-form" onSubmit={e => enviar(e, () => ({ accion: 'equipo_instalado', idEquipo: numeroPositivo(equipo, 'El equipo'), idDocumento: doc(false), observaciones: nota() }))}>
-              <label>Equipo disponible en la dependencia del móvil<select value={equipo} onChange={e => setEquipo(e.target.value)} required><option value="">Seleccionar equipo</option>{disponibles.map(e => <option key={e.idEquipo} value={e.idEquipo}>{e.serie}</option>)}</select></label>
-              <button className="btn btn-primary" disabled={busy || !equipo}>Instalar equipo</button>
+              <label>Equipo disponible en la dependencia del móvil<select value={equipo} onChange={e => setEquipo(e.target.value)} required><option value="">Seleccionar equipo</option>{([['Móviles', disponibles.filter(e => !esFijo(e))], ['Cargados como fijos', disponibles.filter(esFijo)]] as const).map(([titulo, lista]) => lista.length > 0 && <optgroup key={titulo} label={titulo}>{lista.map(e => <option key={e.idEquipo} value={e.idEquipo}>{e.serie}</option>)}</optgroup>)}</select></label>
+              <button className="btn btn-primary" disabled={busy || !elegido}>Instalar equipo</button>
+              {esFijo(elegido) && <p className="alert alert-warning instalacion-aviso" role="alert">{elegido!.serie} está cargado como equipo fijo. Lo podés instalar igual, pero después hay que corregir su tipo de instalación a Móvil desde Equipos.</p>}
             </form>
-          : <p className="instalacion-ayuda">No hay equipos móviles disponibles en custodia de la dependencia de este móvil. Primero hay que asignarle uno a esa dependencia desde Equipos.</p>)}
+          : <p className="instalacion-ayuda">No hay equipos móviles ni fijos disponibles en custodia de la dependencia de este móvil. Primero hay que asignarle uno a esa dependencia desde Equipos.</p>)}
 
         {pestana === 'componente' && (datos.componentes.length
           ? <form className="instalacion-form" onSubmit={e => enviar(e, () => ({ accion, idAccesorio: numeroPositivo(accesorio, 'El componente'), cantidad: numeroPositivo(cantidad, 'La cantidad'), idDocumento: doc(accion !== 'accesorio_instalado'), observaciones: nota() }))}>
-              <label>Qué hacer<select value={accion} onChange={e => setAccion(e.target.value)}><option value="accesorio_instalado">Instalar (sale de la dependencia)</option><option value="accesorio_retirado">Retirar al centro · queda disponible</option><option value="accesorio_qrt">Retirar al centro · va a QRT</option></select></label>
-              <label>Componente<select value={accesorio} onChange={e => setAccesorio(e.target.value)} required><option value="">Seleccionar componente</option>{datos.componentes.map(c => <option key={c.idAccesorio} value={c.idAccesorio}>{c.nombre}</option>)}</select></label>
+              <label>Qué hacer<select value={accion} onChange={e => { setAccion(e.target.value); setAccesorio(''); }}><option value="accesorio_instalado">Instalar · sale del stock de la dependencia</option><option value="accesorio_retirado">Retirar, sirve · vuelve disponible al centro</option><option value="accesorio_qrt">Retirar, no sirve · va al centro como QRT</option></select></label>
+              <label>Componente<select value={accesorio} onChange={e => setAccesorio(e.target.value)} required><option value="">Seleccionar componente</option>{datos.componentes.map(c => { const hay = instala ? c.cantidadLibreDependencia : c.cantidadInstalada; return <option key={c.idAccesorio} value={c.idAccesorio} disabled={hay <= 0}>{c.nombre} ({instala ? 'libres' : 'instalados'}: {hay})</option>; })}</select></label>
               <label className="instalacion-corto">Cantidad<input type="number" min="1" step="1" value={cantidad} onChange={e => setCantidad(e.target.value)} required /></label>
               <button className="btn btn-primary" disabled={busy || !accesorio}>Registrar</button>
+              {sinUnidades && <p className="instalacion-ayuda instalacion-aviso">{instala ? 'La dependencia de este móvil no tiene componentes libres. Primero hay que cargarle stock desde el centro de despacho. El equipo se puede instalar igual, sin componentes.' : 'Este móvil no tiene componentes instalados para retirar.'}</p>}
             </form>
           : <p className="instalacion-ayuda">No hay componentes cargados en Accesorios.</p>)}
 

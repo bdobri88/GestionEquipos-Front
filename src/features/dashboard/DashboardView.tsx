@@ -14,7 +14,7 @@ import type { IMovil } from '../../types/movil.types';
 import { GraficoBarras } from './GraficoBarras';
 import { contar } from './graficoDatos';
 import type { DatoBarra } from './graficoDatos';
-import { contarPorGrupo } from './estadosEquipo';
+import { contarPorGrupo, GRUPOS } from './estadosEquipo';
 import type { GrupoEstado } from './estadosEquipo';
 import './DashboardView.css';
 import { OPERAN } from '../../permisos';
@@ -31,12 +31,12 @@ interface Resumen {
   accesorios: DatoBarra[] | null;
 }
 
-const ESTADOS: { grupo: GrupoEstado; label: string; descripcion: string; tono: string }[] = [
-  { grupo: 'operativo', label: 'Operativos', descripcion: 'En servicio', tono: 'ok' },
-  { grupo: 'reparacion', label: 'En reparación', descripcion: 'QRT y reparados', tono: 'alerta' },
-  { grupo: 'laboratorio', label: 'En laboratorio', descripcion: 'En revisión técnica', tono: 'info' },
-  { grupo: 'baja', label: 'Bajas', descripcion: 'Fuera de servicio', tono: 'baja' },
-  { grupo: 'otro', label: 'Otros estados', descripcion: 'Disponibles, en trámite, etc.', tono: 'neutro' },
+const ESTADOS: { grupo: GrupoEstado; descripcion: string; tono: string }[] = [
+  { grupo: 'operativo', descripcion: 'En servicio', tono: 'ok' },
+  { grupo: 'reparacion', descripcion: 'QRT y reparados', tono: 'alerta' },
+  { grupo: 'laboratorio', descripcion: 'En revisión técnica', tono: 'info' },
+  { grupo: 'baja', descripcion: 'Fuera de servicio', tono: 'baja' },
+  { grupo: 'otro', descripcion: 'Disponibles, en trámite, etc.', tono: 'neutro' },
 ];
 
 export const DashboardView: React.FC = () => {
@@ -68,7 +68,7 @@ export const DashboardView: React.FC = () => {
         if (cancelado) return;
         const activos = equipos.filter(e => e.activo !== false);
         const movilesActivos = moviles.filter(m => m.activo !== false);
-        const abiertos = recibosPorEstado?.filter(r => r.etiqueta !== estadosRecibo.Completado).reduce((s, r) => s + r.valor, 0) ?? null;
+        const abiertos = recibosPorEstado?.filter(r => r.etiqueta === estadosRecibo.Pendiente || r.etiqueta === estadosRecibo.EnProceso).reduce((s, r) => s + r.valor, 0) ?? null;
         setResumen({
           equipos: { ...contarPorGrupo(activos), total: activos.length },
           moviles: movilesActivos.length,
@@ -131,8 +131,8 @@ export const DashboardView: React.FC = () => {
             <span className="inicio-numero-desc">Ver inventario</span>
           </Link>
           {ESTADOS.map(e => (
-            <Link key={e.grupo} to="/equipos" className={`inicio-numero glass-card tono-${e.tono}`}>
-              <span className="inicio-numero-label">{e.label}</span>
+            <Link key={e.grupo} to={'/equipos?grupo=' + e.grupo} className={`inicio-numero glass-card tono-${e.tono}`}>
+              <span className="inicio-numero-label">{GRUPOS[e.grupo]}</span>
               <span className="inicio-numero-valor">{valor(resumen?.equipos[e.grupo])}</span>
               <span className="inicio-numero-desc">{e.descripcion}</span>
             </Link>
@@ -159,7 +159,7 @@ export const DashboardView: React.FC = () => {
       <h2 className="inicio-seccion">Gráficos</h2>
       <section className="inicio-graficos" aria-busy={cargando}>
         <GraficoBarras titulo="Equipos por estado" detalle="Equipos activos" cargando={cargando}
-          datos={ESTADOS.map(e => ({ etiqueta: e.label, valor: resumen?.equipos[e.grupo] ?? 0 }))}
+          datos={ESTADOS.map(e => ({ etiqueta: GRUPOS[e.grupo], valor: resumen?.equipos[e.grupo] ?? 0 }))}
           vacio="Todavía no hay equipos cargados." enlace={{ to: '/equipos', texto: 'Ver equipos' }} />
         <GraficoBarras titulo="Equipos por modelo" detalle="Los modelos con más equipos activos" cargando={cargando}
           datos={contar(resumen?.equiposActivos ?? [], e => modelo(e.marcaModelo, e.modelo))}

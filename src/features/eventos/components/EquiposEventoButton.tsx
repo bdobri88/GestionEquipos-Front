@@ -36,7 +36,7 @@ export function EquiposEventoButton({ idEvento, nombre }: { idEvento: number; no
           <strong>{e.serie || 'Equipo #' + e.idEquipo}</strong>{e.alias ? ' · ' + e.alias : ''}
           {' — '}{fecha(e.desde)} a {fecha(e.hasta)}{e.vigenciaVencida && <strong role="status"> · Vigencia vencida</strong>}
           <br />{e.tipoRecibo || 'Sin recibo'}{e.dependencia ? ' → ' + e.dependencia : ''}
-          {e.idRecibo != null && <> · <Link to={'/recibos/' + e.idRecibo}>Recibo {e.numeroSistemaRecibo ?? e.idRecibo}</Link></>}
+          {e.idRecibo != null && <> · <Link to={'/recibos/' + e.idRecibo}>Recibo {e.numeroRecibo ?? e.idRecibo}</Link></>}
         </li>)}</ul>
       </>)}
       <div className="catalog-actions"><button type="button" className="btn btn-secondary" onClick={() => dialog.current?.close()}>Cerrar</button></div>

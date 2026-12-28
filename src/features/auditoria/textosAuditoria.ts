@@ -70,6 +70,9 @@ const CAMPOS: Record<string, string> = {
   modificado_por: 'Modificado por',
   descripcion: 'Descripción',
   numero: 'Número',
+  numero_recibo: 'Número de recibo',
+  numero_asset: 'Número de Asset',
+  fecha_carga: 'Fecha de carga',
   jerarquia: 'Jerarquía',
   ro: 'RO',
 };

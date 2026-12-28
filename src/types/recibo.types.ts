@@ -1,11 +1,11 @@
-export type EstadoRecibo = 'Pendiente' | 'EnProceso' | 'Completado';
+export type EstadoRecibo = 'Pendiente' | 'EnProceso' | 'Completado' | 'Anulado';
 export interface TipoRecibo { idTipoRecibo: number; codigo: string; descripcion: string }
-export interface FiltrosRecibos { estado?: EstadoRecibo; idTipoRecibo?: number; pageNumber: number; pageSize: number }
+export interface FiltrosRecibos { estado?: EstadoRecibo; idTipoRecibo?: number; assetCargado?: boolean; pageNumber: number; pageSize: number }
 export interface ReciboLista {
-  idRecibo: number; numeroSistema: number; numeroExterno: string | null; estado: EstadoRecibo;
+  idRecibo: number; numeroSistema: number; numeroRecibo: string; numeroExterno: string | null; estado: EstadoRecibo;
   codigoTipoRecibo: string; tipoRecibo: string; dependenciaOrigen: string | null;
-  dependenciaDestino: string | null; fechaCreacion: string; cantidadEquipos: number;
-  /** Unidades de accesorios; sólo en transferencias entre centros. */
+  dependenciaDestino: string | null; fechaCreacion: string; cantidadEquipos: number; equiposConAsset: number;
+  /** Unidades de accesorios que se entregan o se transfieren. */
   cantidadAccesorios?: number;
   /** Transferencia ya entregada que tiene que recibir el centro del usuario. */
   paraRecibir?: boolean;
@@ -27,7 +27,14 @@ export interface CrearRecibo {
   /** Sólo en transferencias entre centros (32), que pueden no llevar equipos. */
   accesorios?: { idAccesorio: number; cantidad: number }[];
 }
-export interface ReciboAccesorio { idAccesorio: number; tipo: string | null; marca: string | null; modelo: string | null; cantidad: number }
+export type Instalacion = 'MOVIL' | 'FIJA' | 'NO';
+export interface ReciboAccesorio {
+  idAccesorio: number; tipo: string | null; marca: string | null; modelo: string | null; cantidad: number; cantidadDisponible: number;
+}
+export interface DatosEntrega {
+  equipos: { idEquipo: number; instalacion: Instalacion; ro: number | null; vehiculo: string | null }[];
+  accesorios: { idAccesorio: number; cantidad: number }[];
+}
 export interface ReciboEquipo {
   idEquipo: number;
   identiLogico?: number | null;
@@ -42,10 +49,18 @@ export interface ReciboEquipo {
   codigoMovimiento: string | null;
   descripcionMovimiento: string | null;
   fechaMovimiento: string | null;
+  numeroAsset?: number | null;
+  tipoInstalacion?: string | null;
+  /** Vacío: no se indicó si se instala. */
+  instalacion?: Instalacion | null;
+  /** Móvil registrado con ese RO, si existe. */
+  idMovil?: number | null;
+  ro?: number | null;
+  vehiculo?: string | null;
 }
 export interface ReciboDetalle {
   idRecibo: number;
-  numeroSistema: number;
+  numeroSistema: number; numeroRecibo: string;
   numeroExterno: string | null;
   estado: EstadoRecibo;
   idDocumento: number;
@@ -67,6 +82,9 @@ export interface ReciboDetalle {
   evento?: string | null;
   vigenciaDesde?: string | null;
   vigenciaHasta?: string | null;
+  /** Solo los cargos llevan instalación; los accesorios, además, tienen que salir de un centro hacia una dependencia. */
+  admiteInstalacion?: boolean;
+  admiteAccesorios?: boolean;
   equipos: ReciboEquipo[];
   accesorios?: ReciboAccesorio[];
   /** Qué puede hacer el usuario. En una transferencia, el origen modifica y el destino completa. La API anterior no los informa. */

@@ -6,8 +6,8 @@ import type { DocumentoOpcion } from './documentosService';
 import './DocumentoSelector.css';
 
 function etiqueta(documento: DocumentoOpcion) {
-  const nombre = documento.numeroSistema != null
-    ? `Recibo ${documento.numeroSistema}${documento.numeroExterno ? ` (${documento.numeroExterno})` : ''}`
+  const nombre = documento.numeroRecibo != null
+    ? `Recibo ${documento.numeroRecibo}${documento.numeroExterno ? ` (${documento.numeroExterno})` : ''}`
     : documento.titulo?.trim() || 'Documento sin título';
   const trayecto = [documento.dependenciaOrigen, documento.dependenciaDestino].filter(Boolean).join(' → ');
   const fecha = documento.fecha ? new Date(documento.fecha).toLocaleDateString('es-AR') : '';
@@ -67,7 +67,7 @@ export function DocumentoSelector({ value, onChange, disabled, required, label =
       const idDocumento = await documentosService.crear(titulo, fecha);
       if (actual !== version.current) return;
       setOpciones(prev => [{ idDocumento, titulo: titulo.trim(), fecha: fecha ? `${fecha}T12:00:00Z` : new Date().toISOString(),
-        numeroSistema: null, numeroExterno: null, dependenciaOrigen: null, dependenciaDestino: null }, ...prev]);
+        numeroRecibo: null, numeroExterno: null, dependenciaOrigen: null, dependenciaDestino: null }, ...prev]);
       onChange(String(idDocumento));
       setCargando(false); setTitulo(''); setFecha('');
     } catch (e) {

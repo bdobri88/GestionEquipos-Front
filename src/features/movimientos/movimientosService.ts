@@ -2,7 +2,7 @@ import { apiClient } from '../../services/apiClient';
 import { unwrapResponse } from '../../services/apiResponse';
 export interface Movimiento {
  idMovimiento: number; fecha: string | null; codigoTipo: string; tipoMovimiento: string;
- observaciones: string | null; idRecibo: number | null; numeroRecibo: number | null;
+ observaciones: string | null; idRecibo: number | null; numeroRecibo: string | null;
  idEquipo: number | null; serie: string | null; alias: string | null; marca: string | null; modelo: string | null;
  /** null en los movimientos anteriores al registro de estados. */
  estadoOrigen?: string | null; estadoDestino?: string | null; estadoRetorno?: string | null;
@@ -14,6 +14,8 @@ export function cambioDeEstado(m: Pick<Movimiento, 'estadoOrigen' | 'estadoDesti
  return `${m.estadoOrigen || 'Sin registrar'} → ${m.estadoDestino || 'Sin registrar'}`;
 }
 export interface MovimientoDetalle extends Movimiento {
+ dependenciaOrigen: string | null; dependenciaDestino: string | null;
+ estadoOrigen: string | null; estadoDestino: string | null;
  numeroAsset: number | null; fechaCargaAsset: string | null;
  documentos: { idDocumento: number; codigoTipo: string | null; tipoDocumento: string | null; titulo: string | null; descripcion: string | null; fecha: string | null }[];
 }

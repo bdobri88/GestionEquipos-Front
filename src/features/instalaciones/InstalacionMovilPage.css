@@ -1,4 +1,4 @@
-.instalacion-page { display: grid; gap: 1.25rem; }
+.instalacion-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .instalacion-block { padding: 1.25rem; }
 .instalacion-block h2 { margin-top: 0; }
 .instalacion-block ul { padding-left: 1.25rem; }
@@ -6,7 +6,7 @@
 .instalacion-block li button { margin-left: .75rem; }
 .instalacion-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-top: 1rem; }
 .instalacion-form label { display: grid; gap: .35rem; min-width: 170px; flex: 1; }
-.instalacion-form input, .instalacion-form select, .instalacion-form textarea, .instalacion-qrt input { padding: .55rem; border: 1px solid var(--border-subtle); border-radius: .35rem; background: var(--surface, #fff); color: inherit; }
+.instalacion-form input, .instalacion-form select, .instalacion-form textarea, .instalacion-qrt input { padding: .55rem; border: 1px solid var(--border-subtle); border-radius: .35rem; background: var(--bg-surface); color: inherit; }
 .instalacion-qrt { display: flex; align-items: center; gap: .5rem; margin: .65rem 0; }
 .instalacion-qrt input { width: 5rem; margin-left: auto; }
 .instalacion-scroll { overflow-x: auto; }
@@ -29,3 +29,5 @@
 .instalacion-respaldo label:has(textarea) { flex-basis: 100%; }
 .instalacion-plegable summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; color: var(--texto-acento); }
 .instalacion-plegable[open] summary { margin-bottom: .5rem; }
+.instalacion-form .instalacion-aviso { flex: 1 1 100%; margin: 0; }
+.instalacion-form label > * { min-width: 0; width: 100%; box-sizing: border-box; }

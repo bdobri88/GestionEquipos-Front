@@ -5,7 +5,11 @@ export const estadosRecibo: Record<EstadoRecibo, string> = {
   Pendiente: 'Pendiente',
   EnProceso: 'En proceso',
   Completado: 'Completado',
+  Anulado: 'Anulado',
 };
+/** Color del estado, igual en el listado y en el detalle. */
+export const claseEstadoRecibo = (estado: string) =>
+  'badge ' + (estado === 'Completado' ? 'badge-operativo' : estado === 'Anulado' ? 'badge-fueraservicio' : 'badge-revision');
 export function puedeEditarRecibo(estado: string): boolean {
   return estado === 'Pendiente' || estado === 'EnProceso';
 }
@@ -68,3 +72,28 @@ export function validarRecibo(data: CrearRecibo): string | null {
 type LineaRadio = Pick<ReciboEquipo, 'alias' | 'identiLogico' | 'usaDatosRadio' | 'datosNoDisponibles'>;
 export const textoAlias = (e: LineaRadio) => e.alias || (e.usaDatosRadio === false ? '—' : 'Sin alias');
 export const textoIdLogico = (e: LineaRadio) => e.identiLogico ?? (e.usaDatosRadio === false ? '—' : e.datosNoDisponibles ? 'No disponible' : 'Sin asignar');
+
+/** Carga en Asset de un recibo completado, según cuántos de sus equipos ya tienen número. */
+export const textoAsset = (cargados: number, total: number) =>
+  cargados === 0 ? 'Pendiente' : cargados < total ? `Cargado en parte (${cargados} de ${total})` : 'Cargado';
+export const claseAsset = (cargados: number, total: number) =>
+  'badge ' + (cargados > 0 && cargados >= total ? 'badge-operativo' : 'badge-revision');
+export const numeroAssetValido = (texto: string) => /^\d+$/.test(texto) && Number(texto) > 0 && Number.isSafeInteger(Number(texto));
+
+/** Un portátil no se instala; los demás van en un móvil o fijos en la dependencia. */
+export const esInstalable = (e: { tipoInstalacion?: string | null }) => !e.tipoInstalacion || ['Móvil', 'Fija'].includes(e.tipoInstalacion);
+
+/** Aviso cuando el equipo se instala de otra forma que la cargada. No impide guardarlo. */
+export function avisoInstalacion(tipo: string | null | undefined, instalacion: string | null | undefined): string | null {
+  if (tipo === 'Móvil' && instalacion === 'FIJA') return 'Está cargado como equipo móvil. Para usarlo fijo suele necesitar una fuente de alimentación: revisá los accesorios.';
+  if (tipo === 'Fija' && instalacion === 'MOVIL') return 'Está cargado como equipo fijo. Para ponerlo en un móvil revisá los accesorios (cable de alimentación, antena).';
+  return null;
+}
+
+/** Qué se hace con el equipo, en palabras. Vacío si no se indicó. */
+export function textoInstalacion(e: { instalacion?: string | null; ro?: number | null; vehiculo?: string | null }): string {
+  if (e.instalacion === 'NO') return 'No se instala';
+  if (e.instalacion === 'FIJA') return 'Fijo en la dependencia';
+  if (e.instalacion !== 'MOVIL') return '';
+  return ['En un móvil', e.ro ? `RO ${e.ro}` : '', e.vehiculo ?? ''].filter(Boolean).join(' · ');
+}
