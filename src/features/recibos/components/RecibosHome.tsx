@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '../../../components/common/PageHeader';
+import { useAuth } from '../../../context/AuthContext';
+import { OPERAN } from '../../../permisos';
 import { recibosService } from '../services/recibosService';
 import { claseAsset, claseEstadoRecibo, estadosRecibo, textoAsset } from '../reciboRules';
 import { parseApiError } from '../../../services/errorHandler';
@@ -8,6 +10,7 @@ import type { EstadoRecibo, FiltrosRecibos, PaginaRecibos, TipoRecibo } from '..
 import './Recibos.css';
 
 export function RecibosHome() {
+  const { hasRole } = useAuth();
   const [consulta, setConsulta] = useState<FiltrosRecibos>({ pageNumber: 1, pageSize: 20 });
   const [result, setResult] = useState<{ consulta: FiltrosRecibos; data?: PaginaRecibos; error?: string } | null>(null);
   const [tipos, setTipos] = useState<TipoRecibo[]>([]);
@@ -39,7 +42,7 @@ export function RecibosHome() {
   const elegirAsset = (valor: string) => setConsulta({ ...consulta, pageNumber: 1, assetCargado: valor ? valor === 'true' : undefined, estado: valor && consulta.estado !== 'Completado' ? undefined : consulta.estado });
 
   return <section className="recibos-page">
-    <PageHeader title="Recibos" subtitle="Preparación y seguimiento de entregas de equipos" actions={<Link className="btn btn-primary" to="/equipos/seleccion">Nuevo recibo</Link>} />
+    <PageHeader title="Recibos" subtitle="Preparación y seguimiento de entregas de equipos" actions={hasRole(OPERAN) && <Link className="btn btn-primary" to="/equipos/seleccion">Nuevo recibo</Link>} />
     <div className="glass-card recibo-block recibo-inline">
       <label>Estado<select className="form-select" value={consulta.estado || ''} onChange={e => elegirEstado((e.target.value || undefined) as EstadoRecibo | undefined)}><option value="">Todos</option>{Object.entries(estadosRecibo).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label>Tipo<select className="form-select" value={consulta.idTipoRecibo || ''} onChange={e => setConsulta({ ...consulta, idTipoRecibo: e.target.value ? Number(e.target.value) : undefined, pageNumber: 1 })}><option value="">Todos</option>{tipos.map(t => <option key={t.idTipoRecibo} value={t.idTipoRecibo}>{t.codigo} · {t.descripcion}</option>)}</select></label>

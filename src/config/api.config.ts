@@ -13,6 +13,7 @@ export const API_CONFIG = {
       REFRESH: '/auth/refresh-token',
       LOGOUT: '/auth/logout',
       ME: '/auth/me',
+      CONTRASENA: '/auth/contrasena',
     },
     EQUIPOS: {
       BASE: '/equipos',

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { nombreRol } from '../permisos';
 import { PbaLogo } from '../components/common/PbaLogo';
 import { ThemeToggle } from '../components/common/ThemeToggle';
 import './AppLayout.css';
@@ -32,8 +33,8 @@ const SECCIONES: SeccionMenu[] = [
     id: 'operaciones',
     label: 'Operaciones',
     items: [
-      { to: '/movimientos', label: 'Movimientos', soloAdmin: true },
-      { to: '/recibos', label: 'Recibos', soloAdmin: true },
+      { to: '/movimientos', label: 'Movimientos' },
+      { to: '/recibos', label: 'Recibos' },
       { to: '/eventos', label: 'Eventos' },
     ],
   },
@@ -54,6 +55,7 @@ const SECCIONES: SeccionMenu[] = [
     items: [
       { to: '/usuarios', label: 'Usuarios', soloAdmin: true },
       { to: '/auditoria', label: 'Auditoría', soloAdmin: true },
+      { to: '/contrasena', label: 'Cambiar contraseña' },
     ],
   },
 ];
@@ -155,7 +157,7 @@ export const AppLayout: React.FC = () => {
               <span className="pba-user-name">{user?.nombre}</span>
               <span className="pba-user-detalle">
                 {user?.jerarquia ? `${user.jerarquia} · ` : ''}Legajo {user?.legajo ?? user?.email}
-                {user?.roles.map(r => <span key={r} className="pba-role-pill">{r}</span>)}
+                {user?.roles.map(r => <span key={r} className="pba-role-pill">{nombreRol(r)}</span>)}
               </span>
             </div>
 

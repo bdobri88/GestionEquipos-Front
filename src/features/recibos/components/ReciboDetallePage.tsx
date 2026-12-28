@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PageHeader } from '../../../components/common/PageHeader';
+import { useAuth } from '../../../context/AuthContext';
+import { OPERAN } from '../../../permisos';
 import { recibosService } from '../services/recibosService';
 import { equiposService } from '../../equipos/services/equiposService';
 import { efectivosService } from '../../efectivos/services/efectivosService';
@@ -53,7 +55,10 @@ function Detalle({ id }: { id: number }) {
     return () => { current = false; };
   }, [id, retry]);
 
-  const editable = recibo ? puedeEditarRecibo(recibo.estado) : false;
+  const { hasRole } = useAuth();
+  const opera = hasRole(OPERAN);
+  const abierto = recibo ? puedeEditarRecibo(recibo.estado) : false;
+  const editable = opera && abierto;
   const completado = recibo?.estado === 'Completado';
   const efectivo = (efectivoId: number | null, jerarquia: string | null) => {
     if (efectivoId === null) return 'Sin indicar';
@@ -139,7 +144,7 @@ function Detalle({ id }: { id: number }) {
         <label>Agregar equipo por serie exacta o lectora<input ref={scanner} className="form-input" maxLength={50} required autoComplete="off" value={serie} disabled={busy} onChange={e => setSerie(e.target.value)} /></label>
         <button className="btn btn-primary" disabled={busy || !serie.trim()}>{busy ? 'Procesando…' : 'Agregar equipo'}</button>
       </form>}
-      {completado && recibo.equipos.length > 0 && <AssetRecibo recibo={recibo} disabled={busy || loading} onSaved={() => { setNotice('Número de Asset guardado.'); setError(''); void refreshAfterAction(); }} />}
+      {completado && recibo.equipos.length > 0 && <AssetRecibo recibo={recibo} editable={opera} disabled={busy || loading} onSaved={() => { setNotice('Número de Asset guardado.'); setError(''); void refreshAfterAction(); }} />}
       <EntregaRecibo recibo={recibo} editable={editable} disabled={busy || loading} onSaved={() => { setNotice('Instalación y accesorios guardados.'); setError(''); void refreshAfterAction(); }} />
       <Link className="btn btn-secondary" to={"/movimientos?idRecibo=" + id}>Ver movimientos del recibo</Link>
       <div className="glass-card recibo-block"><h2>{recibo.equipos.length} {recibo.equipos.length === 1 ? 'equipo' : 'equipos'}</h2>{recibo.equipos.some(e => e.datosNoDisponibles) && <p role="alert">No se pudieron consultar algunos datos de los equipos. Actualizá el detalle para reintentar.</p>}<div className="recibo-table" tabIndex={0} role="region" aria-label="Equipos del recibo"><table><thead><tr><th>Serie</th><th>Marca</th><th>Modelo</th><th>Alias</th><th>ID lógico</th>{completado && <th>Asset</th>}{editable && <th>Acción</th>}</tr></thead><tbody>{recibo.equipos.map(e => <tr key={e.idEquipo}><td>{e.serie || 'Sin serie'}</td><td>{e.marca || 'Sin información'}</td><td>{e.modelo || 'Sin información'}</td><td>{e.alias || 'Sin alias'}</td><td>{e.identiLogico ?? (e.datosNoDisponibles ? 'No disponible' : 'Sin asignar')}</td>{completado && <td>{e.numeroAsset ?? 'Pendiente'}</td>}{editable && <td><button className="btn btn-danger" disabled={busy} onClick={() => confirm({ type: 'quitar', equipo: e })}>Quitar del recibo</button></td>}</tr>)}</tbody></table></div>{!recibo.equipos.length && <p>Agregá al menos un equipo para completar el recibo.</p>}</div>
@@ -147,7 +152,7 @@ function Detalle({ id }: { id: number }) {
         {recibo.estado === 'Pendiente' && <button className="btn btn-secondary" disabled={busy} onClick={() => confirm({ type: 'proceso' })}>Registrar entrega / En proceso</button>}
         {recibo.estado === 'EnProceso' && <button className="btn btn-primary" disabled={busy || !recibo.equipos.length || !recibo.idEfectivoEntrega} onClick={() => confirm({ type: 'completar' })}>Registrar recepción / Completar</button>}
         <button className="btn btn-danger" disabled={busy} onClick={() => confirm({ type: 'anular' })}>Anular recibo</button>
-      </div> : <p>{recibo.estado === 'Completado' ? 'Este recibo está completado y no admite modificaciones.' : recibo.estado === 'Anulado' ? 'Este recibo está anulado: no movió equipos y no admite modificaciones.' : 'El estado recibido no permite modificar este comprobante.'}</p>}
+      </div> : <p>{abierto ? 'Este recibo sigue abierto. Lo modifica Patrimonial o un administrador.' : recibo.estado === 'Completado' ? 'Este recibo está completado y no admite modificaciones.' : recibo.estado === 'Anulado' ? 'Este recibo está anulado: no movió equipos y no admite modificaciones.' : 'El estado recibido no permite modificar este comprobante.'}</p>}
     </>}
     <dialog ref={dialog} className="catalog-dialog" aria-labelledby="recibo-confirm-title" onCancel={e => { if (busy) e.preventDefault(); }}>
       <h2 id="recibo-confirm-title">{accion?.type === 'completar' ? 'Completar recibo' : accion?.type === 'proceso' ? 'Pasar a En proceso' : accion?.type === 'anular' ? 'Anular recibo' : 'Quitar equipo'}</h2>

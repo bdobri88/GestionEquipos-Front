@@ -5,6 +5,7 @@ import { PageHeader } from '../../../components/common/PageHeader';
 import { SearchSelect } from '../../../components/common/SearchSelect';
 import '../../../components/common/CatalogPage.css';
 import { parseApiError } from '../../../services/errorHandler';
+import { nombreRol, ROLES } from '../../../permisos';
 import { usuariosService } from '../services/usuariosService';
 import { efectivosService } from '../../efectivos/services/efectivosService';
 import type { IUsuario } from '../../../types/usuario.types';
@@ -65,7 +66,7 @@ export function UsuariosList() {
 
   const disponibles = efectivos.filter(ef => !usuarios.some(u => u.idEfectivo === ef.idEfectivo));
   const visibles = usuarios.filter(u =>
-    `${nombre(u)} ${u.legajo ?? ''} ${u.rol ?? ''}`.toLocaleLowerCase('es').includes(busqueda.trim().toLocaleLowerCase('es')) &&
+    `${nombre(u)} ${u.legajo ?? ''} ${nombreRol(u.rol)}`.toLocaleLowerCase('es').includes(busqueda.trim().toLocaleLowerCase('es')) &&
     (estado === 'todos' || (estado === 'activos' ? u.activo === true : u.activo === false))
   );
 
@@ -100,7 +101,7 @@ export function UsuariosList() {
       return;
     }
     if (password !== confirmacion) { setFormError('Las contraseñas no coinciden.'); return; }
-    if (!['User', 'Admin'].includes(rol)) { setFormError('Seleccioná un rol válido.'); return; }
+    if (!ROLES.some(r => r.value === rol)) { setFormError('Seleccioná un rol válido.'); return; }
     setBusy(true);
     try {
       if (target) {
@@ -148,7 +149,7 @@ export function UsuariosList() {
       <div className="catalog-grid">{visibles.map(u => <article className="glass-card catalog-item" key={u.idUsuario}>
         <h2>{nombre(u)}</h2>
         <span className={`badge ${u.activo === null ? '' : u.activo ? 'badge-operativo' : 'badge-fueraservicio'}`}>{u.activo === null ? 'Estado sin informar' : u.activo ? 'Activo' : 'Inactivo'}</span>
-        <div className="catalog-details"><p>Legajo: {u.legajo ?? 'Sin informar'}</p><p>Rol: {u.rol || 'Sin asignar'}</p></div>
+        <div className="catalog-details"><p>Legajo: {u.legajo ?? 'Sin informar'}</p><p>Rol: {nombreRol(u.rol)}</p></div>
         <div className="catalog-actions">
           <button className="btn btn-secondary" disabled={busy} onClick={() => abrir(u)}>Editar</button>
           {u.activo === true && <button className="btn btn-danger" disabled={busy} onClick={() => { setBaja(u); setFormError(''); setNotice(''); bajaDialog.current?.showModal(); }}><span aria-hidden="true">🗑️</span> Dar de Baja</button>}
@@ -172,7 +173,8 @@ export function UsuariosList() {
             options={disponibles.map(ef => ({ value: String(ef.idEfectivo), label: `${ef.legajo} — ${ef.apellido}, ${ef.nombres}` }))} />
         </div>}
         <div className="form-group"><label className="form-label" htmlFor="usuario-rol">Rol *</label>
-          <select id="usuario-rol" className="form-select" value={rol} onChange={e => setRol(e.target.value)} required disabled={busy}><option value="User">Usuario</option><option value="Admin">Administrador</option></select>
+          <select id="usuario-rol" className="form-select" value={rol} onChange={e => setRol(e.target.value)} required disabled={busy} aria-describedby="usuario-rol-ayuda">{ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}</select>
+          <p id="usuario-rol-ayuda">{ROLES.find(r => r.value === rol)?.ayuda}</p>
         </div>
         <div className="form-group"><label className="form-label" htmlFor="usuario-password">{target ? 'Nueva contraseña (opcional)' : 'Contraseña *'}</label>
           <input id="usuario-password" className="form-input" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required={!target} minLength={12} aria-describedby="usuario-password-ayuda" disabled={busy} />

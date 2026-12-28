@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { CatalogPage } from '../../../components/common/CatalogPage';
 import type { CatalogColumn, CatalogValues } from '../../../components/common/CatalogPage';
 import { efectivosService, JERARQUIAS_PBA } from '../services/efectivosService';
+import { OPERAN } from '../../../permisos';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
 import type { IEfectivo, IEfectivoCreateDto } from '../../../types/efectivo.types';
 import type { IDependencia } from '../../../types/dependencia.types';
@@ -70,6 +71,7 @@ export function EfectivosList() {
   const jerarquias = [...JERARQUIAS_PBA, ...new Set(cargados.map(ef => ef.jerarquia).filter(j => j && !JERARQUIAS_PBA.includes(j)))];
 
   return <CatalogPage<IEfectivo>
+    permisos={{ agregar: OPERAN }}
     columns={COLUMNAS}
     title="Personal policial" subtitle="Efectivos, jerarquías y dependencia asignada"
     singular="efectivo" removalMode="deactivate"

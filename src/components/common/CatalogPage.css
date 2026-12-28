@@ -78,3 +78,4 @@
 .catalog-vista button[aria-pressed="true"] { background: var(--pba-teal-header); color: var(--text-inverse); }
 .catalog-vista button:not([aria-pressed="true"]):hover { background: var(--bg-surface-hover); color: var(--text-primary); }
 .catalog-vista button:focus-visible { outline: 2px solid var(--pba-teal-primary); outline-offset: -2px; }
+.cambiar-contrasena { max-width: 30rem; padding: 1.5rem; }

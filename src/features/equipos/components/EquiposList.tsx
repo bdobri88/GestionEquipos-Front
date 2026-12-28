@@ -12,6 +12,7 @@ import type { IModeloEquipo } from '../../../types/modeloEquipo.types';
 import type { IDependencia } from '../../../types/dependencia.types';
 import { parseApiError } from '../../../services/errorHandler';
 import { useAuth } from '../../../context/AuthContext';
+import { INSTALAN, OPERAN } from '../../../permisos';
 import { AccionesEquipoButton } from '../../movimientos/AccionesEquipoButton';
 import { claseEstadoEquipo } from '../estadoEquipo';
 
@@ -99,7 +100,8 @@ export function EquiposList() {
     .map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') }));
   const opcionesDependencias = dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') + (d.activo === false ? ' (inactiva)' : ''), disabled: d.activo === false }));
   return <CatalogPage<IEquipo>
-    headerActions={hasRole('Admin') && <Link className="btn btn-secondary" to="/equipos/seleccion">Seleccionar varios para un recibo</Link>}
+    permisos={{ agregar: OPERAN, editar: OPERAN }}
+    headerActions={hasRole(OPERAN) && <Link className="btn btn-secondary" to="/equipos/seleccion">Seleccionar varios para un recibo</Link>}
     columns={COLUMNAS}
     title="Equipos" singular="equipo" tipoObservaciones="Equipo" removalMode="deactivate"
     lookup={{ label: 'Número de serie / lectora de código de barras', field: 'serie', maxLength: 50, find: equiposService.findBySerie }}
@@ -140,6 +142,6 @@ export function EquiposList() {
       <p><strong>Custodia:</strong> {item.custodia || 'Sin asignar'}</p>
       <p><strong>Cargo:</strong> {item.cargo || 'Sin asignar'}</p>
     </>}
-    extraActions={(item, reload) => <><Link className="btn btn-secondary" to={`/equipos/${item.idEquipo}/historial-moviles`}>Historial de móviles</Link> <ObservacionesButton tipoEntidad="Equipo" entidadId={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} />{hasRole('Admin') && <> <AccionesEquipoButton onRegistrado={() => void reload(true)} idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} /></>}</>}
+    extraActions={(item, reload) => <><Link className="btn btn-secondary" to={`/equipos/${item.idEquipo}/historial-moviles`}>Historial de móviles</Link> <ObservacionesButton tipoEntidad="Equipo" entidadId={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} />{hasRole(INSTALAN) && <> <AccionesEquipoButton onRegistrado={() => void reload(true)} idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} /></>}</>}
   />;
 }

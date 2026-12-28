@@ -5,6 +5,7 @@ import type { CatalogColumn } from '../../components/common/CatalogPage';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../services/errorHandler';
 import { DocumentoSelector } from '../documentos/DocumentoSelector';
+import { OPERAN } from '../../permisos';
 import { accesoriosService } from './accesoriosService';
 import { StockAccesorioDialog } from './StockAccesorioDialog';
 import { TITULOS, operacionesPosibles } from './stockAccesorio';
@@ -89,7 +90,7 @@ export function AccesoriosList() {
   searchText={a => [a.tipoDescripcion, a.marca, a.modelo, a.detalle].join(' ')}
   filters={[{ name: 'tipo', label: 'Tipo de accesorio', options: [...options, ...inactive], value: a => String(a.tipo) }]}
   details={a => <><p style={{ whiteSpace: 'pre-wrap' }}>{a.detalle || 'Sin detalle'}</p><dl><dt>Total</dt><dd>{a.cantidadTotal}</dd><dt>Operativa</dt><dd>{a.cantidadOperativa}</dd><dt>Disponible</dt><dd>{a.cantidadDisponible}</dd><dt>QRT</dt><dd>{a.cantidadQrt}</dd><dt>Sumariado</dt><dd>{a.cantidadSumariado}</dd><dt>Baja</dt><dd>{a.cantidadBaja}</dd></dl></>}
-  extraActions={a => hasRole('Admin') && <>
+  extraActions={a => hasRole(OPERAN) && <>
    {operacionesPosibles(a).map(operacion => <button key={operacion} className="btn btn-secondary" onClick={() => { setQrtNotice(''); setStock({ operacion, accesorio: a }); }}>{TITULOS[operacion]}</button>)}
    {a.cantidadQrt > 0 && <button className="btn btn-secondary" onClick={() => { setQrtTarget(a); setQrtCantidad('1'); setQrtDocumento(''); setQrtDestino('disponible'); setQrtError(''); setQrtNotice(''); }}>Resolver QRT</button>}
   </>}

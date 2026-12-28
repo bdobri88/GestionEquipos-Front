@@ -25,6 +25,7 @@ import { MovilesList } from '../features/moviles/components/MovilesList';
 import { InstalacionMovilPage } from '../features/instalaciones/InstalacionMovilPage';
 import { HistorialEquipoMovilesPage } from '../features/instalaciones/HistorialEquipoMovilesPage';
 import { PlantillaInstalacionPage } from '../features/instalaciones/PlantillaInstalacionPage';
+import { CambiarContrasenaPage } from '../features/auth/components/CambiarContrasenaPage';
 import { AuditoriaPage } from '../features/auditoria/AuditoriaPage';
 
 export const AppRouter: React.FC = () => {
@@ -48,10 +49,10 @@ export const AppRouter: React.FC = () => {
         <Route path="/equipos" element={<EquiposList />} />
         <Route path="/equipos/:id/historial-moviles" element={<HistorialEquipoMovilesPage />} />
         <Route path="/equipos/seleccion" element={<SeleccionEquipos />} />
-        <Route path="/recibos" element={<RoleRoute allowedRoles={['Admin']}><RecibosHome /></RoleRoute>} />
-        <Route path="/recibos/:id" element={<RoleRoute allowedRoles={['Admin']}><ReciboDetallePage /></RoleRoute>} />
-        <Route path="/movimientos" element={<RoleRoute allowedRoles={['Admin']}><MovimientosPage /></RoleRoute>} />
-        <Route path="/movimientos/:id" element={<RoleRoute allowedRoles={['Admin']}><MovimientoDetallePage /></RoleRoute>} />
+        <Route path="/recibos" element={<RecibosHome />} />
+        <Route path="/recibos/:id" element={<ReciboDetallePage />} />
+        <Route path="/movimientos" element={<MovimientosPage />} />
+        <Route path="/movimientos/:id" element={<MovimientoDetallePage />} />
         <Route path="/dependencias" element={<DependenciasList />} />
         <Route path="/efectivos" element={<EfectivosList />} />
         <Route path="/eventos" element={<EventosList />} />
@@ -64,6 +65,7 @@ export const AppRouter: React.FC = () => {
         <Route path="/moviles/:id/instalacion" element={<InstalacionMovilPage />} />
         <Route path="/modelos-equipo" element={<ModelosEquipoList />} />
 
+        <Route path="/contrasena" element={<CambiarContrasenaPage />} />
         <Route path="/unauthorized" element={<UnauthorizedView />} />
       </Route>
 

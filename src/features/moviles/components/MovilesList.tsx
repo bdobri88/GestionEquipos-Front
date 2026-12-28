@@ -5,6 +5,7 @@ import type { CatalogColumn, CatalogValues } from '../../../components/common/Ca
 import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
 import { modelosMovilService } from '../../modelosMovil/services/modelosMovilService';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
+import { OPERAN } from '../../../permisos';
 import { movilesService } from '../services/movilesService';
 import type { IMovil } from '../../../types/movil.types';
 import type { IMovilCreateDto } from '../../../types/movil.types';
@@ -77,6 +78,7 @@ export function MovilesList() {
   }
 
   return <CatalogPage<IMovil>
+    permisos={{ agregar: OPERAN, editar: OPERAN }}
     columns={COLUMNAS}
     title="Móviles" singular="móvil" tipoObservaciones="Movil" removalMode="deactivate"
     list={list} remove={movilesService.deactivate} activate={movilesService.activate} save={save}
