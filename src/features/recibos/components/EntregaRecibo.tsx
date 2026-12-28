@@ -10,6 +10,9 @@ import { accesoriosService } from '../../accesorios/accesoriosService';
 import type { Accesorio } from '../../accesorios/accesoriosService';
 import { avisoInstalacion, esInstalable, nombreAccesorio, textoInstalacion } from '../reciboRules';
 import { recibosService } from '../services/recibosService';
+import { CrearMovilRecibo } from './CrearMovilRecibo';
+
+const esEntero = (texto: string) => /^\d+$/.test(texto.trim()) && Number(texto) > 0 && Number(texto) <= 2147483647;
 
 interface Fila { instalacion: Instalacion | ''; ro: string; vehiculo: string }
 interface Linea { idAccesorio: number; nombre: string; cantidad: string; disponible: number }
@@ -21,6 +24,7 @@ export function EntregaRecibo({ recibo, editable, disabled, onSaved }: { recibo:
   const [filas, setFilas] = useState<Record<number, Fila>>({});
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [moviles, setMoviles] = useState<IMovil[]>([]);
+  const [creando, setCreando] = useState<number | null>(null); // equipo cuyo móvil se está creando
   const [catalogo, setCatalogo] = useState<Accesorio[]>([]);
   const [cargando, setCargando] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -34,25 +38,25 @@ export function EntregaRecibo({ recibo, editable, disabled, onSaved }: { recibo:
     const actual = ++version.current;
     setFilas(Object.fromEntries(recibo.equipos.map(e => [e.idEquipo, { instalacion: e.instalacion ?? '', ro: e.ro?.toString() ?? '', vehiculo: e.vehiculo ?? '' }])));
     setLineas(accesorios.map(a => ({ idAccesorio: a.idAccesorio, nombre: nombreAccesorio(a), cantidad: String(a.cantidad), disponible: a.cantidadDisponible })));
-    setError(''); setCargando(true);
+    setError(''); setCreando(null); setCargando(true);
     dialog.current?.showModal();
     void Promise.all([movilesService.list(), recibo.admiteAccesorios ? accesoriosService.list() : []]).then(([m, a]) => {
       if (actual !== version.current) return;
-      setMoviles(m.filter(x => x.activo)); setCatalogo(a.filter(x => x.activo));
+      setMoviles(m); setCatalogo(a.filter(x => x.activo));
     }).catch(err => { if (actual === version.current) setError('No se pudieron cargar los móviles y accesorios: ' + parseApiError(err).message); })
       .finally(() => { if (actual === version.current) setCargando(false); });
   }
   const cambiar = (id: number, cambio: Partial<Fila>) => setFilas(actual => ({ ...actual, [id]: { ...actual[id], ...cambio } }));
-  const registrado = (ro: string) => ro.trim() ? moviles.find(m => String(m.ro) === ro.trim()) : undefined;
+  const conRo = (ro: string) => esEntero(ro) ? moviles.find(m => m.ro === Number(ro)) : undefined;
 
   async function guardar(event: FormEvent) {
     event.preventDefault();
     if (busy || cargando) return;
-    const entero = (texto: string) => /^\d+$/.test(texto.trim()) && Number(texto) > 0 && Number(texto) <= 2147483647;
+    if (creando !== null) { setError('Terminá de crear el móvil o elegí «No crear» antes de guardar.'); return; }
     const equipos = recibo.equipos.filter(e => filas[e.idEquipo]?.instalacion);
-    const malRo = equipos.find(e => filas[e.idEquipo].instalacion === 'MOVIL' && filas[e.idEquipo].ro.trim() && !entero(filas[e.idEquipo].ro));
+    const malRo = equipos.find(e => filas[e.idEquipo].instalacion === 'MOVIL' && filas[e.idEquipo].ro.trim() && !esEntero(filas[e.idEquipo].ro));
     if (malRo) { setError(`El RO de ${malRo.serie ?? 'un equipo'} lleva solo dígitos.`); return; }
-    const malCantidad = lineas.find(l => !entero(l.cantidad));
+    const malCantidad = lineas.find(l => !esEntero(l.cantidad));
     if (malCantidad) { setError(`Indicá cuántas unidades de ${malCantidad.nombre} se entregan.`); return; }
     setBusy(true); setError('');
     try {
@@ -84,22 +88,28 @@ export function EntregaRecibo({ recibo, editable, disabled, onSaved }: { recibo:
         {recibo.equipos.map(e => {
           const fila = filas[e.idEquipo];
           if (!fila) return null;
-          const movil = registrado(fila.ro);
+          const existente = conRo(fila.ro);
+          const movil = existente?.activo ? existente : undefined;
           const aviso = avisoInstalacion(e.tipoInstalacion, fila.instalacion);
           const otra = movil && movil.idDependencia !== null && movil.idDependencia !== recibo.idDependenciaDestino;
           const serie = e.serie || 'equipo ' + e.idEquipo;
           return <fieldset key={e.idEquipo} className="recibo-entrega-equipo" disabled={busy || cargando}>
             <legend>{serie}{e.tipoInstalacion ? ` · ${e.tipoInstalacion}` : ''}</legend>
-            <label>¿Se instala?<select className="form-select" value={fila.instalacion} onChange={ev => { cambiar(e.idEquipo, { instalacion: ev.target.value as Fila['instalacion'] }); setError(''); }}>
+            <label>¿Se instala?<select className="form-select" value={fila.instalacion} onChange={ev => { if (creando === e.idEquipo) setCreando(null); cambiar(e.idEquipo, { instalacion: ev.target.value as Fila['instalacion'] }); setError(''); }}>
               <option value="">Sin indicar</option><option value="NO">No se instala</option>
               {esInstalable(e) && <><option value="MOVIL">En un móvil</option><option value="FIJA">Fijo en la dependencia</option></>}
             </select></label>
             {fila.instalacion === 'MOVIL' && <>
-              <label>RO del móvil (opcional)<input className="form-input" inputMode="numeric" autoComplete="off" maxLength={10} value={fila.ro} onChange={ev => cambiar(e.idEquipo, { ro: ev.target.value, ...(movil ? { vehiculo: '' } : {}) })} /></label>
+              <label>RO del móvil (opcional)<input className="form-input" inputMode="numeric" autoComplete="off" maxLength={10} value={fila.ro} onChange={ev => { if (creando === e.idEquipo) setCreando(null); cambiar(e.idEquipo, { ro: ev.target.value, ...(movil ? { vehiculo: '' } : {}) }); }} /></label>
               {movil
                 ? <p role="status">Móvil registrado: {[movil.marcaModelo, movil.modelo, movil.dominio && 'dominio ' + movil.dominio, movil.dependenciaNombre].filter(Boolean).join(' · ')}</p>
                 : <label>Marca y modelo del vehículo (opcional)<input className="form-input" autoComplete="off" maxLength={150} value={fila.vehiculo} onChange={ev => cambiar(e.idEquipo, { vehiculo: ev.target.value })} /></label>}
-              {!movil && !cargando && fila.ro.trim() && <p role="status">No hay un móvil registrado con ese RO: se guarda igual. Se registra desde <Link to="/moviles">Móviles</Link>.</p>}
+              {existente && !movil && <p className="alert alert-warning" role="status"><span>El móvil con ese RO está dado de baja. Podés guardarlo igual o reactivarlo desde <Link to="/moviles">Móviles</Link>.</span></p>}
+              {!existente && !cargando && esEntero(fila.ro) && (creando === e.idEquipo
+                ? <CrearMovilRecibo ro={Number(fila.ro)} idDependencia={recibo.idDependenciaDestino!} dependencia={recibo.dependenciaDestino || 'la dependencia de destino'} disabled={busy} onCancelar={() => setCreando(null)}
+                  onCreado={async () => { setMoviles(await movilesService.list()); setCreando(null); setError(''); }} />
+                : <div className="recibo-entrega-linea"><p role="status">No hay un móvil registrado con ese RO. Podés guardarlo igual o registrarlo ahora.</p>
+                  <button type="button" className="btn btn-secondary" disabled={creando !== null || !recibo.idDependenciaDestino} onClick={() => setCreando(e.idEquipo)}>Crear el móvil</button></div>)}
               {!fila.ro.trim() && !fila.vehiculo.trim() && <p>Si lo dejás vacío, en el recibo impreso queda el espacio para que lo complete el técnico.</p>}
               {otra && <p className="alert alert-warning" role="status">Ese móvil figura en {movil.dependenciaNombre || 'otra dependencia'}, no en {recibo.dependenciaDestino}.</p>}
             </>}
