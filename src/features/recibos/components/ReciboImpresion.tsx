@@ -5,7 +5,7 @@ import { CODIGO_TRANSFERENCIA, estadosRecibo, nombreAccesorio, textoAlias, texto
 export function ReciboImpresion({ recibo, entrega, recibe }: { recibo: ReciboDetalle; entrega: string; recibe: string }) {
   const conDatosDeRadio = recibo.equipos.some(e => e.usaDatosRadio !== false);
   return createPortal(<article className="recibo-impresion">
-    <header><p>Gestión de Equipos · Comunicaciones</p><h1>Recibo N.º {recibo.numeroRecibo}</h1><p><strong>Estado:</strong> {estadosRecibo[recibo.estado] || recibo.estado}</p>{recibo.estado === 'Anulado' ? <p><strong>Recibo anulado, sin validez.</strong></p> : recibo.estado !== 'Completado' && <p>Este recibo todavía no tiene movimientos aplicados.</p>}</header>
+    <header><p>Gestión de Equipos · Comunicaciones</p><h1>Recibo N.º {recibo.numeroRecibo}</h1>{recibo.centro && <p><strong>Emitido por:</strong> {recibo.centro}</p>}<p><strong>Estado:</strong> {estadosRecibo[recibo.estado] || recibo.estado}</p>{recibo.estado === 'Anulado' ? <p><strong>Recibo anulado, sin validez.</strong></p> : recibo.estado !== 'Completado' && <p>Este recibo todavía no tiene movimientos aplicados.</p>}</header>
     <dl>
       <div><dt>Tipo</dt><dd>{recibo.codigoTipoRecibo} · {recibo.tipoRecibo}</dd></div>
       <div><dt>Fecha de creación</dt><dd>{new Date(recibo.fechaCreacion).toLocaleString('es-AR')}</dd></div>

@@ -129,6 +129,7 @@ function Detalle({ id }: { id: number }) {
     {loading ? <p role="status">Cargando recibo…</p> : recibo && <>
       <div><span className={claseEstadoRecibo(recibo.estado)}>{estadosRecibo[recibo.estado] || recibo.estado}</span></div>
       <dl className="glass-card recibo-header">
+        {recibo.centro && <div><dt>Centro que lo emite</dt><dd>{recibo.centro}</dd></div>}
         <div><dt>Tipo</dt><dd>{recibo.codigoTipoRecibo} · {recibo.tipoRecibo}</dd></div>
         {recibo.numeroExterno?.trim() && <div><dt>Recibo manual</dt><dd>{recibo.numeroExterno.trim()}</dd></div>}
         {recibo.idEvento != null && <div><dt>Evento</dt><dd>{recibo.evento || 'Evento ID ' + recibo.idEvento}</dd></div>}

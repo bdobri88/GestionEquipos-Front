@@ -2,7 +2,9 @@ export type EstadoRecibo = 'Pendiente' | 'EnProceso' | 'Completado' | 'Anulado';
 export interface TipoRecibo { idTipoRecibo: number; codigo: string; descripcion: string }
 export interface FiltrosRecibos { estado?: EstadoRecibo; idTipoRecibo?: number; assetCargado?: boolean; pageNumber: number; pageSize: number }
 export interface ReciboLista {
-  idRecibo: number; numeroSistema: number; numeroRecibo: string; numeroExterno: string | null; estado: EstadoRecibo;
+  idRecibo: number; numeroSistema: number; numeroRecibo: string;
+  /** Centro que lo emitió: cada uno numera los suyos. */
+  idCentro: number | null; centro: string | null; esDeMiCentro: boolean; numeroExterno: string | null; estado: EstadoRecibo;
   codigoTipoRecibo: string; tipoRecibo: string; dependenciaOrigen: string | null;
   dependenciaDestino: string | null; fechaCreacion: string; cantidadEquipos: number; equiposConAsset: number;
   /** Unidades de accesorios que se entregan o se transfieren. */
@@ -60,7 +62,7 @@ export interface ReciboEquipo {
 }
 export interface ReciboDetalle {
   idRecibo: number;
-  numeroSistema: number; numeroRecibo: string;
+  numeroSistema: number; numeroRecibo: string; idCentro: number | null; centro: string | null;
   numeroExterno: string | null;
   estado: EstadoRecibo;
   idDocumento: number;
