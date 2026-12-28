@@ -103,7 +103,7 @@ export function EntregaRecibo({ recibo, editable, disabled, onSaved }: { recibo:
               <label>RO del móvil (opcional)<input className="form-input" inputMode="numeric" autoComplete="off" maxLength={10} value={fila.ro} onChange={ev => { if (creando === e.idEquipo) setCreando(null); cambiar(e.idEquipo, { ro: ev.target.value, ...(movil ? { vehiculo: '' } : {}) }); }} /></label>
               {movil
                 ? <p role="status">Móvil registrado: {[movil.marcaModelo, movil.modelo, movil.dominio && 'dominio ' + movil.dominio, movil.dependenciaNombre].filter(Boolean).join(' · ')}</p>
-                : <label>Marca y modelo del vehículo (opcional)<input className="form-input" autoComplete="off" maxLength={150} value={fila.vehiculo} onChange={ev => cambiar(e.idEquipo, { vehiculo: ev.target.value })} /></label>}
+                : creando !== e.idEquipo && <label>Marca y modelo del vehículo (opcional)<input className="form-input" autoComplete="off" maxLength={150} value={fila.vehiculo} onChange={ev => cambiar(e.idEquipo, { vehiculo: ev.target.value })} /></label>}
               {existente && !movil && <p className="alert alert-warning" role="status"><span>El móvil con ese RO está dado de baja. Podés guardarlo igual o reactivarlo desde <Link to="/moviles">Móviles</Link>.</span></p>}
               {!existente && !cargando && esEntero(fila.ro) && (creando === e.idEquipo
                 ? <CrearMovilRecibo ro={Number(fila.ro)} idDependencia={recibo.idDependenciaDestino!} dependencia={recibo.dependenciaDestino || 'la dependencia de destino'} disabled={busy} onCancelar={() => setCreando(null)}
