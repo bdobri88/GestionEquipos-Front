@@ -11,7 +11,8 @@ export function MovimientosPage() {
  const [search] = useSearchParams();
  const [consulta, setConsulta] = useState<FiltrosMovimientos>(() => {
   const idRecibo = Number(search.get('idRecibo'));
-  return { pageNumber: 1, pageSize: 20, ...(Number.isSafeInteger(idRecibo) && idRecibo > 0 ? { idRecibo } : {}) };
+  const idEquipo = Number(search.get('idEquipo'));
+  return { pageNumber: 1, pageSize: 20, ...(Number.isSafeInteger(idRecibo) && idRecibo > 0 ? { idRecibo } : {}), ...(Number.isSafeInteger(idEquipo) && idEquipo > 0 ? { idEquipo } : {}) };
  });
  const [result, setResult] = useState<{ consulta: FiltrosMovimientos; data?: PaginaMovimientos; error?: string }>();
  const [validation, setValidation] = useState('');
@@ -41,7 +42,7 @@ export function MovimientosPage() {
    if (desde && hasta && desde > hasta) { setValidation('La fecha hasta debe ser igual o posterior a la fecha desde.'); return; }
    setValidation(''); setConsulta({ pageNumber: 1, pageSize: consulta.pageSize,
     serie: String(values.get('serie') || '').trim() || undefined, codigoTipo: (tiposError ? String(values.get('tipo') || '') : tipo).trim() || undefined,
-    idRecibo: consulta.idRecibo,
+    idRecibo: consulta.idRecibo, idEquipo: consulta.idEquipo,
     fechaDesde: desde ? desde + 'T00:00:00' : undefined, fechaHasta: hasta ? hasta + 'T23:59:59.9999999' : undefined });
   }} onReset={() => { setValidation(''); setTipo(''); setConsulta({ pageNumber: 1, pageSize: consulta.pageSize }); }}>
    <label>Serie parcial<input className="form-input" name="serie" maxLength={50} /></label>
@@ -55,6 +56,7 @@ export function MovimientosPage() {
    <button className="btn btn-primary" type="submit">Buscar</button><button className="btn btn-secondary" type="reset">Limpiar filtros</button>
   </form>
   {consulta.idRecibo && <p>Movimientos del recibo seleccionado · <Link to={'/recibos/' + consulta.idRecibo}>Ver recibo</Link></p>}
+  {consulta.idEquipo && <p>Movimientos de un solo equipo{data?.items[0]?.serie ? `: ${data.items[0].serie}` : ''}. Para ver todos, limpiá los filtros.</p>}
   {validation && <p role="alert">{validation}</p>}
   {loading ? <p role="status">Cargando movimientos…</p> : result?.error ? <div className="alert alert-error" role="alert">{result.error} <button className="btn btn-secondary" onClick={() => setConsulta({ ...consulta })}>Reintentar</button></div> : data && <>
    <p role="status">{data.totalCount} movimientos encontrados</p>

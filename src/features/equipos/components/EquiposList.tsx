@@ -144,6 +144,6 @@ export function EquiposList() {
       <p><strong>Cargo:</strong> {item.cargo || 'Sin asignar'}</p>
       {variosCentros && <p><strong>Centro de despacho:</strong> {item.centro || 'Sin información'}</p>}
     </>}
-    extraActions={(item, reload) => <><Link className="btn btn-secondary" to={`/equipos/${item.idEquipo}/historial-moviles`}>Historial de móviles</Link> <ObservacionesButton tipoEntidad="Equipo" entidadId={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} />{hasRole('Admin') && <> <AccionesEquipoButton onRegistrado={() => void reload(true)} idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} /></>}</>}
+    extraActions={(item, reload) => <><Link className="btn btn-secondary" to={`/equipos/${item.idEquipo}/historial-moviles`}>Historial de móviles</Link> {hasRole('Admin') && <Link className="btn btn-secondary" to={`/movimientos?idEquipo=${item.idEquipo}`}>Movimientos</Link>} <ObservacionesButton tipoEntidad="Equipo" entidadId={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} />{hasRole('Admin') && <> <AccionesEquipoButton onRegistrado={() => void reload(true)} idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} /></>}</>}
   />;
 }

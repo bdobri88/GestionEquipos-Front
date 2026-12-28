@@ -95,3 +95,13 @@ test('stock: operaciones posibles, topes y datos obligatorios', () => {
  assert.match(revisar('ingresar', a, { ...datos, documento: '' }), /documento/);
  assert.equal(disponibleFinal('asignar', a, 3), 1); assert.equal(disponibleFinal('devolver', a, 1), 5); assert.equal(disponibleFinal('ingresar', a, 2), 6);
 });
+
+test('historial: textos, signos y límites del día', () => {
+  const historial = load('src/features/accesorios/historialAccesoriosService.ts', { '../../services/apiClient': { apiClient: {} }, '../../services/apiResponse': load('src/services/apiResponse.ts') });
+  assert.equal(historial.nombreOperacion({ codigoTipo: '09', tipoMovimiento: 'Descargo' }), 'Devolución al centro');
+  assert.equal(historial.nombreOperacion({ codigoTipo: '99', tipoMovimiento: 'Otro' }), 'Otro');
+  assert.deepEqual(['12', '03', '24', '99'].map(codigoTipo => historial.cambioDisponible({ codigoTipo, cantidad: 3 })), ['+3', '−3', '3', '3']);
+  assert.deepEqual({ ...historial.limitesDelDia('', '') }, {});
+  const { fechaDesde, fechaHasta } = historial.limitesDelDia('2026-12-28', '2026-12-28');
+  assert.equal(new Date(fechaHasta) - new Date(fechaDesde), 86399999);
+});

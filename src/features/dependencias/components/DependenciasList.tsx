@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { CatalogPage } from '../../../components/common/CatalogPage';
 import type { CatalogColumn, CatalogValues } from '../../../components/common/CatalogPage';
 import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
+import { AccesoriosDependenciaButton } from '../../accesorios/AccesoriosDependenciaButton';
 import { dependenciasService } from '../services/dependenciasService';
 import type { IDependencia, IDependenciaCreateDto } from '../../../types/dependencia.types';
 import type { ILocalidad } from '../../../types/localidad.types';
@@ -98,6 +99,6 @@ export function DependenciasList() {
       <p><strong>Superintendencia:</strong> {nombreDe(d.idSuperintendencia) || 'Sin dependencia superior'}</p>
       {(d.esCentroDespacho || d.idCentro !== undefined) && <p><strong>Centro de despacho:</strong> {d.esCentroDespacho ? 'Es un centro' : d.centro || 'Sin asignar'}</p>}
     </>}
-    extraActions={d => <ObservacionesButton tipoEntidad="Dependencia" entidadId={d.idDependencia} nombre={d.nombre} />}
+    extraActions={d => <><AccesoriosDependenciaButton idDependencia={d.idDependencia} nombre={d.nombre} /> <ObservacionesButton tipoEntidad="Dependencia" entidadId={d.idDependencia} nombre={d.nombre} /></>}
   />;
 }

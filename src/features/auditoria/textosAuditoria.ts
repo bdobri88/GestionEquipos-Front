@@ -8,6 +8,7 @@ const TABLAS: Record<string, string> = {
   cambios_alias: 'Cambios de alias',
   cargas_asset: 'Cargas de Asset',
   cargas_asset_pendiente: 'Cargas de Asset pendientes',
+  centros_dependencias: 'Dependencias de cada centro',
   dependencias: 'Dependencias',
   documentos: 'Documentos',
   efectivos: 'Personal policial',

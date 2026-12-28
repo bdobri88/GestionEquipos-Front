@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { CatalogPage } from '../../components/common/CatalogPage';
 import type { CatalogColumn } from '../../components/common/CatalogPage';
 import { useAuth } from '../../context/AuthContext';
@@ -102,7 +103,7 @@ export function AccesoriosList() {
  {centrosError && <p role="alert" className="alert alert-error">{centrosError}</p>}
 
  <CatalogPage<Accesorio> key={reloadKey} title="Accesorios" singular="accesorio" list={list}
-  headerActions={hasRole('Admin') && <TiposAccesorioAdmin onChanged={() => setReloadKey(value => value + 1)} />}
+  headerActions={hasRole('Admin') && <><Link className="btn btn-secondary" to="/accesorios/historial">Historial</Link><TiposAccesorioAdmin onChanged={() => setReloadKey(value => value + 1)} /></>}
   subtitle={nombreCentro ? 'Stock de ' + nombreCentro : eligeCentro ? 'Stock de todos los centros de despacho' : undefined}
   belowHeader={eligeCentro && <div className="glass-card catalog-filtros">
    <label className="catalog-busqueda-campo">Stock de<select className="form-select" value={centro} onChange={e => { setCentro(Number(e.target.value)); setQrtNotice(''); }}>
@@ -121,12 +122,15 @@ export function AccesoriosList() {
   details={a => <><p style={{ whiteSpace: 'pre-wrap' }}>{a.detalle || 'Sin detalle'}</p><dl><dt>Total</dt><dd>{a.cantidadTotal}</dd><dt>Operativa</dt><dd>{a.cantidadOperativa}</dd><dt>Disponible</dt><dd>{a.cantidadDisponible}</dd><dt>QRT</dt><dd>{a.cantidadQrt}</dd><dt>Sumariado</dt><dd>{a.cantidadSumariado}</dd><dt>Baja</dt><dd>{a.cantidadBaja}</dd></dl></>}
   extraActions={a => {
    const operaciones = operacionesPosibles(a);
-   if (!hasRole('Admin') || (!operaciones.length && a.cantidadQrt <= 0)) return null;
-   if (eligeCentro && !centro) return <p>Para mover stock o resolver QRT, elegí un centro en «Stock de».</p>;
+   if (!hasRole('Admin')) return null;
+   const historial = <Link className="btn btn-secondary" to={'/accesorios/historial?idAccesorio=' + a.idAccesorio}>Historial</Link>;
+   if (!operaciones.length && a.cantidadQrt <= 0) return historial;
+   if (eligeCentro && !centro) return <>{historial}<p>Para mover stock o resolver QRT, elegí un centro en «Stock de».</p></>;
    return <>
     {operaciones.map(operacion => <button key={operacion} className="btn btn-secondary" onClick={() => { setQrtNotice(''); setStock({ operacion, accesorio: a }); }}>{TITULOS[operacion]}</button>)}
     {otros.length > 0 && a.activo && a.cantidadDisponible > 0 && <button className="btn btn-secondary" onClick={() => { setQrtNotice(''); setEnvio(a); }}>Enviar a otro centro</button>}
     {a.cantidadQrt > 0 && <button className="btn btn-secondary" onClick={() => { setQrtTarget(a); setQrtCantidad('1'); setQrtDocumento(''); setQrtDestino('disponible'); setQrtError(''); setQrtNotice(''); }}>Resolver QRT</button>}
+    {historial}
    </>;
   }}
   save={async (values, target) => {

@@ -98,7 +98,7 @@ Las consultas están disponibles con sesión; las acciones de modificación se p
 - Resolución de QRT: reparación a disponible o baja definitiva, indicando cantidad y documento de respaldo.
 - Selector reutilizable de documentos existentes, con búsqueda y datos para distinguir recibos similares.
 
-El selector de documentos no constituye un ABM documental. No hay pantalla de creación o carga de archivos adjuntos. Tampoco están conectados todavía los ingresos generales de accesorios, asignaciones, devoluciones, existencias por dependencia ni su historial general.
+El selector de documentos no constituye un ABM documental. No hay pantalla de creación o carga de archivos adjuntos.
 
 ## 3. Qué falta, en orden de prioridad
 
@@ -120,12 +120,7 @@ También falta precisar el circuito de préstamos temporales a eventos y su per�
 
 Desde el detalle de un accesorio, un administrador puede **ingresar unidades**, **entregarlas a una dependencia** (permanente o temporal) y **devolverlas al centro**. Las tres piden un documento de respaldo, que también se puede cargar ahí mismo (`POST /api/Documentos`). La devolución ofrece sólo las dependencias que tienen unidades y cuántas están libres (`GET /api/Accesorios/{id}/dependencias`). Estos dos endpoints son nuevos: hay que instalar la API antes que la web. Quien ve todos los centros elige primero uno en «Stock de».
 
-Falta en pantalla:
-
-| Operación | Endpoint | Resultado esperado en pantalla |
-| --- | --- | --- |
-| Consultar por dependencia | `GET /api/Dependencias/{id}/accesorios` | Mostrar existencias de esa dependencia, incluso registros inactivos con cantidades. |
-| Consultar historial | `GET /api/MovimientosAccesorios` | Listado paginado con accesorio, cantidad, tipo, dependencia, documento, fecha y responsable. |
+En **Accesorios → Historial** (`GET /api/MovimientosAccesorios`) están todas las operaciones de stock, con filtros por accesorio, dependencia, operación y fecha. En **Dependencias**, el botón «Accesorios» muestra lo que tiene cada una (`GET /api/Dependencias/{id}/accesorios`).
 
 Las unidades instaladas se retiran mediante el circuito de instalaciones. Las solicitudes de stock confirmadas generan operaciones nuevas; ante una respuesta incierta, no se debe reenviar automáticamente el POST, porque el contrato de accesorios indica que todavía no hay claves de idempotencia.
 
@@ -135,7 +130,7 @@ Las unidades instaladas se retiran mediante el circuito de instalaciones. Las so
 - **Búsqueda por legajo:** la interfaz ya existe, pero descarga efectivos y filtra localmente. Para muchos efectivos debe consumir una búsqueda del servidor. El alta de usuarios todavía usa un desplegable de efectivos.
 - **ID lógico e historial:** el detalle del recibo aún no declara `identiLogico` en el DTO del back revisado. Se resuelve consultando el equipo actual. Definir si los recibos impresos deben conservar una fotografía histórica de esos datos.
 - **Instalaciones:** algunas filas de operaciones todavía muestran IDs de equipo, documento y responsable. Mejorar con serie/ID lógico, nombre y enlaces cuando el contrato lo permita.
-- **Filtros de movimientos:** el servicio declara filtro por equipo, pero no hay un acceso general desde la tarjeta del equipo a todos sus movimientos. El acceso existente es al historial de móviles. El filtro de tipo sigue siendo un código escrito a mano.
+- **Filtros de movimientos:** desde la tarjeta del equipo se llega a todos sus movimientos (`/movimientos?idEquipo=`).
 - **Asset:** el detalle permite consultarlo, no registrarlo ni listar cargas pendientes. Confirmar el contrato de escritura antes de conectar esa operación.
 - **Documentos:** decidir el alcance de la gestión independiente de documentos y adjuntos; actualmente solo se seleccionan existentes.
 - **Mantenimientos:** la ruta existe, pero muestra que el módulo no está integrado con la API.

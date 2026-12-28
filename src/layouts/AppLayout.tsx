@@ -154,9 +154,9 @@ export const AppLayout: React.FC = () => {
 
           <div className="pba-nav-right">
             <div className="pba-user-badge">
-              <span className="pba-user-name">{user?.nombre}</span>
+              <span className="pba-user-name" title={user?.nombre}>{user?.nombre}</span>
               <span className="pba-user-detalle">
-                {user?.jerarquia ? `${user.jerarquia} · ` : ''}Legajo {user?.legajo ?? user?.email}
+                <span className="pba-user-texto">{user?.jerarquia ? `${user.jerarquia} · ` : ''}Legajo {user?.legajo ?? user?.email}</span>
                 {user?.roles.map(r => <span key={r} className="pba-role-pill">{r}</span>)}
               </span>
             </div>

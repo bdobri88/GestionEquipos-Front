@@ -1,3 +1,4 @@
+import { HistorialAccesoriosPage } from '../features/accesorios/HistorialAccesoriosPage';
 import { AccesoriosList } from '../features/accesorios/AccesoriosList';
 import { MovimientosPage } from '../features/movimientos/MovimientosPage';
 import { MovimientoDetallePage } from '../features/movimientos/MovimientoDetallePage';
@@ -46,6 +47,7 @@ export const AppRouter: React.FC = () => {
         }
       >
         <Route path="/dashboard" element={<DashboardView />} />
+        <Route path="/accesorios/historial" element={<RoleRoute allowedRoles={['Admin']}><HistorialAccesoriosPage /></RoleRoute>} />
         <Route path="/accesorios" element={<AccesoriosList />} />
         <Route path="/equipos" element={<EquiposList />} />
         <Route path="/equipos/:id/historial-moviles" element={<HistorialEquipoMovilesPage />} />
