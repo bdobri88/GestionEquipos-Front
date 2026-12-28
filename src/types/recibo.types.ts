@@ -92,6 +92,8 @@ export interface ReciboDetalle {
   /** Qué puede hacer el usuario. En una transferencia, el origen modifica y el destino completa. La API anterior no los informa. */
   puedeModificar?: boolean;
   puedeCompletar?: boolean;
+  /** False si los equipos ya son de otro centro: el número lo carga ese. */
+  puedeCargarAsset?: boolean;
 }
 export interface EstadoOpcion { idEstado: number; codigo: string; descripcion: string }
 export interface OpcionesCompletadoEquipo {

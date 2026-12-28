@@ -47,7 +47,8 @@ export function AssetRecibo({ recibo, disabled, onSaved }: { recibo: ReciboDetal
 
   return <div className="glass-card recibo-block recibo-asset">
     <p>Asset: <span className={claseAsset(cargados, equipos.length)}>{textoAsset(cargados, equipos.length)}</span></p>
-    <button className="btn btn-primary" disabled={disabled} onClick={abrir}>{cargados === equipos.length ? 'Corregir Asset' : 'Cargar Asset'}</button>
+    {recibo.puedeCargarAsset === false ? <p>Lo carga el centro que ahora tiene los equipos.</p>
+      : <button className="btn btn-primary" disabled={disabled} onClick={abrir}>{cargados === equipos.length ? 'Corregir Asset' : 'Cargar Asset'}</button>}
     <dialog ref={dialog} className="catalog-dialog" aria-labelledby="asset-title" onCancel={e => { if (busy) e.preventDefault(); }} onClose={() => setAbierto(false)}>
       <form className="recibo-fields" onSubmit={guardar}>
         <h2 id="asset-title">Número de Asset del recibo N.º {recibo.numeroRecibo}</h2>
