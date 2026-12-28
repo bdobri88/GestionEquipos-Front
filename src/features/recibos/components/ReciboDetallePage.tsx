@@ -134,7 +134,7 @@ function Detalle({ id }: { id: number }) {
         <div><dt>Fecha de creación</dt><dd>{new Date(recibo.fechaCreacion).toLocaleString('es-AR')}</dd></div>
       </dl>
       {personError && <p role="status">{personError}</p>}
-      {recibo.otroCentroDestino && <p className="alert" role="status">{recibo.dependenciaDestino} depende de {recibo.otroCentroDestino}, que es otro centro de despacho. Lo habitual es entregarle por medio de su centro.</p>}
+      {recibo.otroCentroDestino && <p className="alert alert-warning" role="status">{recibo.dependenciaDestino} depende de {recibo.otroCentroDestino}, que es otro centro de despacho. Lo habitual es entregarle por medio de su centro.</p>}
       {editable && <form className="glass-card recibo-block recibo-inline" onSubmit={add}>
         <label>Agregar equipo por serie exacta o lectora<input ref={scanner} className="form-input" maxLength={50} required autoComplete="off" value={serie} disabled={busy} onChange={e => setSerie(e.target.value)} /></label>
         <button className="btn btn-primary" disabled={busy || !serie.trim()}>{busy ? 'Procesando…' : 'Agregar equipo'}</button>
