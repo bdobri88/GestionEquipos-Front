@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import type { ReciboDetalle } from '../../../types/recibo.types';
-import { estadosRecibo } from '../reciboRules';
+import { CODIGO_TRANSFERENCIA, estadosRecibo, nombreAccesorio } from '../reciboRules';
 
 export function ReciboImpresion({ recibo, entrega, recibe }: { recibo: ReciboDetalle; entrega: string; recibe: string }) {
   return createPortal(<article className="recibo-impresion">
@@ -14,8 +14,12 @@ export function ReciboImpresion({ recibo, entrega, recibe }: { recibo: ReciboDet
       <div><dt>Entrega</dt><dd>{entrega}</dd></div><div><dt>Recibe</dt><dd>{recibe}</dd></div>
     </dl>
     <h2>Equipos incluidos ({recibo.equipos.length})</h2>
-    <table><thead><tr><th>N.º</th><th>Serie</th><th>Marca</th><th>Modelo</th><th>Alias</th><th>ID lógico</th></tr></thead><tbody>{recibo.equipos.map((e, i) => <tr key={e.idEquipo}><td>{i + 1}</td><td>{e.serie || 'Sin serie'}</td><td>{e.marca || 'Sin información'}</td><td>{e.modelo || 'Sin información'}</td><td>{e.alias || 'Sin alias'}</td><td>{e.identiLogico ?? (e.datosNoDisponibles ? 'No disponible' : 'Sin asignar')}</td></tr>)}</tbody></table>
+    {recibo.equipos.length > 0 && <table><thead><tr><th>N.º</th><th>Serie</th><th>Marca</th><th>Modelo</th><th>Alias</th><th>ID lógico</th></tr></thead><tbody>{recibo.equipos.map((e, i) => <tr key={e.idEquipo}><td>{i + 1}</td><td>{e.serie || 'Sin serie'}</td><td>{e.marca || 'Sin información'}</td><td>{e.modelo || 'Sin información'}</td><td>{e.alias || 'Sin alias'}</td><td>{e.identiLogico ?? (e.datosNoDisponibles ? 'No disponible' : 'Sin asignar')}</td></tr>)}</tbody></table>}
     {!recibo.equipos.length && <p>Sin equipos incluidos.</p>}
+    {recibo.codigoTipoRecibo === CODIGO_TRANSFERENCIA && <>
+      <h2>Accesorios incluidos ({(recibo.accesorios ?? []).reduce((suma, a) => suma + a.cantidad, 0)})</h2>
+      {recibo.accesorios?.length ? <table><thead><tr><th>Cant.</th><th>Accesorio</th></tr></thead><tbody>{recibo.accesorios.map(a => <tr key={a.idAccesorio}><td>{a.cantidad}</td><td>{nombreAccesorio(a)}</td></tr>)}</tbody></table> : <p>Sin accesorios incluidos.</p>}
+    </>}
     <footer>ID del recibo: {recibo.idRecibo} · Documento: {recibo.idDocumento}</footer>
   </article>, document.body);
 }

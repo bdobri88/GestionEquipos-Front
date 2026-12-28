@@ -7,6 +7,8 @@ import { parseApiError } from '../../services/errorHandler';
 import { DocumentoSelector } from '../documentos/DocumentoSelector';
 import { accesoriosService } from './accesoriosService';
 import { StockAccesorioDialog } from './StockAccesorioDialog';
+import { TransferirAccesorioDialog } from './TransferirAccesorioDialog';
+import { dependenciasService } from '../dependencias/services/dependenciasService';
 import { TITULOS, operacionesPosibles } from './stockAccesorio';
 import type { OperacionStock } from './stockAccesorio';
 import { TiposAccesorioAdmin } from './TiposAccesorioAdmin';
@@ -47,7 +49,17 @@ export function AccesoriosList() {
    .catch(err => { if (activo) setCentrosError('No se pudieron cargar los centros de despacho: ' + parseApiError(err).message); });
   return () => { activo = false; };
  }, []);
+ // Todos los centros activos, para enviarles accesorios. Si falla, sólo no se ofrece el envío.
+ const [activos, setActivos] = useState<CentroStock[]>([]);
+ const [envio, setEnvio] = useState<Accesorio | null>(null);
+ useEffect(() => {
+  let activo = true;
+  dependenciasService.getDependencias().then(lista => { if (activo) setActivos(lista.filter(d => d.esCentroDespacho && d.activo !== false).map(d => ({ idCentro: d.idDependencia, nombre: d.nombre }))); }).catch(() => undefined);
+  return () => { activo = false; };
+ }, []);
  const eligeCentro = centros.length > 1;
+ const origen = centros.length === 1 ? centros[0] : centros.find(c => c.idCentro === centro);
+ const otros = origen ? activos.filter(c => c.idCentro !== origen.idCentro) : [];
  const nombreCentro = centros.length === 1 ? centros[0].nombre : centros.find(c => c.idCentro === centro)?.nombre;
  const [items, setItems] = useState<Accesorio[]>([]);
  const [ready, setReady] = useState(false);
@@ -113,6 +125,7 @@ export function AccesoriosList() {
    if (eligeCentro && !centro) return <p>Para mover stock o resolver QRT, elegí un centro en «Stock de».</p>;
    return <>
     {operaciones.map(operacion => <button key={operacion} className="btn btn-secondary" onClick={() => { setQrtNotice(''); setStock({ operacion, accesorio: a }); }}>{TITULOS[operacion]}</button>)}
+    {otros.length > 0 && a.activo && a.cantidadDisponible > 0 && <button className="btn btn-secondary" onClick={() => { setQrtNotice(''); setEnvio(a); }}>Enviar a otro centro</button>}
     {a.cantidadQrt > 0 && <button className="btn btn-secondary" onClick={() => { setQrtTarget(a); setQrtCantidad('1'); setQrtDocumento(''); setQrtDestino('disponible'); setQrtError(''); setQrtNotice(''); }}>Resolver QRT</button>}
    </>;
   }}
@@ -126,6 +139,7 @@ export function AccesoriosList() {
  />
  {stock && <StockAccesorioDialog {...stock} idCentro={centro || undefined} nombreCentro={nombreCentro} onClose={() => setStock(null)}
   onRegistrado={mensaje => { setStock(null); setQrtNotice(mensaje); setReloadKey(value => value + 1); }} />}
+ {envio && origen && <TransferirAccesorioDialog accesorio={envio} origen={origen} destinos={otros} onClose={() => setEnvio(null)} />}
  <dialog ref={qrtDialog} className="catalog-dialog" aria-labelledby="qrt-title" onClose={() => setQrtTarget(null)}>
  {qrtTarget && <>
   <h2 id="qrt-title">Resolver QRT · {qrtTarget.tipoDescripcion} {qrtTarget.marca} {qrtTarget.modelo}</h2>

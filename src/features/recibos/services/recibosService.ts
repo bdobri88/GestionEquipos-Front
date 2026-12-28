@@ -53,6 +53,10 @@ export const recibosService = {
   async removeEquipo(id: number, idEquipo: number): Promise<void> {
     unwrapResponse((await apiClient.delete(`${base}/${id}/equipos/${idEquipo}`)).data);
   },
+  /** Agrega el accesorio o cambia su cantidad; con 0, lo quita. */
+  async cambiarAccesorio(id: number, idAccesorio: number, cantidad: number): Promise<void> {
+    unwrapResponse((await apiClient.put(`${base}/${id}/accesorios/${idAccesorio}`, { cantidad })).data);
+  },
   async enProceso(id: number, idEfectivoEntrega: number): Promise<void> {
     if (!Number.isSafeInteger(idEfectivoEntrega) || idEfectivoEntrega <= 0) throw new Error('Seleccioná quién entrega.');
     unwrapResponse((await apiClient.post(`${base}/${id}/en-proceso`, { idEfectivoEntrega })).data);

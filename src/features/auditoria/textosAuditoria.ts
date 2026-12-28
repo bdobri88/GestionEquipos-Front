@@ -30,6 +30,7 @@ const TABLAS: Record<string, string> = {
   movimientos_movil: 'Movimientos de móviles',
   observaciones: 'Observaciones',
   plantillas_instalacion_componentes: 'Plantillas de instalación',
+  recibo_accesorios: 'Accesorios en recibos',
   recibo_equipos: 'Equipos en recibos',
   recibos: 'Recibos',
   tipos_accesorio: 'Tipos de accesorio',

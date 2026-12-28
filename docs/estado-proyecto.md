@@ -60,6 +60,7 @@ La pantalla Seguridad muestra información de la sesión y sus claims. No es una
 - Detalle e impresión con serie, marca, modelo, alias e ID lógico. Si faltan datos en el recibo, se consulta el equipo para completarlos; un error de esa consulta no oculta todo el recibo.
 - Impresión en cualquier estado, con aviso cuando todavía no hay movimientos aplicados. El recibo manual/número externo se imprime únicamente si tiene contenido.
 - Acceso al listado de movimientos filtrado por el recibo.
+- **Transferencia entre centros** (tipo 32), con equipos y accesorios. Se inicia desde la selección de equipos o con «Enviar a otro centro» en un accesorio. La prepara y entrega el centro de origen; el de destino la ve marcada «Para recibir» y confirma. Requiere la API con `20261228_transferencia_entre_centros.sql`; con un solo centro no aparece.
 
 **Integración pendiente:** el flujo de completar todavía envía solamente `idEfectivoRecibe`. No consulta `opciones-completado` ni permite elegir estados de destino por equipo. Por eso no debe considerarse terminado frente al contrato actual del back.
 

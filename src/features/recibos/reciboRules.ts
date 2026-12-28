@@ -1,4 +1,4 @@
-import type { CrearRecibo, EstadoRecibo, TiposDisponibles } from '../../types/recibo.types';
+import type { CrearRecibo, EstadoRecibo, ReciboAccesorio, ReciboDetalle, TiposDisponibles } from '../../types/recibo.types';
 import type { IDependencia } from '../../types/dependencia.types';
 
 export const estadosRecibo: Record<EstadoRecibo, string> = {
@@ -8,6 +8,19 @@ export const estadosRecibo: Record<EstadoRecibo, string> = {
 };
 export function puedeEditarRecibo(estado: string): boolean {
   return estado === 'Pendiente' || estado === 'EnProceso';
+}
+/** Transferencia entre centros de despacho: la prepara y entrega el origen, y la recibe el destino. */
+export const CODIGO_TRANSFERENCIA = '32';
+/** Qué puede hacer el usuario con el recibo. Si la API no lo informa, depende sólo del estado. */
+export function permisosRecibo(recibo: Pick<ReciboDetalle, 'estado' | 'puedeModificar' | 'puedeCompletar'>) {
+  const abierto = puedeEditarRecibo(recibo.estado);
+  return { modificar: abierto && recibo.puedeModificar !== false, completar: abierto && recibo.puedeCompletar !== false };
+}
+export const nombreAccesorio = (a: Pick<ReciboAccesorio, 'tipo' | 'marca' | 'modelo'>) => [a.tipo, a.marca, a.modelo].filter(Boolean).join(' ') || 'Accesorio';
+/** Por ejemplo «2 equipos y 5 accesorios». */
+export function contenidoRecibo(equipos: number, accesorios = 0): string {
+  const partes = [equipos || !accesorios ? `${equipos} ${equipos === 1 ? 'equipo' : 'equipos'}` : '', accesorios ? `${accesorios} ${accesorios === 1 ? 'accesorio' : 'accesorios'}` : ''];
+  return partes.filter(Boolean).join(' y ');
 }
 /** Préstamo temporal y cargo temporal: exigen evento. */
 export const CODIGOS_TEMPORALES = ['02', '04'];
@@ -48,6 +61,6 @@ export function validarRecibo(data: CrearRecibo): string | null {
   if ((data.numeroExterno?.length ?? 0) > 50) return 'El número externo no puede superar los 50 caracteres.';
   if (data.idEvento !== undefined && !positive(data.idEvento)) return 'Seleccioná un evento válido.';
   if (data.vigenciaDesde && data.vigenciaHasta && data.vigenciaHasta < data.vigenciaDesde) return 'El fin de la vigencia no puede ser anterior al inicio.';
-  if (!data.equiposIds.length || !data.equiposIds.every(positive) || new Set(data.equiposIds).size !== data.equiposIds.length) return 'Seleccioná al menos un equipo, sin duplicados.';
+  if ((!data.equiposIds.length && !data.accesorios?.length) || !data.equiposIds.every(positive) || new Set(data.equiposIds).size !== data.equiposIds.length) return 'Seleccioná al menos un equipo, sin duplicados.';
   return null;
 }

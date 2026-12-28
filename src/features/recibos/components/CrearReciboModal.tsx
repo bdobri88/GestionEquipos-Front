@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { recibosService } from '../services/recibosService';
-import { validarRecibo, esTipoTemporal, origenSugerido, motivoSinTipos } from '../reciboRules';
+import { validarRecibo, esTipoTemporal, CODIGO_TRANSFERENCIA, origenSugerido, motivoSinTipos } from '../reciboRules';
 import { eventosService } from '../../eventos/services/eventosService';
 import type { IEvento } from '../../../types/evento.types';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
@@ -40,6 +40,8 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
   const tipos = disponibles.tipos;
   const tipoElegido = tipos.find(t => String(t.idTipoRecibo) === tipo);
   const destinoFijo = tipoElegido?.idDestinoFijo ? String(tipoElegido.idDestinoFijo) : '';
+  const posibles = tipoElegido?.destinosPosibles;
+  const transferencia = tipoElegido?.codigo === CODIGO_TRANSFERENCIA;
   const activas = dependencias.filter(d => d.activo !== false);
   const temporal = esTipoTemporal(tipoElegido?.codigo);
   const eventoElegido = eventos.find(e => String(e.idEvento) === evento);
@@ -60,9 +62,10 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
   }, [retry, equipos]);
 
   function elegirTipo(valor: string) {
-    const fijo = tipos.find(t => String(t.idTipoRecibo) === valor)?.idDestinoFijo;
+    const nuevo = tipos.find(t => String(t.idTipoRecibo) === valor);
+    const fijo = nuevo?.idDestinoFijo;
     setTipo(valor);
-    if (!fijo) { if (destinoFijo) setDestino(''); return; }
+    if (!fijo) { if (destinoFijo || (nuevo?.destinosPosibles && !nuevo.destinosPosibles.includes(Number(destino)))) setDestino(''); return; }
     setDestino(String(fijo));
     if (!origen || origen === String(fijo)) setOrigen(origenSugerido(equipos, dependencias, String(fijo)));
   }
@@ -97,7 +100,7 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
       <fieldset disabled={busy || loading || !!loadError || !tipos.length} className="recibo-fields">
         <label>Tipo de recibo *<select className="form-select" required value={tipo} onChange={e => elegirTipo(e.target.value)}><option value="">Seleccionar…</option>{tipos.map(t => <option key={t.idTipoRecibo} value={t.idTipoRecibo}>{t.codigo} · {t.descripcion}</option>)}</select><small>Solo aparecen los que corresponden al estado de los equipos. El inicio de sumario no lleva recibo: se registra en Equipos, con «Acciones disponibles».</small></label>
         <label>Dependencia de origen *<SearchSelect required value={origen} onChange={setOrigen} disabled={!tipos.length} options={opcionesDependencia(activas)} /><small>Tiene que ser quien hoy tiene los equipos a cargo o en custodia.</small></label>
-        <label>Dependencia de destino *<SearchSelect required value={destino} disabled={!tipoElegido || !!destinoFijo} placeholder={tipoElegido ? undefined : 'Primero elegí el tipo de recibo'} onChange={setDestino} options={opcionesDependencia(activas.filter(d => destinoFijo ? String(d.idDependencia) === destinoFijo : String(d.idDependencia) !== origen))} />{destinoFijo && <small>Este tipo de recibo siempre va a esa dependencia.</small>}</label>
+        <label>Dependencia de destino *<SearchSelect required value={destino} disabled={!tipoElegido || !!destinoFijo} placeholder={tipoElegido ? undefined : 'Primero elegí el tipo de recibo'} onChange={setDestino} options={opcionesDependencia(activas.filter(d => destinoFijo ? String(d.idDependencia) === destinoFijo : String(d.idDependencia) !== origen && (!posibles || posibles.includes(d.idDependencia))))} />{transferencia ? <small>La recepción la confirma ese centro. Hasta entonces, los equipos siguen siendo del tuyo. Los accesorios se agregan después, en el recibo.</small> : destinoFijo && <small>Este tipo de recibo siempre va a esa dependencia.</small>}</label>
         {temporal && <>
           <label>Evento *<select className="form-select" required value={evento} onChange={e => setEvento(e.target.value)}><option value="">Seleccionar…</option>{eventos.map(e => <option key={e.idEvento} value={e.idEvento}>{e.descripcion}</option>)}</select></label>
           {!eventos.length && <p role="alert">No hay eventos activos. Cargá uno en Eventos antes de crear el recibo.</p>}

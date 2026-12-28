@@ -5,6 +5,10 @@ export interface ReciboLista {
   idRecibo: number; numeroSistema: number; numeroExterno: string | null; estado: EstadoRecibo;
   codigoTipoRecibo: string; tipoRecibo: string; dependenciaOrigen: string | null;
   dependenciaDestino: string | null; fechaCreacion: string; cantidadEquipos: number;
+  /** Unidades de accesorios; sólo en transferencias entre centros. */
+  cantidadAccesorios?: number;
+  /** Transferencia ya entregada que tiene que recibir el centro del usuario. */
+  paraRecibir?: boolean;
 }
 export interface PaginaRecibos { items: ReciboLista[]; totalCount: number; pageNumber: number; pageSize: number; totalPages: number }
 export interface CrearRecibo {
@@ -18,7 +22,10 @@ export interface CrearRecibo {
   idEvento?: number;
   vigenciaDesde?: string;
   vigenciaHasta?: string;
+  /** Sólo en transferencias entre centros (32), que pueden no llevar equipos. */
+  accesorios?: { idAccesorio: number; cantidad: number }[];
 }
+export interface ReciboAccesorio { idAccesorio: number; tipo: string | null; marca: string | null; modelo: string | null; cantidad: number }
 export interface ReciboEquipo {
   idEquipo: number;
   identiLogico?: number | null;
@@ -55,6 +62,10 @@ export interface ReciboDetalle {
   vigenciaDesde?: string | null;
   vigenciaHasta?: string | null;
   equipos: ReciboEquipo[];
+  accesorios?: ReciboAccesorio[];
+  /** Qué puede hacer el usuario. En una transferencia, el origen modifica y el destino completa. La API anterior no los informa. */
+  puedeModificar?: boolean;
+  puedeCompletar?: boolean;
 }
 export interface EstadoOpcion { idEstado: number; codigo: string; descripcion: string }
 export interface OpcionesCompletadoEquipo {
@@ -63,7 +74,7 @@ export interface OpcionesCompletadoEquipo {
 }
 export interface EstadoDestinoEquipo { idEquipo: number; idEstadoDestino: number }
 /** Tipos que sirven para los equipos elegidos. `idDestinoFijo` viene cuando hay un solo destino posible. */
-export interface TipoDisponible extends TipoRecibo { idDestinoFijo: number | null }
+export interface TipoDisponible extends TipoRecibo { idDestinoFijo: number | null; /** Si está, el destino se elige sólo entre estas dependencias. */ destinosPosibles?: number[] | null }
 export interface TiposDisponibles {
   tipos: TipoDisponible[];
   equipos: { idEquipo: number; serie: string | null; estado: string; tipos: string[] }[];

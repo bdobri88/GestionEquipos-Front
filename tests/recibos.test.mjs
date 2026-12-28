@@ -37,7 +37,7 @@ for (const [name, patch] of [
 function serviceFixture(responder) {
   const calls = [];
   let response = { success: true, data: 17 };
-  const apiClient = Object.fromEntries(['get', 'post', 'delete'].map(method => [method, async (...args) => { calls.push([method, ...args]); return { data: responder ? responder(method, ...args) : response }; }]));
+  const apiClient = Object.fromEntries(['get', 'post', 'put', 'delete'].map(method => [method, async (...args) => { calls.push([method, ...args]); return { data: responder ? responder(method, ...args) : response }; }]));
   const { unwrapResponse } = load('src/services/apiResponse.ts');
   const { recibosService } = load('src/features/recibos/services/recibosService.ts', {
     '../../../services/apiClient': { apiClient }, '../../../services/apiResponse': { unwrapResponse },
@@ -160,4 +160,19 @@ test('pide los tipos disponibles para los equipos elegidos', async () => {
   const { service, calls } = serviceFixture();
   await service.tiposDisponibles([101, 102]);
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['post', '/recibos/tipos-disponibles', { equiposIds: [101, 102] }]]);
+});
+
+test('transferencia entre centros: accesorios, permisos y contenido', async () => {
+  assert.equal(rules.validarRecibo({ ...valid, equiposIds: [], accesorios: [{ idAccesorio: 1, cantidad: 2 }] }), null);
+  assert.match(rules.validarRecibo({ ...valid, equiposIds: [], accesorios: [] }), /al menos un equipo/);
+  const permisos = r => ({ ...rules.permisosRecibo(r) });
+  assert.deepEqual(permisos({ estado: 'EnProceso' }), { modificar: true, completar: true }); // API anterior
+  assert.deepEqual(permisos({ estado: 'EnProceso', puedeModificar: true, puedeCompletar: false }), { modificar: true, completar: false });
+  assert.deepEqual(permisos({ estado: 'EnProceso', puedeModificar: false, puedeCompletar: true }), { modificar: false, completar: true });
+  assert.deepEqual(permisos({ estado: 'Completado', puedeModificar: true, puedeCompletar: true }), { modificar: false, completar: false });
+  assert.equal(rules.contenidoRecibo(1), '1 equipo'); assert.equal(rules.contenidoRecibo(0), '0 equipos');
+  assert.equal(rules.contenidoRecibo(0, 1), '1 accesorio'); assert.equal(rules.contenidoRecibo(2, 5), '2 equipos y 5 accesorios');
+  const { service, calls } = serviceFixture();
+  await service.cambiarAccesorio(17, 3, 4);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['put', '/recibos/17/accesorios/3', { cantidad: 4 }]]);
 });
