@@ -34,3 +34,18 @@
 .recibo-asset { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .recibo-asset > p { margin: 0; }
 .recibo-fields .recibo-asset-opcion { display: flex; align-items: center; gap: .5rem; }
+.recibo-entrega { display: grid; gap: 1rem; }
+.recibo-entrega > h2, .recibo-entrega > p, .recibo-entrega > ul { margin: 0; }
+.recibo-entrega > ul { padding-left: 1.2rem; }
+.recibo-entrega li { overflow-wrap: anywhere; }
+.recibo-entrega-equipo { min-width: 0; margin: 0; padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; border: 1px solid var(--border-subtle); border-radius: .5rem; }
+.recibo-entrega-equipo legend { padding: 0 .35rem; font-weight: 600; overflow-wrap: anywhere; }
+.recibo-entrega-equipo p { margin: 0; }
+.recibo-entrega-linea { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.recibo-entrega-linea label { flex: 1; min-width: 180px; }
+.recibo-entrega-linea p { flex-basis: 100%; }
+@media print {
+  .recibo-impresion .recibo-a-mano { display: inline-block; min-width: 80mm; border-bottom: 1px solid #333; height: 18pt; }
+  .recibo-impresion .recibo-instalacion th:first-child { width: 28%; }
+  .recibo-impresion .recibo-accesorios th:first-child { width: 80%; }
+}

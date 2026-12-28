@@ -15,4 +15,8 @@ export const documentosService = {
   async buscar(texto: string): Promise<DocumentoOpcion[]> {
     return unwrapResponse<DocumentoOpcion[]>((await apiClient.get('/Documentos', { params: { texto } })).data);
   },
+  /** Carga un remito, nota o acta. `fecha` como AAAA-MM-DD. */
+  async crear(titulo: string, fecha: string): Promise<number> {
+    return unwrapResponse<number>((await apiClient.post('/Documentos', { titulo: titulo.trim(), ...(fecha ? { fecha } : {}) })).data);
+  },
 };

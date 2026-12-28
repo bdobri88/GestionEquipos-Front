@@ -1,0 +1,4 @@
+.stock-form { display: grid; gap: 1rem; margin-top: 1rem; }
+.stock-form > * { min-width: 0; }
+.stock-form > label { display: grid; gap: .35rem; }
+.stock-form .catalog-actions { margin-top: .25rem; }

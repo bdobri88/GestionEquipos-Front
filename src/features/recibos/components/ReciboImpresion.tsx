@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import type { ReciboDetalle } from '../../../types/recibo.types';
-import { estadosRecibo } from '../reciboRules';
+import { estadosRecibo, nombreAccesorio, textoInstalacion } from '../reciboRules';
 
 export function ReciboImpresion({ recibo, entrega, recibe }: { recibo: ReciboDetalle; entrega: string; recibe: string }) {
   return createPortal(<article className="recibo-impresion">
@@ -16,6 +16,16 @@ export function ReciboImpresion({ recibo, entrega, recibe }: { recibo: ReciboDet
     <h2>Equipos incluidos ({recibo.equipos.length})</h2>
     <table><thead><tr><th>N.º</th><th>Serie</th><th>Marca</th><th>Modelo</th><th>Alias</th><th>ID lógico</th></tr></thead><tbody>{recibo.equipos.map((e, i) => <tr key={e.idEquipo}><td>{i + 1}</td><td>{e.serie || 'Sin serie'}</td><td>{e.marca || 'Sin información'}</td><td>{e.modelo || 'Sin información'}</td><td>{e.alias || 'Sin alias'}</td><td>{e.identiLogico ?? (e.datosNoDisponibles ? 'No disponible' : 'Sin asignar')}</td></tr>)}</tbody></table>
     {!recibo.equipos.length && <p>Sin equipos incluidos.</p>}
+    {recibo.equipos.some(e => e.instalacion) && <>
+      <h2>Instalación</h2>
+      <table className="recibo-instalacion"><thead><tr><th>Equipo</th><th>Dónde se instala</th></tr></thead><tbody>{recibo.equipos.filter(e => e.instalacion).map(e => <tr key={e.idEquipo}><td>{e.serie || 'Sin serie'}</td><td>{e.instalacion === 'MOVIL'
+        ? <>En un móvil<br />RO: {e.ro ?? <span className="recibo-a-mano" />}<br />Vehículo: {e.vehiculo || <span className="recibo-a-mano" />}</>
+        : textoInstalacion(e)}</td></tr>)}</tbody></table>
+    </>}
+    {!!recibo.accesorios?.length && <>
+      <h2>Accesorios que se entregan</h2>
+      <table className="recibo-accesorios"><thead><tr><th>Accesorio</th><th>Cantidad</th></tr></thead><tbody>{recibo.accesorios.map(a => <tr key={a.idAccesorio}><td>{nombreAccesorio(a)}</td><td>{a.cantidad}</td></tr>)}</tbody></table>
+    </>}
     <footer>ID del recibo: {recibo.idRecibo} · Documento: {recibo.idDocumento}</footer>
   </article>, document.body);
 }

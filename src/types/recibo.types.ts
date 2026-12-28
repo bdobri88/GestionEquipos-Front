@@ -19,6 +19,14 @@ export interface CrearRecibo {
   vigenciaDesde?: string;
   vigenciaHasta?: string;
 }
+export type Instalacion = 'MOVIL' | 'FIJA' | 'NO';
+export interface ReciboAccesorio {
+  idAccesorio: number; tipo: string | null; marca: string | null; modelo: string | null; cantidad: number; cantidadDisponible: number;
+}
+export interface DatosEntrega {
+  equipos: { idEquipo: number; instalacion: Instalacion; ro: number | null; vehiculo: string | null }[];
+  accesorios: { idAccesorio: number; cantidad: number }[];
+}
 export interface ReciboEquipo {
   idEquipo: number;
   identiLogico?: number | null;
@@ -32,6 +40,13 @@ export interface ReciboEquipo {
   descripcionMovimiento: string | null;
   fechaMovimiento: string | null;
   numeroAsset?: number | null;
+  tipoInstalacion?: string | null;
+  /** Vacío: no se indicó si se instala. */
+  instalacion?: Instalacion | null;
+  /** Móvil registrado con ese RO, si existe. */
+  idMovil?: number | null;
+  ro?: number | null;
+  vehiculo?: string | null;
 }
 export interface ReciboDetalle {
   idRecibo: number;
@@ -55,7 +70,11 @@ export interface ReciboDetalle {
   evento?: string | null;
   vigenciaDesde?: string | null;
   vigenciaHasta?: string | null;
+  /** Solo los cargos llevan instalación; los accesorios, además, tienen que salir del centro. */
+  admiteInstalacion?: boolean;
+  admiteAccesorios?: boolean;
   equipos: ReciboEquipo[];
+  accesorios?: ReciboAccesorio[];
 }
 export interface EstadoOpcion { idEstado: number; codigo: string; descripcion: string }
 export interface OpcionesCompletadoEquipo {

@@ -5,6 +5,7 @@ export interface Accesorio {
  cantidadTotal: number; cantidadOperativa: number; cantidadDisponible: number; cantidadQrt: number; cantidadSumariado: number; cantidadBaja: number;
 }
 export interface TipoAccesorio { idTipoAccesorio: number; descripcion: string; activo?: boolean }
+export interface DependenciaAccesorio { idDependencia: number; nombre: string; cantidadOperativa: number; cantidadLibre: number }
 export interface AccesorioDatos { tipo: number; marca: string; modelo: string; detalle: string }
 // Seleccionar explícitamente los campos del catálogo: nunca enviar cantidades ni activo.
 function payload(data: AccesorioDatos) {
@@ -22,6 +23,17 @@ export const accesoriosService = {
  async create(data: AccesorioDatos) { return unwrapResponse<number>((await apiClient.post('/accesorios', payload(data))).data); },
  async update(id: number, data: AccesorioDatos) { unwrapResponse((await apiClient.put('/accesorios/' + id, payload(data))).data); },
  async deactivate(id: number) { unwrapResponse((await apiClient.delete('/accesorios/' + id)).data); },
+ /** Dependencias con unidades en uso. */
+ async dependencias(id: number) { return unwrapResponse<DependenciaAccesorio[]>((await apiClient.get(`/accesorios/${id}/dependencias`)).data); },
+ async ingresar(id: number, cantidad: number, idDocumento: number) {
+  return unwrapResponse<number>((await apiClient.post(`/accesorios/${id}/ingresos`, { cantidad, idDocumento })).data);
+ },
+ async asignar(id: number, idDependencia: number, cantidad: number, idDocumento: number, temporal: boolean) {
+  return unwrapResponse<number>((await apiClient.post(`/dependencias/${idDependencia}/accesorios/asignaciones`, { idAccesorio: id, cantidad, idDocumento, codigoTipoMovimiento: temporal ? '04' : '03' })).data);
+ },
+ async devolver(id: number, idDependencia: number, cantidad: number, idDocumento: number) {
+  return unwrapResponse<number>((await apiClient.post(`/dependencias/${idDependencia}/accesorios/devoluciones`, { idAccesorio: id, cantidad, idDocumento })).data);
+ },
  async resolverQrt(id: number, destino: 'disponible' | 'baja', cantidad: number, idDocumento: number) {
   return unwrapResponse<number>((await apiClient.post(`/accesorios/${id}/qrt/resoluciones`, { destino, cantidad, idDocumento })).data);
  }

@@ -13,6 +13,7 @@ import '../../../components/common/CatalogPage.css';
 import './Recibos.css';
 import { ReciboImpresion } from './ReciboImpresion';
 import { AssetRecibo } from './AssetRecibo';
+import { EntregaRecibo } from './EntregaRecibo';
 import { EfectivoPorLegajo } from '../../efectivos/components/EfectivoPorLegajo';
 
 export function ReciboDetallePage() {
@@ -139,6 +140,7 @@ function Detalle({ id }: { id: number }) {
         <button className="btn btn-primary" disabled={busy || !serie.trim()}>{busy ? 'Procesando…' : 'Agregar equipo'}</button>
       </form>}
       {completado && recibo.equipos.length > 0 && <AssetRecibo recibo={recibo} disabled={busy || loading} onSaved={() => { setNotice('Número de Asset guardado.'); setError(''); void refreshAfterAction(); }} />}
+      <EntregaRecibo recibo={recibo} editable={editable} disabled={busy || loading} onSaved={() => { setNotice('Instalación y accesorios guardados.'); setError(''); void refreshAfterAction(); }} />
       <Link className="btn btn-secondary" to={"/movimientos?idRecibo=" + id}>Ver movimientos del recibo</Link>
       <div className="glass-card recibo-block"><h2>{recibo.equipos.length} {recibo.equipos.length === 1 ? 'equipo' : 'equipos'}</h2>{recibo.equipos.some(e => e.datosNoDisponibles) && <p role="alert">No se pudieron consultar algunos datos de los equipos. Actualizá el detalle para reintentar.</p>}<div className="recibo-table" tabIndex={0} role="region" aria-label="Equipos del recibo"><table><thead><tr><th>Serie</th><th>Marca</th><th>Modelo</th><th>Alias</th><th>ID lógico</th>{completado && <th>Asset</th>}{editable && <th>Acción</th>}</tr></thead><tbody>{recibo.equipos.map(e => <tr key={e.idEquipo}><td>{e.serie || 'Sin serie'}</td><td>{e.marca || 'Sin información'}</td><td>{e.modelo || 'Sin información'}</td><td>{e.alias || 'Sin alias'}</td><td>{e.identiLogico ?? (e.datosNoDisponibles ? 'No disponible' : 'Sin asignar')}</td>{completado && <td>{e.numeroAsset ?? 'Pendiente'}</td>}{editable && <td><button className="btn btn-danger" disabled={busy} onClick={() => confirm({ type: 'quitar', equipo: e })}>Quitar del recibo</button></td>}</tr>)}</tbody></table></div>{!recibo.equipos.length && <p>Agregá al menos un equipo para completar el recibo.</p>}</div>
       {editable ? <div className="catalog-actions">
@@ -149,7 +151,7 @@ function Detalle({ id }: { id: number }) {
     </>}
     <dialog ref={dialog} className="catalog-dialog" aria-labelledby="recibo-confirm-title" onCancel={e => { if (busy) e.preventDefault(); }}>
       <h2 id="recibo-confirm-title">{accion?.type === 'completar' ? 'Completar recibo' : accion?.type === 'proceso' ? 'Pasar a En proceso' : accion?.type === 'anular' ? 'Anular recibo' : 'Quitar equipo'}</h2>
-      {accion?.type === 'completar' ? <p>Vas a completar el recibo N.º {recibo?.numeroRecibo}, de tipo {recibo?.tipoRecibo}, con {recibo?.equipos.length} equipos y destino {recibo?.dependenciaDestino}. Se generarán movimientos y se aplicarán los cambios de cargo y/o custodia que correspondan. Después no podrá editarse.</p> : accion?.type === 'proceso' ? <p>El recibo quedará En proceso. Podrás seguir modificando sus equipos; todavía no se aplicarán movimientos.</p> : accion?.type === 'anular' ? <p>El recibo N.º {recibo?.numeroRecibo} quedará guardado como Anulado, con su número, y no se podrá modificar. Sus equipos no se mueven y se pueden usar en otro recibo.</p> : <p>¿Querés quitar «{accion?.type === 'quitar' ? accion.equipo.serie || accion.equipo.idEquipo : ''}» del recibo? El equipo seguirá registrado en el inventario.</p>}
+      {accion?.type === 'completar' ? <p>Vas a completar el recibo N.º {recibo?.numeroRecibo}, de tipo {recibo?.tipoRecibo}, con {recibo?.equipos.length} equipos y destino {recibo?.dependenciaDestino}. Se generarán movimientos y se aplicarán los cambios de cargo y/o custodia que correspondan. {!!recibo?.accesorios?.length && 'Los accesorios se descontarán del centro de despacho. '}Después no podrá editarse.</p> : accion?.type === 'proceso' ? <p>El recibo quedará En proceso. Podrás seguir modificando sus equipos; todavía no se aplicarán movimientos.</p> : accion?.type === 'anular' ? <p>El recibo N.º {recibo?.numeroRecibo} quedará guardado como Anulado, con su número, y no se podrá modificar. Sus equipos no se mueven y se pueden usar en otro recibo.</p> : <p>¿Querés quitar «{accion?.type === 'quitar' ? accion.equipo.serie || accion.equipo.idEquipo : ''}» del recibo? El equipo seguirá registrado en el inventario.</p>}
       {accion?.type === 'completar' && <>
         {opcionesLoading && <p role="status">Consultando destinos de los equipos…</p>}
         {opcionesError && <p className="alert alert-error" role="alert">{opcionesError}</p>}

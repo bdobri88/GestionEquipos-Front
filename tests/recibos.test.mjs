@@ -179,3 +179,16 @@ test('el número de Asset lleva solo dígitos', () => {
   for (const malo of ['', '0', '-1', '1.5', '1e5', 'A12', '12-3', '9007199254740992']) assert.equal(rules.numeroAssetValido(malo), false, malo);
   for (const bueno of ['1', '9007199254740991']) assert.equal(rules.numeroAssetValido(bueno), true, bueno);
 });
+
+test('el recibo dice si el equipo se instala, dónde, y avisa si no coincide con su tipo', () => {
+  assert.equal(rules.textoInstalacion({ instalacion: 'MOVIL', ro: 100, vehiculo: 'Ford Ranger' }), 'En un móvil · RO 100 · Ford Ranger');
+  assert.equal(rules.textoInstalacion({ instalacion: 'MOVIL', ro: null, vehiculo: null }), 'En un móvil');
+  assert.equal(rules.textoInstalacion({ instalacion: 'NO' }), 'No se instala');
+  assert.equal(rules.textoInstalacion({}), '');
+  assert.match(rules.avisoInstalacion('Móvil', 'FIJA'), /fuente de alimentación/);
+  assert.match(rules.avisoInstalacion('Fija', 'MOVIL'), /equipo fijo/);
+  for (const [tipo, donde] of [['Móvil', 'MOVIL'], ['Fija', 'FIJA'], ['Móvil', 'NO'], [null, 'FIJA']]) assert.equal(rules.avisoInstalacion(tipo, donde), null);
+  assert.equal(rules.esInstalable({ tipoInstalacion: 'Portatil' }), false);
+  assert.equal(rules.esInstalable({ tipoInstalacion: null }), true);
+  assert.equal(rules.nombreAccesorio({ tipo: 'ANTENA', marca: null, modelo: 'X' }), 'ANTENA X');
+});

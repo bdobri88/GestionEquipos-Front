@@ -2,7 +2,7 @@ import { apiClient } from '../../../services/apiClient';
 import { unwrapResponse } from '../../../services/apiResponse';
 import { API_CONFIG } from '../../../config/api.config';
 import type { IEquipo } from '../../../types/equipo.types';
-import type { CrearRecibo, ReciboDetalle, TipoRecibo, TiposDisponibles, FiltrosRecibos, PaginaRecibos, OpcionesCompletadoEquipo, EstadoDestinoEquipo } from '../../../types/recibo.types';
+import type { CrearRecibo, ReciboDetalle, TipoRecibo, TiposDisponibles, FiltrosRecibos, PaginaRecibos, OpcionesCompletadoEquipo, EstadoDestinoEquipo, DatosEntrega } from '../../../types/recibo.types';
 
 const TIPOS_RECIBO_OCULTOS = ['07', '08'];
 const base = API_CONFIG.ENDPOINTS.RECIBOS.BASE;
@@ -59,6 +59,9 @@ export const recibosService = {
   },
   async anular(id: number): Promise<void> {
     unwrapResponse((await apiClient.post(`${base}/${id}/anular`)).data);
+  },
+  async cargarEntrega(id: number, datos: DatosEntrega): Promise<void> {
+    unwrapResponse((await apiClient.put(`${base}/${id}/entrega`, datos)).data);
   },
   async cargarAsset(id: number, equipos: { idEquipo: number; numeroAsset: number | null }[]): Promise<void> {
     unwrapResponse((await apiClient.put(`${base}/${id}/asset`, { equipos })).data);
