@@ -12,6 +12,7 @@ import type { DatosFicha, Reparacion, Resultado } from './reparacionesService';
 import '../../components/common/CatalogPage.css';
 import '../recibos/components/Recibos.css';
 import './Reparaciones.css';
+import { DocumentosTecnicosButton } from '../documentosTecnicos/DocumentosTecnicosButton';
 import { OPERAN, REPARAN } from '../../permisos';
 
 const fecha = (valor: string | null) => valor ? new Date(valor).toLocaleString('es-AR') : 'Sin fecha';
@@ -81,7 +82,7 @@ export function FichaReparacionPage() {
 
   return <section className="recibos-page">
     <PageHeader title={`Ficha de reparación ${ficha.idReparacion}`} subtitle={[ficha.serie, ficha.modelo].filter(Boolean).join(' · ')}
-      actions={<><Link className="btn btn-secondary" to="/reparaciones">Volver</Link><button className="btn btn-secondary" disabled={cambio} title={cambio ? 'Guardá los cambios antes de imprimir' : undefined} onClick={() => window.print()}>Imprimir</button></>} />
+      actions={<><Link className="btn btn-secondary" to="/reparaciones">Volver</Link>{ficha.idModelo && <DocumentosTecnicosButton idModelo={ficha.idModelo} modelo={ficha.modelo ?? 'Modelo'} />}<button className="btn btn-secondary" disabled={cambio} title={cambio ? 'Guardá los cambios antes de imprimir' : undefined} onClick={() => window.print()}>Imprimir</button></>} />
     {aviso && <p role="status">{aviso}</p>}
     <dl className="glass-card recibo-header">
       <div><dt>Situación</dt><dd><span className={'badge ' + (ficha.resultado === 'REPARADO' ? 'badge-operativo' : ficha.resultado === 'SIN_REPARACION' ? 'badge-fueraservicio' : ficha.resultado ? 'badge-neutro' : 'badge-revision')}>{nombreResultado(ficha.resultado)}</span></dd></div>

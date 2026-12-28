@@ -4,7 +4,7 @@ import { unwrapResponse } from '../../services/apiResponse';
 export type Resultado = 'REPARADO' | 'SIN_REPARACION' | 'DERIVADO';
 export interface Repuesto { descripcion: string; cantidad: number }
 export interface Reparacion {
-  idReparacion: number; idEquipo: number; serie: string | null; modelo: string | null; estadoEquipo: string | null; centro: string | null;
+  idReparacion: number; idEquipo: number; /** Falta con una API anterior. */ idModelo?: number; serie: string | null; modelo: string | null; estadoEquipo: string | null; centro: string | null;
   codigoIngreso: string; taller: string;
   /** null si ya estaba en reparación al cargar el sistema. */
   fechaIngreso: string | null;

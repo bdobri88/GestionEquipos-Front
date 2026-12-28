@@ -15,6 +15,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { INSTALAN, OPERAN, VEN_RECIBOS } from '../../../permisos';
 import { AccionesEquipoButton } from '../../movimientos/AccionesEquipoButton';
 import { claseEstadoEquipo } from '../estadoEquipo';
+import { DocumentosTecnicosButton } from '../../documentosTecnicos/DocumentosTecnicosButton';
 import { ResponsableEquipoButton } from '../../responsables/ResponsableButton';
 import { categoriasDeModelos } from '../../categoriasBien/categoriasBienService';
 import { accesoriosService } from '../../accesorios/accesoriosService';
@@ -167,6 +168,6 @@ export function EquiposList() {
       {item.llevaResponsable && <p><strong>Responsable:</strong> {item.responsable || 'Sin asignar'}</p>}
       {variosCentros && <p><strong>Centro de despacho:</strong> {item.centro || 'Sin información'}</p>}
     </>}
-    extraActions={(item, reload) => <>{item.llevaResponsable && <><ResponsableEquipoButton idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} admiteCambio={item.activo} onCambio={() => void reload(true)} /> </>}<Link className="btn btn-secondary" to={`/equipos/${item.idEquipo}/historial-moviles`}>Historial de móviles</Link> <Link className="btn btn-secondary" to={`/reparaciones?idEquipo=${item.idEquipo}`}>Reparaciones</Link> {hasRole(VEN_RECIBOS) && <Link className="btn btn-secondary" to={`/movimientos?idEquipo=${item.idEquipo}`}>Movimientos</Link>} <ObservacionesButton tipoEntidad="Equipo" entidadId={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} />{hasRole(INSTALAN) && <> <AccionesEquipoButton onRegistrado={() => void reload(true)} idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} /></>}</>}
+    extraActions={(item, reload) => <>{item.llevaResponsable && <><ResponsableEquipoButton idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} admiteCambio={item.activo} onCambio={() => void reload(true)} /> </>}<Link className="btn btn-secondary" to={`/equipos/${item.idEquipo}/historial-moviles`}>Historial de móviles</Link> <Link className="btn btn-secondary" to={`/reparaciones?idEquipo=${item.idEquipo}`}>Reparaciones</Link> {item.idModelo && <><DocumentosTecnicosButton idModelo={item.idModelo} modelo={modeloDe(item)} /> </>}{hasRole(VEN_RECIBOS) && <Link className="btn btn-secondary" to={`/movimientos?idEquipo=${item.idEquipo}`}>Movimientos</Link>} <ObservacionesButton tipoEntidad="Equipo" entidadId={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} />{hasRole(INSTALAN) && <> <AccionesEquipoButton onRegistrado={() => void reload(true)} idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} /></>}</>}
   />;
 }

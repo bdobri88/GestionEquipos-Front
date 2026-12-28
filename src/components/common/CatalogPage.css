@@ -84,3 +84,8 @@
   .catalog-tabla .badge { white-space: normal; overflow-wrap: anywhere; }
 }
 .cambiar-contrasena { max-width: 30rem; padding: 1.5rem; }
+
+.documentos-tecnicos { list-style: none; margin: 0 0 1rem; padding: 0; }
+.documentos-tecnicos li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border-subtle); }
+.documentos-tecnicos li > div:first-child { flex: 1 1 14rem; overflow-wrap: anywhere; }
+.documentos-tecnicos-acciones { display: flex; align-items: center; gap: 0.5rem; }

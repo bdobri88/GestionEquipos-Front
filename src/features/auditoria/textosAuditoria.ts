@@ -11,6 +11,7 @@ const TABLAS: Record<string, string> = {
   centros_dependencias: 'Dependencias de cada centro',
   dependencias: 'Dependencias',
   documentos: 'Documentos',
+  documentos_tecnicos: 'Documentación técnica',
   efectivos: 'Personal policial',
   equipos: 'Equipos',
   equipos_evento: 'Equipos en eventos',

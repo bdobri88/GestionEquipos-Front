@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { categoriasBienService } from '../../categoriasBien/categoriasBienService';
 import type { CategoriaBien } from '../../categoriasBien/categoriasBienService';
+import { DocumentosTecnicosButton } from '../../documentosTecnicos/DocumentosTecnicosButton';
 import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
 import { CatalogPage } from '../../../components/common/CatalogPage';
 import type { CatalogColumn } from '../../../components/common/CatalogPage';
@@ -46,7 +47,7 @@ export function ModelosEquipoList() {
     id={item => item.idModelo} label={item => `${item.marca} ${item.modelo}`}
     values={item => ({ idCategoria: String(item?.idCategoria ?? ''), marca: item?.marca || '', modelo: item?.modelo || '', tipo: item?.tipo || '', descripcion: item?.descripcion || '' })}
     details={item => <>{varias && <p>Categoría: {item.categoria}</p>}<p>Tipo: {item.tipo || 'Sin especificar'}</p><p style={{ whiteSpace: 'pre-wrap' }}>{item.descripcion || 'Sin descripción'}</p></>}
-    extraActions={item => <ObservacionesButton tipoEntidad="ModeloEquipo" entidadId={item.idModelo} nombre={item.marca + ' ' + item.modelo} />}
+    extraActions={item => <><DocumentosTecnicosButton idModelo={item.idModelo} modelo={item.marca + ' ' + item.modelo} admiteCarga={item.activo} /> <ObservacionesButton tipoEntidad="ModeloEquipo" entidadId={item.idModelo} nombre={item.marca + ' ' + item.modelo} /></>}
     save={async (values, target, activo) => {
       const data = { marca: values.marca, modelo: values.modelo, tipo: values.tipo, descripcion: values.descripcion, ...(varias ? { idCategoria: Number(values.idCategoria) } : {}) };
       if (target) await modelosEquipoService.update(target.idModelo, { ...data, idModelo: target.idModelo, activo });
