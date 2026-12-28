@@ -1,0 +1,16 @@
+/* Listado para papel: en pantalla no se ve; al imprimir es lo único que sale. */
+.listado-impresion { display: none; }
+@media print {
+  body:has(> .listado-impresion) { background: white !important; margin: 0; }
+  body:has(> .listado-impresion) > :not(.listado-impresion) { display: none !important; }
+  .listado-impresion { display: block; font: 9pt Arial, sans-serif; }
+  .listado-impresion, .listado-impresion * { color: #000 !important; background: none !important; }
+  .listado-impresion h1 { font-size: 15pt; margin: 2pt 0 4pt; }
+  .listado-impresion p { margin: 0 0 4pt; }
+  .listado-impresion table { width: 100%; border-collapse: collapse; }
+  .listado-impresion thead { display: table-header-group; }
+  .listado-impresion tr { break-inside: avoid; }
+  .listado-impresion th, .listado-impresion td { border: 1px solid #777; padding: 3pt 4pt; text-align: left; overflow-wrap: break-word; }
+  .listado-impresion td:nth-child(2) { min-width: 32mm; overflow-wrap: anywhere; }
+  .listado-impresion .badge { display: inline; padding: 0; border: 0; font: inherit; letter-spacing: normal; text-transform: none; }
+}

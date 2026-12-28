@@ -105,7 +105,7 @@ export function EquiposList() {
     lookup={{ label: 'Número de serie / lectora de código de barras', field: 'serie', maxLength: 50, find: equiposService.findBySerie }}
     formReady={ready} formLoadError={loadError}
     list={list} save={save} remove={equiposService.deactivate} activate={equiposService.activate}
-    key={grupo} initialFilters={{ grupo }}
+    key={grupo} initialFilters={{ grupo }} printable
     id={item => item.idEquipo} label={item => item.serie || 'Equipo #' + item.idEquipo}
     filters={[
       { name: 'modelo', label: 'Modelo', options: modelos.map(m => ({ value: String(m.idModelo), label: m.marca + ' ' + m.modelo })), value: item => String(item.idModelo) },

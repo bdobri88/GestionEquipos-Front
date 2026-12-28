@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { PageHeader } from './PageHeader';
 import { SearchSelect } from './SearchSelect';
+import { ListadoImpresion } from './ListadoImpresion';
 
 /** Desde este largo, los desplegables pasan a tener buscador. */
 const MIN_OPCIONES_BUSCADOR = 12;
@@ -40,6 +41,8 @@ export interface CatalogColumn<T> {
 interface Props<T> {
   title: string;
   columns?: CatalogColumn<T>[];
+  /** Ofrece imprimir todos los registros que cumplen los filtros. */
+  printable?: boolean;
   singular: string;
   fields: CatalogField[];
   list: () => Promise<T[]>;
@@ -95,6 +98,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const tabla = admiteLista && vista === 'lista';
   const tamanos = tabla ? TAMANOS_PAGINA_TABLA : TAMANOS_PAGINA;
   const [page, setPage] = useState(1);
+  const [imprimiendo, setImprimiendo] = useState(false);
   const [pageSize, setPageSize] = useState(tabla ? 50 : 24);
   const setVista = (nueva: 'lista' | 'mosaico') => {
     if (nueva === vista) return;
@@ -270,6 +274,11 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   }
   const verDetalle = (item: T) => { setFound(item); setNotice(''); setActionError(''); lookupDialog.current?.showModal(); };
   const hayFiltros = !!query.trim() || status !== 'activos' || Object.values(filters).some(Boolean);
+  const criterios = [
+    'Situación: ' + ({ activos: 'activos', inactivos: 'dados de baja', todos: 'todos' }[status] ?? status),
+    ...filtrosVisibles.filter(f => filters[f.name]).map(f => f.label + ': ' + (f.options.find(o => o.value === filters[f.name])?.label ?? filters[f.name])),
+    ...(query.trim() ? ['Búsqueda: ' + query.trim()] : []),
+  ];
   const totalPaginas = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paginaActual = Math.min(page, totalPaginas);
   const desde = (paginaActual - 1) * pageSize;
@@ -317,6 +326,8 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
           <button type="button" aria-pressed={vista === 'lista'} onClick={() => setVista('lista')}><span aria-hidden="true">☰</span> Lista</button>
           <button type="button" aria-pressed={vista === 'mosaico'} onClick={() => setVista('mosaico')}><span aria-hidden="true">▦</span> Mosaico</button>
         </div>}
+        {props.printable && props.columns && !!filtered.length && <button type="button" className="btn btn-secondary btn-sm" disabled={imprimiendo} onClick={() => setImprimiendo(true)}>Imprimir listado ({filtered.length})</button>}
+        {imprimiendo && <ListadoImpresion titulo={props.title} criterios={criterios} columnas={props.columns!} items={filtered} id={props.id} onFin={() => setImprimiendo(false)} />}
       </div>
       {!filtered.length && <div className="glass-card catalog-empty">{items.length === 0
         ? <><p>Todavía no hay {props.title.toLowerCase()} cargados.</p>{canModify && <button className="btn btn-primary" onClick={() => open(null)}>Agregar {props.singular}</button>}</>
