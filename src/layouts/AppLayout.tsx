@@ -34,6 +34,7 @@ const SECCIONES: SeccionMenu[] = [
     items: [
       { to: '/movimientos', label: 'Movimientos', soloAdmin: true },
       { to: '/recibos', label: 'Recibos', soloAdmin: true },
+      { to: '/reparaciones', label: 'Reparaciones' },
       { to: '/eventos', label: 'Eventos' },
     ],
   },

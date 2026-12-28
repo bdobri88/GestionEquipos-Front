@@ -1,0 +1,13 @@
+.reparaciones-vistas { display: flex; flex-wrap: wrap; gap: .5rem; }
+.reparaciones-falla { max-width: 20rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reparaciones-repuestos { display: grid; gap: .75rem; }
+.reparaciones-resultados { border: 0; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.reparaciones-resultados + p { margin: 1rem 0; }
+.reparaciones-resultados legend { font-weight: 600; margin-bottom: .5rem; }
+.reparaciones-resultados label { display: flex; align-items: flex-start; gap: .6rem; }
+.reparaciones-resultados input { margin-top: .3rem; }
+.reparaciones-datos dt { font-weight: 600; margin-top: 1rem; }
+.reparaciones-datos dt:first-child { margin-top: 0; }
+.reparaciones-datos dd { margin: .25rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reparaciones-datos ul { margin: 0; padding-left: 1.25rem; white-space: normal; }
+@media (max-width: 768px) { .reparaciones-falla { max-width: none; white-space: normal; } }

@@ -206,8 +206,12 @@
   white-space: nowrap;
 }
 
+@media (min-width: 1300px) {
+  .pba-user-texto { max-width: 16rem; }
+}
+
 /* Hasta que entra todo en un renglón, se achica el logo y el botón de tema queda sólo con el ícono. */
-@media (min-width: 1201px) and (max-width: 1460px) {
+@media (min-width: 1201px) and (max-width: 1560px) {
   .pba-navbar-inner { gap: 1rem; }
   .pba-nav-left .pba-logo-gobierno { display: none !important; }
   .pba-nav-link { padding-inline: 0.75rem; }

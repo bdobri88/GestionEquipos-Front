@@ -34,6 +34,8 @@ const TABLAS: Record<string, string> = {
   recibo_accesorios: 'Accesorios en recibos',
   recibo_equipos: 'Equipos en recibos',
   recibos: 'Recibos',
+  reparaciones: 'Fichas de reparación',
+  reparaciones_repuestos: 'Repuestos de reparaciones',
   talleres: 'Talleres',
   tipos_accesorio: 'Tipos de accesorio',
   tipos_documento: 'Tipos de documento',
