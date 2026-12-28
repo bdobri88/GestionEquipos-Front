@@ -18,6 +18,8 @@ export interface CrearRecibo {
   idDependenciaDestino: number;
   idEfectivoEntrega: number | null;
   equiposIds: number[];
+  /** Entregar aunque la dependencia de destino sea de otro centro. */
+  confirmado?: boolean;
   /** Sólo para préstamo temporal (02) y cargo temporal (04); en otros tipos la API responde 400. */
   idEvento?: number;
   vigenciaDesde?: string;
@@ -54,6 +56,8 @@ export interface ReciboDetalle {
   dependenciaOrigen: string | null;
   idDependenciaDestino: number | null;
   dependenciaDestino: string | null;
+  /** En una entrega sin terminar, el centro del destino si no es el que entrega. */
+  otroCentroDestino?: string | null;
   idEfectivoEntrega: number | null;
   jerarquiaEfectivoEntrega: string | null;
   idEfectivoRecibe: number | null;
@@ -79,5 +83,5 @@ export interface EstadoDestinoEquipo { idEquipo: number; idEstadoDestino: number
 export interface TipoDisponible extends TipoRecibo { idDestinoFijo: number | null; /** Si está, el destino se elige sólo entre estas dependencias. */ destinosPosibles?: number[] | null }
 export interface TiposDisponibles {
   tipos: TipoDisponible[];
-  equipos: { idEquipo: number; serie: string | null; estado: string; tipos: string[] }[];
+  equipos: { idEquipo: number; serie: string | null; estado: string; tipos: string[]; idCentro?: number }[];
 }

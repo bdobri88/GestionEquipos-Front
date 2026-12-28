@@ -141,7 +141,7 @@ export function AccesoriosList() {
    else return accesoriosService.create(data);
   }}
  />
- {stock && <StockAccesorioDialog {...stock} idCentro={centro || undefined} nombreCentro={nombreCentro} onClose={() => setStock(null)}
+ {stock && <StockAccesorioDialog {...stock} idCentro={centro || undefined} idCentroStock={origen?.idCentro} nombreCentro={nombreCentro} onClose={() => setStock(null)}
   onRegistrado={mensaje => { setStock(null); setQrtNotice(mensaje); setReloadKey(value => value + 1); }} />}
  {envio && origen && <TransferirAccesorioDialog accesorio={envio} origen={origen} destinos={otros} onClose={() => setEnvio(null)} />}
  <dialog ref={qrtDialog} className="catalog-dialog" aria-labelledby="qrt-title" onClose={() => setQrtTarget(null)}>

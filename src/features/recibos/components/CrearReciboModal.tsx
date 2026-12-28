@@ -13,6 +13,8 @@ import type { IEfectivo } from '../../../types/efectivo.types';
 import type { TiposDisponibles } from '../../../types/recibo.types';
 import { SearchSelect } from '../../../components/common/SearchSelect';
 import { opcionesDependencia } from '../../dependencias/opcionesDependencia';
+import { AvisoOtroCentro } from '../../dependencias/AvisoOtroCentro';
+import { esEntrega, otroCentro } from '../../dependencias/jurisdiccion';
 import './Recibos.css';
 import '../../../components/common/CatalogPage.css';
 
@@ -31,6 +33,7 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
   const [tipo, setTipo] = useState('');
   const [origen, setOrigen] = useState('');
   const [destino, setDestino] = useState('');
+  const [confirmadoPara, setConfirmadoPara] = useState('');
   const [entrega, setEntrega] = useState<IEfectivo | null>(null);
   const [externo, setExterno] = useState('');
   const [eventos, setEventos] = useState<IEvento[]>([]);
@@ -43,6 +46,8 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
   const posibles = tipoElegido?.destinosPosibles;
   const transferencia = tipoElegido?.codigo === CODIGO_TRANSFERENCIA;
   const activas = dependencias.filter(d => d.activo !== false);
+  const dependenciaDestino = dependencias.find(d => String(d.idDependencia) === destino);
+  const ajeno = esEntrega(tipoElegido?.codigo) ? otroCentro(dependenciaDestino, disponibles.equipos.map(e => e.idCentro)) : null;
   const temporal = esTipoTemporal(tipoElegido?.codigo);
   const eventoElegido = eventos.find(e => String(e.idEvento) === evento);
   const eventoTienePeriodo = !!(eventoElegido?.desde && eventoElegido?.hasta);
@@ -73,10 +78,11 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (lock.current || loading || loadError) return;
-    const data = { idTipoRecibo: Number(tipo), numeroExterno: externo.trim() || null, idDependenciaOrigen: Number(origen), idDependenciaDestino: Number(destino), idEfectivoEntrega: entrega?.idEfectivo ?? null, equiposIds: equipos.map(e => e.idEquipo),
+    const data = { idTipoRecibo: Number(tipo), numeroExterno: externo.trim() || null, idDependenciaOrigen: Number(origen), idDependenciaDestino: Number(destino), idEfectivoEntrega: entrega?.idEfectivo ?? null, equiposIds: equipos.map(e => e.idEquipo), ...(ajeno ? { confirmado: true } : {}),
       ...(temporal ? { idEvento: Number(evento), ...(vigDesde ? { vigenciaDesde: vigDesde } : {}), ...(vigHasta ? { vigenciaHasta: vigHasta } : {}) } : {}) };
     if (temporal && !evento) { setError('Seleccioná el evento: es obligatorio en préstamos y cargos temporales.'); return; }
     if (temporal && !eventoTienePeriodo && (!vigDesde || !vigHasta)) { setError('El evento no tiene fechas propias: indicá el período de vigencia.'); return; }
+    if (ajeno && confirmadoPara !== destino) { setError('Marcá «Entregar igual» para confirmar la entrega, o elegí otra dependencia.'); return; }
     const validation = validarRecibo(data);
     if (validation) { setError(validation); return; }
     lock.current = true;
@@ -101,6 +107,7 @@ export function CrearReciboModal({ equipos, onClose }: Props) {
         <label>Tipo de recibo *<select className="form-select" required value={tipo} onChange={e => elegirTipo(e.target.value)}><option value="">Seleccionar…</option>{tipos.map(t => <option key={t.idTipoRecibo} value={t.idTipoRecibo}>{t.codigo} · {t.descripcion}</option>)}</select><small>Solo aparecen los que corresponden al estado de los equipos. El inicio de sumario no lleva recibo: se registra en Equipos, con «Acciones disponibles».</small></label>
         <label>Dependencia de origen *<SearchSelect required value={origen} onChange={setOrigen} disabled={!tipos.length} options={opcionesDependencia(activas)} /><small>Tiene que ser quien hoy tiene los equipos a cargo o en custodia.</small></label>
         <label>Dependencia de destino *<SearchSelect required value={destino} disabled={!tipoElegido || !!destinoFijo} placeholder={tipoElegido ? undefined : 'Primero elegí el tipo de recibo'} onChange={setDestino} options={opcionesDependencia(activas.filter(d => destinoFijo ? String(d.idDependencia) === destinoFijo : String(d.idDependencia) !== origen && (!posibles || posibles.includes(d.idDependencia))))} />{transferencia ? <small>La recepción la confirma ese centro. Hasta entonces, los equipos siguen siendo del tuyo. Los accesorios se agregan después, en el recibo.</small> : destinoFijo && <small>Este tipo de recibo siempre va a esa dependencia.</small>}</label>
+        {ajeno && <AvisoOtroCentro dependencia={dependenciaDestino!.nombre} centro={ajeno} confirmado={confirmadoPara === destino} disabled={busy} onChange={si => { setConfirmadoPara(si ? destino : ''); setError(''); }} />}
         {temporal && <>
           <label>Evento *<select className="form-select" required value={evento} onChange={e => setEvento(e.target.value)}><option value="">Seleccionar…</option>{eventos.map(e => <option key={e.idEvento} value={e.idEvento}>{e.descripcion}</option>)}</select></label>
           {!eventos.length && <p role="alert">No hay eventos activos. Cargá uno en Eventos antes de crear el recibo.</p>}

@@ -5,6 +5,8 @@ import { parseApiError } from '../../services/errorHandler';
 import { DocumentoSelector } from '../documentos/DocumentoSelector';
 import { dependenciasService } from '../dependencias/services/dependenciasService';
 import { opcionesDependencia } from '../dependencias/opcionesDependencia';
+import { AvisoOtroCentro } from '../dependencias/AvisoOtroCentro';
+import { otroCentro } from '../dependencias/jurisdiccion';
 import type { IDependencia } from '../../types/dependencia.types';
 import { accesoriosService } from './accesoriosService';
 import type { Accesorio, DependenciaAccesorio } from './accesoriosService';
@@ -17,18 +19,21 @@ interface Props {
   accesorio: Accesorio;
   /** Centro elegido por quien ve todos; sin indicar, lo decide la API. */
   idCentro?: number;
+  /** Centro del que sale el stock, para avisar si se entrega a una dependencia de otro. */
+  idCentroStock?: number;
   nombreCentro?: string;
   onClose: () => void;
   onRegistrado: (mensaje: string) => void;
 }
 
 /** Ingreso, entrega o devolución de un accesorio. Se monta abierto; cada apertura empieza de cero. */
-export function StockAccesorioDialog({ operacion, accesorio, idCentro, nombreCentro = 'el centro de despacho', onClose, onRegistrado }: Props) {
+export function StockAccesorioDialog({ operacion, accesorio, idCentro, idCentroStock, nombreCentro = 'el centro de despacho', onClose, onRegistrado }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const lock = useRef(false);
   const [cantidad, setCantidad] = useState('1');
   const [documento, setDocumento] = useState('');
   const [dependencia, setDependencia] = useState('');
+  const [confirmadoPara, setConfirmadoPara] = useState('');
   const [temporal, setTemporal] = useState(false);
   const [destinos, setDestinos] = useState<IDependencia[]>([]);
   const [tenedoras, setTenedoras] = useState<DependenciaAccesorio[]>([]);
@@ -49,6 +54,8 @@ export function StockAccesorioDialog({ operacion, accesorio, idCentro, nombreCen
   }, [operacion, accesorio.idAccesorio, idCentro]);
 
   const tiene = tenedoras.find(d => String(d.idDependencia) === dependencia);
+  const destino = operacion === 'asignar' ? destinos.find(d => String(d.idDependencia) === dependencia) : undefined;
+  const ajeno = otroCentro(destino, [idCentroStock]);
   const tope = maximo(operacion, accesorio, tiene);
   const numero = Number(cantidad);
   const cantidadValida = Number.isSafeInteger(numero) && numero > 0 && (tope === undefined || numero <= tope);
@@ -58,11 +65,12 @@ export function StockAccesorioDialog({ operacion, accesorio, idCentro, nombreCen
     if (lock.current) return;
     const falta = revisar(operacion, accesorio, { cantidad, documento, dependencia }, tiene);
     if (falta) { setError(falta); return; }
+    if (ajeno && confirmadoPara !== dependencia) { setError('Marcá «Entregar igual» para confirmar la entrega, o elegí otra dependencia.'); return; }
     lock.current = true; setBusy(true); setError('');
     const id = accesorio.idAccesorio; const idDocumento = Number(documento);
     try {
       if (operacion === 'ingresar') await accesoriosService.ingresar(id, numero, idDocumento, idCentro);
-      else if (operacion === 'asignar') await accesoriosService.asignar(id, Number(dependencia), numero, idDocumento, temporal, idCentro);
+      else if (operacion === 'asignar') await accesoriosService.asignar(id, Number(dependencia), numero, idDocumento, temporal, idCentro, !!ajeno);
       else await accesoriosService.devolver(id, Number(dependencia), numero, idDocumento);
       onRegistrado(operacion === 'ingresar' ? 'Ingreso registrado.' : operacion === 'asignar' ? 'Entrega registrada.' : 'Devolución registrada.');
     } catch (err) {
@@ -79,6 +87,7 @@ export function StockAccesorioDialog({ operacion, accesorio, idCentro, nombreCen
       {operacion === 'asignar' && <>
         <label>Dependencia que las recibe *<SearchSelect value={dependencia} onChange={setDependencia} required disabled={loading || busy}
           placeholder={loading ? 'Cargando…' : undefined} options={opcionesDependencia(destinos)} /></label>
+        {ajeno && <AvisoOtroCentro dependencia={destino!.nombre} centro={ajeno} confirmado={confirmadoPara === dependencia} disabled={busy} onChange={si => { setConfirmadoPara(si ? dependencia : ''); setError(''); }} />}
         <label>Tipo de entrega<select className="form-select" value={temporal ? '04' : '03'} disabled={busy} onChange={e => setTemporal(e.target.value === '04')}>
           <option value="03">Permanente</option><option value="04">Temporal</option></select></label>
       </>}

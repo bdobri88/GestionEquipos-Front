@@ -41,9 +41,9 @@ export const accesoriosService = {
  async ingresar(id: number, cantidad: number, idDocumento: number, idCentro?: number) {
   return unwrapResponse<number>((await apiClient.post(`/accesorios/${id}/ingresos`, { cantidad, idDocumento, ...(idCentro ? { idCentro } : {}) })).data);
  },
- async asignar(id: number, idDependencia: number, cantidad: number, idDocumento: number, temporal: boolean, idCentro?: number) {
+ async asignar(id: number, idDependencia: number, cantidad: number, idDocumento: number, temporal: boolean, idCentro?: number, confirmado = false) {
   return unwrapResponse<number>((await apiClient.post(`/dependencias/${idDependencia}/accesorios/asignaciones`,
-   { idAccesorio: id, cantidad, idDocumento, codigoTipoMovimiento: temporal ? '04' : '03', ...(idCentro ? { idCentro } : {}) })).data);
+   { idAccesorio: id, cantidad, idDocumento, codigoTipoMovimiento: temporal ? '04' : '03', ...(idCentro ? { idCentro } : {}), ...(confirmado ? { confirmado } : {}) })).data);
  },
  async devolver(id: number, idDependencia: number, cantidad: number, idDocumento: number) {
   return unwrapResponse<number>((await apiClient.post(`/dependencias/${idDependencia}/accesorios/devoluciones`, { idAccesorio: id, cantidad, idDocumento })).data);
