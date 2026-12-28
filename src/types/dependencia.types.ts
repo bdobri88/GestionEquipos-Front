@@ -12,6 +12,7 @@ export interface IDependencia {
   localidad?: string | null;      // Proyección desde Localidad.Nombre
   partido?: string | null;        // Proyección desde Localidad.Partido
   activo?: boolean;               // Auditoría / estado activo
+  esCentroDespacho?: boolean;     // Administra equipos de otras dependencias
 
   // Campos complementarios / compatibles con vistas
   codigo?: string | null;

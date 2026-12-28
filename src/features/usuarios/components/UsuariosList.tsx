@@ -7,14 +7,20 @@ import '../../../components/common/CatalogPage.css';
 import { parseApiError } from '../../../services/errorHandler';
 import { usuariosService } from '../services/usuariosService';
 import { efectivosService } from '../../efectivos/services/efectivosService';
+import { dependenciasService } from '../../dependencias/services/dependenciasService';
+import { useAuth } from '../../../context/AuthContext';
+import { alcanceInicial, datosAlcance, informaAlcance, opcionesAlcance, textoAlcance, TODOS_LOS_CENTROS } from '../usuarioAlcance';
+import type { IDependencia } from '../../../types/dependencia.types';
 import type { IUsuario } from '../../../types/usuario.types';
 import type { IEfectivo } from '../../../types/efectivo.types';
 
 const nombre = (usuario: IUsuario) => usuario.nombreCompleto || `Usuario #${usuario.idUsuario}`;
 
 export function UsuariosList() {
+  const { user } = useAuth();
   const [usuarios, setUsuarios] = useState<IUsuario[]>([]);
   const [efectivos, setEfectivos] = useState<IEfectivo[]>([]);
+  const [dependencias, setDependencias] = useState<IDependencia[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -24,6 +30,7 @@ export function UsuariosList() {
   const [baja, setBaja] = useState<IUsuario | null>(null);
   const [idEfectivo, setIdEfectivo] = useState('');
   const [rol, setRol] = useState('User');
+  const [alcance, setAlcance] = useState('');
   const [activo, setActivo] = useState(true);
   const [password, setPassword] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
@@ -38,10 +45,11 @@ export function UsuariosList() {
     setLoading(true);
     setError('');
     try {
-      const [users, personnel] = await Promise.all([usuariosService.list(), efectivosService.getEfectivos()]);
+      const [users, personnel, units] = await Promise.all([usuariosService.list(), efectivosService.getEfectivos(), dependenciasService.getDependencias()]);
       if (version === request.current.version) {
         setUsuarios(users);
         setEfectivos(personnel);
+        setDependencias(units);
       }
     } catch (err) {
       if (version === request.current.version) setError(parseApiError(err).message);
@@ -53,8 +61,8 @@ export function UsuariosList() {
   useEffect(() => {
     const pending = request.current;
     const version = ++pending.version;
-    Promise.all([usuariosService.list(), efectivosService.getEfectivos()]).then(([users, personnel]) => {
-      if (version === pending.version) { setUsuarios(users); setEfectivos(personnel); }
+    Promise.all([usuariosService.list(), efectivosService.getEfectivos(), dependenciasService.getDependencias()]).then(([users, personnel, units]) => {
+      if (version === pending.version) { setUsuarios(users); setEfectivos(personnel); setDependencias(units); }
     }).catch(err => {
       if (version === pending.version) setError(parseApiError(err).message);
     }).finally(() => {
@@ -63,9 +71,11 @@ export function UsuariosList() {
     return () => { pending.version++; };
   }, []);
 
+  const yo = usuarios.find(u => u.legajo != null && u.legajo === user?.legajo);
+  const alcances = opcionesAlcance(dependencias, yo, target);
   const disponibles = efectivos.filter(ef => !usuarios.some(u => u.idEfectivo === ef.idEfectivo));
   const visibles = usuarios.filter(u =>
-    `${nombre(u)} ${u.legajo ?? ''} ${u.rol ?? ''}`.toLocaleLowerCase('es').includes(busqueda.trim().toLocaleLowerCase('es')) &&
+    `${nombre(u)} ${u.legajo ?? ''} ${u.rol ?? ''} ${informaAlcance(u) ? textoAlcance(u) : ''}`.toLocaleLowerCase('es').includes(busqueda.trim().toLocaleLowerCase('es')) &&
     (estado === 'todos' || (estado === 'activos' ? u.activo === true : u.activo === false))
   );
 
@@ -73,6 +83,7 @@ export function UsuariosList() {
     setTarget(usuario);
     setIdEfectivo('');
     setRol(usuario?.rol ?? 'User');
+    setAlcance(alcanceInicial(opcionesAlcance(dependencias, yo, usuario), usuario));
     setActivo(usuario?.activo === true);
     setPassword('');
     setConfirmacion('');
@@ -101,15 +112,16 @@ export function UsuariosList() {
     }
     if (password !== confirmacion) { setFormError('Las contraseñas no coinciden.'); return; }
     if (!['User', 'Admin'].includes(rol)) { setFormError('Seleccioná un rol válido.'); return; }
+    if (alcances.length && !alcance) { setFormError('Elegí de qué centro ve los equipos.'); return; }
     setBusy(true);
     try {
       if (target) {
         await usuariosService.update(target.idUsuario, {
-          idUsuario: target.idUsuario, rol: rol.trim(), activo,
+          idUsuario: target.idUsuario, rol: rol.trim(), activo, ...datosAlcance(alcance, target),
           ...(password !== '' ? { nuevaContraseña: password } : {}),
         });
       } else {
-        await usuariosService.create({ idEfectivo: Number(idEfectivo), rol: rol.trim(), contraseña: password });
+        await usuariosService.create({ idEfectivo: Number(idEfectivo), rol: rol.trim(), contraseña: password, ...datosAlcance(alcance, null) });
       }
       cerrar();
       setNotice('Usuario guardado correctamente.');
@@ -136,7 +148,7 @@ export function UsuariosList() {
       <button className="btn btn-primary" disabled={loading || busy || !!error} onClick={() => abrir(null)}>Agregar usuario</button>
     } />
     <div className="catalog-toolbar glass-card">
-      <label>Buscar<input className="form-input" value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Nombre, legajo o rol" /></label>
+      <label>Buscar<input className="form-input" value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Nombre, legajo, rol o centro" /></label>
       <label>Estado<select className="form-select" value={estado} onChange={e => setEstado(e.target.value)}><option value="todos">Todos</option><option value="activos">Activos</option><option value="inactivos">Inactivos</option></select></label>
       <button className="btn btn-secondary" disabled={loading || busy} onClick={() => void cargar()}>Actualizar</button>
     </div>
@@ -148,7 +160,7 @@ export function UsuariosList() {
       <div className="catalog-grid">{visibles.map(u => <article className="glass-card catalog-item" key={u.idUsuario}>
         <h2>{nombre(u)}</h2>
         <span className={`badge ${u.activo === null ? '' : u.activo ? 'badge-operativo' : 'badge-fueraservicio'}`}>{u.activo === null ? 'Estado sin informar' : u.activo ? 'Activo' : 'Inactivo'}</span>
-        <div className="catalog-details"><p>Legajo: {u.legajo ?? 'Sin informar'}</p><p>Rol: {u.rol || 'Sin asignar'}</p></div>
+        <div className="catalog-details"><p>Legajo: {u.legajo ?? 'Sin informar'}</p><p>Rol: {u.rol || 'Sin asignar'}</p>{informaAlcance(u) && <p>Ve equipos de: {textoAlcance(u)}</p>}</div>
         <div className="catalog-actions">
           <button className="btn btn-secondary" disabled={busy} onClick={() => abrir(u)}>Editar</button>
           {u.activo === true && <button className="btn btn-danger" disabled={busy} onClick={() => { setBaja(u); setFormError(''); setNotice(''); bajaDialog.current?.showModal(); }}><span aria-hidden="true">🗑️</span> Dar de Baja</button>}
@@ -174,6 +186,13 @@ export function UsuariosList() {
         <div className="form-group"><label className="form-label" htmlFor="usuario-rol">Rol *</label>
           <select id="usuario-rol" className="form-select" value={rol} onChange={e => setRol(e.target.value)} required disabled={busy}><option value="User">Usuario</option><option value="Admin">Administrador</option></select>
         </div>
+        {alcances.length > 0 && <div className="form-group"><label className="form-label" htmlFor="usuario-alcance">Ve equipos de *</label>
+          <select id="usuario-alcance" className="form-select" value={alcance} onChange={e => setAlcance(e.target.value)} required aria-describedby="usuario-alcance-ayuda" disabled={busy}>
+            {!alcance && <option value="">Elegí un centro…</option>}
+            {alcances.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <p id="usuario-alcance-ayuda">Solo va a ver y modificar esos equipos.{alcances.some(o => o.value === TODOS_LOS_CENTROS) && ' «Todos los centros» es para quien controla a todos, como el Ministerio.'}</p>
+        </div>}
         <div className="form-group"><label className="form-label" htmlFor="usuario-password">{target ? 'Nueva contraseña (opcional)' : 'Contraseña *'}</label>
           <input id="usuario-password" className="form-input" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required={!target} minLength={12} aria-describedby="usuario-password-ayuda" disabled={busy} />
           <p id="usuario-password-ayuda">12 caracteres o más, no solo números. Una frase corta sirve.</p>

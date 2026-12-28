@@ -26,7 +26,7 @@ Abrir `http://localhost:3000/` y mantener la terminal abierta. El back debe admi
 ```powershell
 npm run build
 npm run lint
-node --test tests/accesorios.test.mjs tests/recibos.test.mjs
+node --test tests/accesorios.test.mjs tests/recibos.test.mjs tests/usuarios.test.mjs
 ```
 
 Las pruebas actuales verifican reglas y contratos con respuestas simuladas; no sustituyen las pruebas de navegador contra la API. Los resultados y limitaciones de la última revisión están en el documento de estado.

@@ -5,12 +5,18 @@ export interface IUsuario {
   nombreCompleto: string | null;
   rol: string | null;
   activo: boolean | null;
+  /** Centro de despacho cuyos equipos ve; null si ve todos. */
+  idCentro?: number | null;
+  centro?: string | null;
+  veTodosLosCentros?: boolean;
 }
 
 export interface IUsuarioCreateDto {
   idEfectivo: number;
   contraseña: string;
   rol: string;
+  idCentro?: number;
+  veTodosLosCentros?: boolean;
 }
 
 export interface IUsuarioUpdateDto {
@@ -18,4 +24,6 @@ export interface IUsuarioUpdateDto {
   nuevaContraseña?: string;
   rol?: string;
   activo?: boolean;
+  idCentro?: number;
+  veTodosLosCentros?: boolean;
 }
