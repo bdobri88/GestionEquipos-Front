@@ -6,7 +6,7 @@ Frontend en React y TypeScript para administrar equipos de comunicaciones, móvi
 
 Ver [Estado del proyecto al 21/11/2026](docs/estado-proyecto.md): funcionalidades implementadas, diferencias con los contratos actuales del back, prioridades, verificaciones y guía de prueba manual.
 
-La interfaz principal está desarrollada. Falta integrar las opciones de estado al completar recibos, registrar movimientos sin recibo y completar el circuito general de stock de accesorios, entre otros pendientes detallados allí.
+La interfaz principal está desarrollada. Falta integrar las opciones de estado al completar recibos, registrar movimientos sin recibo y mostrar el historial de accesorios, entre otros pendientes detallados allí.
 
 ## Ejecutar en desarrollo
 

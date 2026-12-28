@@ -54,3 +54,44 @@ test('stock por centro: pide el elegido y sólo lo envía si hay uno', async () 
  fallo = { status: 404 }; assert.equal((await service.centros()).length, 0);
  fallo = { status: 500 }; await assert.rejects(service.centros(), e => e.status === 500);
 });
+
+test('ingreso, entrega y devolución envían lo que espera la API', async () => {
+ const calls = [];
+ const responder = method => async (...args) => { calls.push([method, ...args]); return { data: { success: true, data: 9 } }; };
+ const { unwrapResponse } = load('src/services/apiResponse.ts');
+ const { accesoriosService: service } = load('src/features/accesorios/accesoriosService.ts', {
+  '../../services/apiClient': { apiClient: { get: responder('get'), post: responder('post') } }, '../../services/apiResponse': { unwrapResponse }, '../../services/errorHandler': {}
+ });
+ await service.ingresar(7, 5, 42); await service.ingresar(7, 5, 42, 2);
+ await service.asignar(7, 3, 2, 42, false); await service.asignar(7, 3, 2, 42, true, 2);
+ await service.devolver(7, 3, 1, 42); await service.dependencias(7, 2);
+ assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+  ['post', '/accesorios/7/ingresos', { cantidad: 5, idDocumento: 42 }],
+  ['post', '/accesorios/7/ingresos', { cantidad: 5, idDocumento: 42, idCentro: 2 }],
+  ['post', '/dependencias/3/accesorios/asignaciones', { idAccesorio: 7, cantidad: 2, idDocumento: 42, codigoTipoMovimiento: '03' }],
+  ['post', '/dependencias/3/accesorios/asignaciones', { idAccesorio: 7, cantidad: 2, idDocumento: 42, codigoTipoMovimiento: '04', idCentro: 2 }],
+  ['post', '/dependencias/3/accesorios/devoluciones', { idAccesorio: 7, cantidad: 1, idDocumento: 42 }],
+  ['get', '/accesorios/7/dependencias', { params: { idCentro: 2 } }]
+ ]);
+});
+
+test('stock: operaciones posibles, topes y datos obligatorios', () => {
+ const { operacionesPosibles, maximo, revisar, disponibleFinal } = load('src/features/accesorios/stockAccesorio.ts');
+ const a = { activo: true, cantidadDisponible: 4, cantidadOperativa: 3 };
+ const ops = x => [...operacionesPosibles(x)];
+ assert.deepEqual(ops(a), ['ingresar', 'asignar', 'devolver']);
+ assert.deepEqual(ops({ ...a, cantidadDisponible: 0, cantidadOperativa: 0 }), ['ingresar']);
+ assert.deepEqual(ops({ ...a, activo: false }), []);
+ const tiene = { idDependencia: 3, cantidadOperativa: 3, cantidadLibre: 1 };
+ assert.equal(maximo('ingresar', a), undefined); assert.equal(maximo('asignar', a), 4); assert.equal(maximo('devolver', a, tiene), 1);
+ const datos = { cantidad: '1', documento: '42', dependencia: '3' };
+ assert.equal(revisar('ingresar', a, { ...datos, dependencia: '' }), null);
+ assert.equal(revisar('asignar', a, datos), null); assert.equal(revisar('devolver', a, datos, tiene), null);
+ for (const cantidad of ['', '0', '-1', '1.5', 'x']) assert.match(revisar('ingresar', a, { ...datos, cantidad }), /entero/);
+ assert.match(revisar('asignar', a, { ...datos, cantidad: '5' }), /4 disponibles/);
+ assert.match(revisar('asignar', a, { ...datos, dependencia: '' }), /recibe/);
+ assert.match(revisar('devolver', a, { ...datos, cantidad: '2' }, tiene), /hasta 1/);
+ assert.match(revisar('devolver', a, datos, { ...tiene, cantidadLibre: 0 }), /móviles/);
+ assert.match(revisar('ingresar', a, { ...datos, documento: '' }), /documento/);
+ assert.equal(disponibleFinal('asignar', a, 3), 1); assert.equal(disponibleFinal('devolver', a, 1), 5); assert.equal(disponibleFinal('ingresar', a, 2), 6);
+});

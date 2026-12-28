@@ -2,3 +2,6 @@
 .documento-selector label { display: grid; gap: .35rem; min-width: 170px; flex: 1; }
 .documento-selector label:last-of-type { flex-basis: 100%; }
 .documento-selector input, .documento-selector select { width: 100%; padding: .55rem; border: 1px solid var(--border-subtle); border-radius: .35rem; background: var(--surface, #fff); color: inherit; }
+.documento-nuevo { flex-basis: 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; padding: 1rem; border: 1px solid var(--border-subtle); border-radius: .35rem; }
+.documento-nuevo legend { padding: 0 .35rem; font-weight: 600; }
+.documento-selector .documento-nuevo label { flex-basis: 170px; }

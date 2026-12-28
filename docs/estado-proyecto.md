@@ -115,14 +115,13 @@ También falta precisar el circuito de préstamos temporales a eventos y su per�
 
 ### Prioridad 2 — Completar stock de accesorios
 
-Estos endpoints ya están documentados en el back; no se encontraron llamadas desde el front actual:
+Desde el detalle de un accesorio, un administrador puede **ingresar unidades**, **entregarlas a una dependencia** (permanente o temporal) y **devolverlas al centro**. Las tres piden un documento de respaldo, que también se puede cargar ahí mismo (`POST /api/Documentos`). La devolución ofrece sólo las dependencias que tienen unidades y cuántas están libres (`GET /api/Accesorios/{id}/dependencias`). Estos dos endpoints son nuevos: hay que instalar la API antes que la web. Quien ve todos los centros elige primero uno en «Stock de».
+
+Falta en pantalla:
 
 | Operación | Endpoint | Resultado esperado en pantalla |
 | --- | --- | --- |
-| Ingresar unidades | `POST /api/Accesorios/{id}/ingresos` | Cantidad y documento; actualizar total/disponible después de confirmar. |
 | Consultar por dependencia | `GET /api/Dependencias/{id}/accesorios` | Mostrar existencias de esa dependencia, incluso registros inactivos con cantidades. |
-| Asignar unidades | `POST /api/Dependencias/{id}/accesorios/asignaciones` | Cantidad, documento y cargo permanente/temporal. |
-| Devolver unidades libres | `POST /api/Dependencias/{id}/accesorios/devoluciones` | Devolver desde la dependencia al centro respetando las unidades libres. |
 | Consultar historial | `GET /api/MovimientosAccesorios` | Listado paginado con accesorio, cantidad, tipo, dependencia, documento, fecha y responsable. |
 
 Las unidades instaladas se retiran mediante el circuito de instalaciones. Las solicitudes de stock confirmadas generan operaciones nuevas; ante una respuesta incierta, no se debe reenviar automáticamente el POST, porque el contrato de accesorios indica que todavía no hay claves de idempotencia.

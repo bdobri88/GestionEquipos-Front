@@ -6,6 +6,9 @@ import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../services/errorHandler';
 import { DocumentoSelector } from '../documentos/DocumentoSelector';
 import { accesoriosService } from './accesoriosService';
+import { StockAccesorioDialog } from './StockAccesorioDialog';
+import { TITULOS, operacionesPosibles } from './stockAccesorio';
+import type { OperacionStock } from './stockAccesorio';
 import { TiposAccesorioAdmin } from './TiposAccesorioAdmin';
 import type { Accesorio, CentroStock, TipoAccesorio } from './accesoriosService';
 const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
@@ -20,6 +23,7 @@ const COLUMNAS: CatalogColumn<Accesorio>[] = [
 ];
 export function AccesoriosList() {
  const { hasRole } = useAuth();
+ const [stock, setStock] = useState<{ operacion: OperacionStock; accesorio: Accesorio } | null>(null);
  const [qrtTarget, setQrtTarget] = useState<Accesorio | null>(null);
  const [qrtDestino, setQrtDestino] = useState<'disponible' | 'baja'>('disponible');
  const [qrtCantidad, setQrtCantidad] = useState('1');
@@ -96,14 +100,22 @@ export function AccesoriosList() {
   removalMode="deactivate" remove={accesoriosService.deactivate} canEdit={a => a.activo} showActiveField={false}
   deactivationHint="Se conservarán las cantidades, asociaciones e historial. Esta baja afecta al catálogo, no a las unidades del stock. No se podrá editar ni reactivar el accesorio."
   formReady={ready && tipos.length > 0} formLoadError={error}
-  formHint="Las cantidades se administran mediante ingresos y movimientos. Al crear un accesorio comienzan en cero."
+  formHint="Al crear un accesorio, las cantidades comienzan en cero. Después cargalas con «Ingresar unidades»."
   id={a => a.idAccesorio} label={a => [a.tipoDescripcion, a.marca, a.modelo].filter(Boolean).join(' · ') || 'Accesorio'}
   fields={[{ name: 'tipo', label: 'Tipo', type: 'select', required: true, options: [...options, ...inactive] }, { name: 'marca', label: 'Marca', maxLength: 50 }, { name: 'modelo', label: 'Modelo', maxLength: 50 }, { name: 'detalle', label: 'Detalle', type: 'textarea' }]}
   values={a => ({ tipo: a ? String(a.tipo) : '', marca: a?.marca || '', modelo: a?.modelo || '', detalle: a?.detalle || '' })}
   searchText={a => [a.tipoDescripcion, a.marca, a.modelo, a.detalle].join(' ')}
   filters={[{ name: 'tipo', label: 'Tipo de accesorio', options: [...options, ...inactive], value: a => String(a.tipo) }]}
   details={a => <><p style={{ whiteSpace: 'pre-wrap' }}>{a.detalle || 'Sin detalle'}</p><dl><dt>Total</dt><dd>{a.cantidadTotal}</dd><dt>Operativa</dt><dd>{a.cantidadOperativa}</dd><dt>Disponible</dt><dd>{a.cantidadDisponible}</dd><dt>QRT</dt><dd>{a.cantidadQrt}</dd><dt>Sumariado</dt><dd>{a.cantidadSumariado}</dd><dt>Baja</dt><dd>{a.cantidadBaja}</dd></dl></>}
-  extraActions={a => !hasRole('Admin') || a.cantidadQrt <= 0 ? null : eligeCentro && !centro ? <p>Para resolver QRT, elegí un centro en «Stock de».</p> : <button className="btn btn-secondary" onClick={() => { setQrtTarget(a); setQrtCantidad('1'); setQrtDocumento(''); setQrtDestino('disponible'); setQrtError(''); setQrtNotice(''); }}>Resolver QRT</button>}
+  extraActions={a => {
+   const operaciones = operacionesPosibles(a);
+   if (!hasRole('Admin') || (!operaciones.length && a.cantidadQrt <= 0)) return null;
+   if (eligeCentro && !centro) return <p>Para mover stock o resolver QRT, elegí un centro en «Stock de».</p>;
+   return <>
+    {operaciones.map(operacion => <button key={operacion} className="btn btn-secondary" onClick={() => { setQrtNotice(''); setStock({ operacion, accesorio: a }); }}>{TITULOS[operacion]}</button>)}
+    {a.cantidadQrt > 0 && <button className="btn btn-secondary" onClick={() => { setQrtTarget(a); setQrtCantidad('1'); setQrtDocumento(''); setQrtDestino('disponible'); setQrtError(''); setQrtNotice(''); }}>Resolver QRT</button>}
+   </>;
+  }}
   save={async (values, target) => {
    const data = { tipo: Number(values.tipo), marca: values.marca, modelo: values.modelo, detalle: values.detalle };
    if (target && !target.activo) throw new Error('No se puede editar un accesorio dado de baja.');
@@ -112,6 +124,8 @@ export function AccesoriosList() {
    else return accesoriosService.create(data);
   }}
  />
+ {stock && <StockAccesorioDialog {...stock} idCentro={centro || undefined} nombreCentro={nombreCentro} onClose={() => setStock(null)}
+  onRegistrado={mensaje => { setStock(null); setQrtNotice(mensaje); setReloadKey(value => value + 1); }} />}
  <dialog ref={qrtDialog} className="catalog-dialog" aria-labelledby="qrt-title" onClose={() => setQrtTarget(null)}>
  {qrtTarget && <>
   <h2 id="qrt-title">Resolver QRT · {qrtTarget.tipoDescripcion} {qrtTarget.marca} {qrtTarget.modelo}</h2>
@@ -120,7 +134,7 @@ export function AccesoriosList() {
   <form onSubmit={e => void resolverQrt(e)} className="catalog-form">
    <label>Resultado<select className="form-select" value={qrtDestino} onChange={e => setQrtDestino(e.target.value as 'disponible' | 'baja')}><option value="disponible">Reparado · disponible</option><option value="baja">Baja definitiva</option></select></label>
    <label>Cantidad<input className="form-input" type="number" min="1" max={qrtTarget.cantidadQrt} step="1" required value={qrtCantidad} onChange={e => setQrtCantidad(e.target.value)} /></label>
-   <DocumentoSelector value={qrtDocumento} onChange={setQrtDocumento} disabled={qrtBusy} required />
+   <DocumentoSelector value={qrtDocumento} onChange={setQrtDocumento} disabled={qrtBusy} required permiteCargar />
    <div className="catalog-actions"><button className="btn btn-primary" disabled={qrtBusy}>Registrar</button><button type="button" className="btn btn-secondary" disabled={qrtBusy} onClick={() => setQrtTarget(null)}>Cancelar</button></div>
   </form>
  </>}
