@@ -6,6 +6,8 @@ export interface Movimiento {
  idEquipo: number | null; serie: string | null; alias: string | null; marca: string | null; modelo: string | null;
 }
 export interface MovimientoDetalle extends Movimiento {
+ dependenciaOrigen: string | null; dependenciaDestino: string | null;
+ estadoOrigen: string | null; estadoDestino: string | null;
  numeroAsset: number | null; fechaCargaAsset: string | null;
  documentos: { idDocumento: number; codigoTipo: string | null; tipoDocumento: string | null; titulo: string | null; descripcion: string | null; fecha: string | null }[];
 }
