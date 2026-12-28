@@ -13,7 +13,7 @@ El sistema busca identificar cada equipo de comunicaciones, su propietario, qui�
 - Los handys se entregan a dependencias; las bases pueden estar en dependencias o instaladas en móviles asociados a una dependencia.
 - Propietario, cargo y custodia son conceptos distintos. No se debe deducir uno a partir de otro en el front.
 - Los recibos agrupan equipos; al completarse generan movimientos individuales e inmutables en el back.
-- Los accesorios se administran por cantidades. Disponible representa el stock del centro de despacho; operativa representa unidades en uso. Los componentes instalados forman parte de las existencias operativas de su dependencia.
+- Los accesorios se administran por cantidades. Disponible representa el stock del centro de despacho (con varios centros, cada uno tiene el suyo); operativa representa unidades en uso. Los componentes instalados forman parte de las existencias operativas de su dependencia.
 - La baja lógica de un registro y la baja de unidades del stock son operaciones diferentes.
 - El ID lógico del equipo (`identiLogico`) es el identificador que necesita ver el operador. `idEquipo` sigue siendo la clave interna para consultas y operaciones.
 - Las observaciones de las entidades se guardan como historial, con fecha y autor. Sus textos no se muestran en las cards de catálogo; se consultan desde la acción de observaciones o al editar, según la entidad.

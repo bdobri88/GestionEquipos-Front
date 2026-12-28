@@ -3,6 +3,7 @@ import type { Operacion, RegistroAuditoria, Valores } from './auditoriaService';
 /** Nombre para mostrar de cada tabla; las que no están se muestran a partir de su nombre. */
 const TABLAS: Record<string, string> = {
   accesorios: 'Accesorios',
+  accesorios_centro: 'Stock de accesorios por centro',
   accesorios_dependencia: 'Accesorios por dependencia',
   cambios_alias: 'Cambios de alias',
   cargas_asset: 'Cargas de Asset',

@@ -7,7 +7,7 @@ import { parseApiError } from '../../services/errorHandler';
 import { DocumentoSelector } from '../documentos/DocumentoSelector';
 import { accesoriosService } from './accesoriosService';
 import { TiposAccesorioAdmin } from './TiposAccesorioAdmin';
-import type { Accesorio, TipoAccesorio } from './accesoriosService';
+import type { Accesorio, CentroStock, TipoAccesorio } from './accesoriosService';
 const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
 const COLUMNAS: CatalogColumn<Accesorio>[] = [
  { key: 'tipo', label: 'Tipo', className: 'catalog-celda-principal', sortValue: a => a.tipoDescripcion, render: a => a.tipoDescripcion || 'Tipo ' + a.tipo },
@@ -34,13 +34,24 @@ export function AccesoriosList() {
   if (!qrtTarget && qrtDialog.current?.open) qrtDialog.current.close();
  }, [qrtTarget]);
  const [tipos, setTipos] = useState<TipoAccesorio[]>([]);
+ const [centros, setCentros] = useState<CentroStock[]>([]);
+ const [centro, setCentro] = useState(0); // 0: todos juntos
+ const [centrosError, setCentrosError] = useState('');
+ useEffect(() => {
+  let activo = true;
+  accesoriosService.centros().then(lista => { if (activo) setCentros(lista); })
+   .catch(err => { if (activo) setCentrosError('No se pudieron cargar los centros de despacho: ' + parseApiError(err).message); });
+  return () => { activo = false; };
+ }, []);
+ const eligeCentro = centros.length > 1;
+ const nombreCentro = centros.length === 1 ? centros[0].nombre : centros.find(c => c.idCentro === centro)?.nombre;
  const [items, setItems] = useState<Accesorio[]>([]);
  const [ready, setReady] = useState(false);
  const [error, setError] = useState('');
  const version = useRef(0);
  const list = useCallback(async () => {
   const current = ++version.current;
-  const [catalogo, opciones] = await Promise.allSettled([accesoriosService.list(), accesoriosService.tipos()]);
+  const [catalogo, opciones] = await Promise.allSettled([accesoriosService.list(centro || undefined), accesoriosService.tipos()]);
   if (current === version.current) {
    if (catalogo.status === 'fulfilled') setItems(catalogo.value);
    if (opciones.status === 'fulfilled') { setTipos(opciones.value); setReady(true); setError(opciones.value.length ? '' : 'No hay tipos activos. Es necesario cargar un tipo en el sistema antes de crear accesorios.'); }
@@ -48,7 +59,7 @@ export function AccesoriosList() {
   }
   if (catalogo.status === 'rejected') throw catalogo.reason;
   return catalogo.value;
- }, []);
+ }, [centro]);
  const options = tipos.map(t => ({ value: String(t.idTipoAccesorio), label: t.descripcion }));
  const historicos = items.filter(a => !tipos.some(t => t.idTipoAccesorio === a.tipo));
  const inactive = [...new Map(historicos.map(a => [a.tipo, { value: String(a.tipo), label: (a.tipoDescripcion || 'Tipo ' + a.tipo) + ' (inactivo)', disabled: true }])).values()];
@@ -63,7 +74,7 @@ export function AccesoriosList() {
   }
   setQrtBusy(true); setQrtError('');
   try {
-   await accesoriosService.resolverQrt(qrtTarget.idAccesorio, qrtDestino, cantidad, idDocumento);
+   await accesoriosService.resolverQrt(qrtTarget.idAccesorio, qrtDestino, cantidad, idDocumento, centro || undefined);
    setQrtTarget(null); setQrtNotice(qrtDestino === 'disponible' ? 'Reparación registrada.' : 'Baja definitiva registrada.');
    setReloadKey(value => value + 1);
   } catch (error) { setQrtError(parseApiError(error).message); }
@@ -72,8 +83,15 @@ export function AccesoriosList() {
  return <>
  {qrtNotice && <p role="status" className="alert">{qrtNotice}</p>}
 
+ {centrosError && <p role="alert" className="alert alert-error">{centrosError}</p>}
+
  <CatalogPage<Accesorio> key={reloadKey} title="Accesorios" singular="accesorio" list={list}
   headerActions={hasRole('Admin') && <TiposAccesorioAdmin onChanged={() => setReloadKey(value => value + 1)} />}
+  subtitle={nombreCentro ? 'Stock de ' + nombreCentro : eligeCentro ? 'Stock de todos los centros de despacho' : undefined}
+  belowHeader={eligeCentro && <div className="glass-card catalog-filtros">
+   <label className="catalog-busqueda-campo">Stock de<select className="form-select" value={centro} onChange={e => { setCentro(Number(e.target.value)); setQrtNotice(''); }}>
+    <option value={0}>Todos los centros</option>{centros.map(c => <option key={c.idCentro} value={c.idCentro}>{c.nombre}</option>)}</select></label>
+  </div>}
   columns={COLUMNAS}
   removalMode="deactivate" remove={accesoriosService.deactivate} canEdit={a => a.activo} showActiveField={false}
   deactivationHint="Se conservarán las cantidades, asociaciones e historial. Esta baja afecta al catálogo, no a las unidades del stock. No se podrá editar ni reactivar el accesorio."
@@ -85,7 +103,7 @@ export function AccesoriosList() {
   searchText={a => [a.tipoDescripcion, a.marca, a.modelo, a.detalle].join(' ')}
   filters={[{ name: 'tipo', label: 'Tipo de accesorio', options: [...options, ...inactive], value: a => String(a.tipo) }]}
   details={a => <><p style={{ whiteSpace: 'pre-wrap' }}>{a.detalle || 'Sin detalle'}</p><dl><dt>Total</dt><dd>{a.cantidadTotal}</dd><dt>Operativa</dt><dd>{a.cantidadOperativa}</dd><dt>Disponible</dt><dd>{a.cantidadDisponible}</dd><dt>QRT</dt><dd>{a.cantidadQrt}</dd><dt>Sumariado</dt><dd>{a.cantidadSumariado}</dd><dt>Baja</dt><dd>{a.cantidadBaja}</dd></dl></>}
-  extraActions={a => hasRole('Admin') && a.cantidadQrt > 0 ? <button className="btn btn-secondary" onClick={() => { setQrtTarget(a); setQrtCantidad('1'); setQrtDocumento(''); setQrtDestino('disponible'); setQrtError(''); setQrtNotice(''); }}>Resolver QRT</button> : null}
+  extraActions={a => !hasRole('Admin') || a.cantidadQrt <= 0 ? null : eligeCentro && !centro ? <p>Para resolver QRT, elegí un centro en «Stock de».</p> : <button className="btn btn-secondary" onClick={() => { setQrtTarget(a); setQrtCantidad('1'); setQrtDocumento(''); setQrtDestino('disponible'); setQrtError(''); setQrtNotice(''); }}>Resolver QRT</button>}
   save={async (values, target) => {
    const data = { tipo: Number(values.tipo), marca: values.marca, modelo: values.modelo, detalle: values.detalle };
    if (target && !target.activo) throw new Error('No se puede editar un accesorio dado de baja.');
@@ -97,7 +115,7 @@ export function AccesoriosList() {
  <dialog ref={qrtDialog} className="catalog-dialog" aria-labelledby="qrt-title" onClose={() => setQrtTarget(null)}>
  {qrtTarget && <>
   <h2 id="qrt-title">Resolver QRT · {qrtTarget.tipoDescripcion} {qrtTarget.marca} {qrtTarget.modelo}</h2>
-  <p>QRT en centro: {qrtTarget.cantidadQrt}. La reparación vuelve al stock disponible; la baja queda registrada como definitiva.</p>
+  <p>QRT en {nombreCentro ?? 'el centro'}: {qrtTarget.cantidadQrt}. La reparación vuelve al stock disponible; la baja queda registrada como definitiva.</p>
   {qrtError && <p role="alert" className="alert alert-error">{qrtError}</p>}
   <form onSubmit={e => void resolverQrt(e)} className="catalog-form">
    <label>Resultado<select className="form-select" value={qrtDestino} onChange={e => setQrtDestino(e.target.value as 'disponible' | 'baja')}><option value="disponible">Reparado · disponible</option><option value="baja">Baja definitiva</option></select></label>
