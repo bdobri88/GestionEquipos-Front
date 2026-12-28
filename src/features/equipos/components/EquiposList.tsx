@@ -80,7 +80,7 @@ export function EquiposList() {
 
   async function save(values: CatalogValues, target: IEquipo | null, activo: boolean) {
     if (!ready) throw new Error('Actualizá el listado para cargar los modelos, tipos y dependencias antes de guardar.');
-    for (const [key, label] of [['identiLogico', 'Identificador lógico'], ['idCustodia', 'Custodia'], ['idCargo', 'Cargo']] as const) {
+    for (const [key, label] of [['idTipoInstalacion', 'Tipo de instalación'], ['identiLogico', 'Identificador lógico'], ['idCustodia', 'Custodia'], ['idCargo', 'Cargo']] as const) {
       if (target?.[key] != null && !values[key]) throw new Error(label + ' ya tiene un valor. Por el momento puede cambiarse, pero no dejarse vacío.');
     }
     const identiLogico = values.identiLogico ? Number(values.identiLogico) : null;
@@ -128,11 +128,11 @@ export function EquiposList() {
         matches: (item, elegido) => [item.idPropietario, item.idCustodia, item.idCargo].some(id => String(id ?? '') === elegido) },
       ...(variosCentros ? [{ name: 'centro', label: 'Centro de despacho', options: centros, value: (item: IEquipo) => String(item.idCentro ?? '') }] : []),
     ]}
-    formHint="Los equipos nuevos se registran como Disponibles. El identificador lógico, la custodia y el cargo, una vez asignados, pueden cambiarse pero por el momento no pueden vaciarse."
+    formHint="Los equipos nuevos se registran como Disponibles. El tipo de instalación, el identificador lógico, la custodia y el cargo, una vez asignados, pueden cambiarse pero por el momento no pueden vaciarse."
     fields={[
       { name: 'serie', label: 'Número de serie', required: true, maxLength: 50 },
       { name: 'idModelo', label: 'Modelo', type: 'select', required: true, options: modelos.map(m => ({ value: String(m.idModelo), label: m.marca + ' ' + m.modelo + (variasCategorias ? ` · ${m.categoria}` : '') + (m.activo ? '' : ' (inactivo)'), disabled: !m.activo })) },
-      { name: 'idTipoInstalacion', label: 'Tipo de instalación', type: 'select', required: true, visible: conDatosDeRadio, options: tipos.map(t => ({ value: String(t.idTipoInstalacion), label: t.descripcion, disabled: t.disabled })) },
+      { name: 'idTipoInstalacion', label: 'Tipo de instalación (sin él no se puede instalar en un móvil)', type: 'select', visible: conDatosDeRadio, options: tipos.map(t => ({ value: String(t.idTipoInstalacion), label: t.descripcion, disabled: t.disabled })) },
       { name: 'identiLogico', label: 'Identificador lógico', type: 'number', visible: conDatosDeRadio, min: 1, max: Number.MAX_SAFE_INTEGER },
       { name: 'alias', label: 'Alias', visible: conDatosDeRadio, maxLength: 50 },
       { name: 'programacion', label: 'Programación', visible: conDatosDeRadio, maxLength: 50 },

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/common/PageHeader';
 import { parseApiError } from '../../services/errorHandler';
-import { movimientosService } from './movimientosService';
+import { cambioDeEstado, movimientosService } from './movimientosService';
 import type { FiltrosMovimientos, PaginaMovimientos } from './movimientosService';
 import { SearchSelect } from '../../components/common/SearchSelect';
 import '../recibos/components/Recibos.css';
@@ -60,8 +60,8 @@ export function MovimientosPage() {
   {validation && <p role="alert">{validation}</p>}
   {loading ? <p role="status">Cargando movimientos…</p> : result?.error ? <div className="alert alert-error" role="alert">{result.error} <button className="btn btn-secondary" onClick={() => setConsulta({ ...consulta })}>Reintentar</button></div> : data && <>
    <p role="status">{data.totalCount} movimientos encontrados</p>
-   <div className="glass-card recibo-block recibo-table" tabIndex={0} role="region" aria-label="Listado de movimientos">{data.items.length ? <table><thead><tr><th>Fecha</th><th>Movimiento</th><th>Serie</th><th>Marca</th><th>Modelo</th><th>Alias</th><th>Recibo</th><th>Detalle</th></tr></thead><tbody>
-    {data.items.map(m => <tr key={m.idMovimiento}><td>{fechaMovimiento(m.fecha)}</td><td>{m.codigoTipo} · {m.tipoMovimiento}</td><td>{m.serie || 'Sin serie'}</td><td>{m.marca || 'Sin información'}</td><td>{m.modelo || 'Sin información'}</td><td>{m.alias || 'Sin alias'}</td><td>{m.idRecibo ? <Link to={'/recibos/' + m.idRecibo}>Recibo {m.numeroRecibo ?? 'asociado'}</Link> : 'Sin recibo'}</td><td><Link className="btn btn-secondary" to={'/movimientos/' + m.idMovimiento}>Ver detalle</Link></td></tr>)}
+   <div className="glass-card recibo-block recibo-table" tabIndex={0} role="region" aria-label="Listado de movimientos">{data.items.length ? <table><thead><tr><th>Fecha</th><th>Movimiento</th><th>Estado del equipo</th><th>Serie</th><th>Marca</th><th>Modelo</th><th>Alias</th><th>Recibo</th><th>Detalle</th></tr></thead><tbody>
+    {data.items.map(m => <tr key={m.idMovimiento}><td>{fechaMovimiento(m.fecha)}</td><td>{m.codigoTipo} · {m.tipoMovimiento}</td><td>{cambioDeEstado(m) ?? '—'}</td><td>{m.serie || 'Sin serie'}</td><td>{m.marca || 'Sin información'}</td><td>{m.modelo || 'Sin información'}</td><td>{m.alias || 'Sin alias'}</td><td>{m.idRecibo ? <Link to={'/recibos/' + m.idRecibo}>Recibo {m.numeroRecibo ?? 'asociado'}</Link> : 'Sin recibo'}</td><td><Link className="btn btn-secondary" to={'/movimientos/' + m.idMovimiento}>Ver detalle</Link></td></tr>)}
    </tbody></table> : <p>No hay movimientos para los filtros seleccionados.</p>}</div>
    {data.totalCount > 10 && <nav className="catalog-paginacion" aria-label="Páginas de movimientos"><button className="btn btn-secondary" disabled={data.pageNumber <= 1} onClick={() => setConsulta({ ...consulta, pageNumber: data.pageNumber - 1 })}>Anterior</button><span>Página {data.pageNumber} de {Math.max(1, data.totalPages)}</span><button className="btn btn-secondary" disabled={data.pageNumber >= data.totalPages} onClick={() => setConsulta({ ...consulta, pageNumber: data.pageNumber + 1 })}>Siguiente</button><label>Por página<select className="form-select" value={consulta.pageSize} onChange={e => setConsulta({ ...consulta, pageSize: Number(e.target.value), pageNumber: 1 })}>{[10,20,50,100].map(n => <option key={n}>{n}</option>)}</select></label></nav>}
   </>}

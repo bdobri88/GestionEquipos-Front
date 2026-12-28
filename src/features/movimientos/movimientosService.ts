@@ -4,6 +4,14 @@ export interface Movimiento {
  idMovimiento: number; fecha: string | null; codigoTipo: string; tipoMovimiento: string;
  observaciones: string | null; idRecibo: number | null; numeroRecibo: number | null;
  idEquipo: number | null; serie: string | null; alias: string | null; marca: string | null; modelo: string | null;
+ /** null en los movimientos anteriores al registro de estados. */
+ estadoOrigen?: string | null; estadoDestino?: string | null; estadoRetorno?: string | null;
+}
+/** De qué estado salió el equipo y a cuál pasó; null si el movimiento no lo registró. */
+export function cambioDeEstado(m: Pick<Movimiento, 'estadoOrigen' | 'estadoDestino'>): string | null {
+ if (!m.estadoOrigen && !m.estadoDestino) return null;
+ if (m.estadoOrigen === m.estadoDestino) return `Sigue en ${m.estadoDestino}`;
+ return `${m.estadoOrigen || 'Sin registrar'} → ${m.estadoDestino || 'Sin registrar'}`;
 }
 export interface MovimientoDetalle extends Movimiento {
  numeroAsset: number | null; fechaCargaAsset: string | null;

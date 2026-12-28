@@ -67,7 +67,7 @@ La pantalla Seguridad muestra información de la sesión y sus claims. No es una
 - **Centros de despacho** (Administración): muestra los centros con sus cantidades, convierte una dependencia en centro y pasa dependencias de un centro a otro, de a varias. Antes de confirmar avisa qué equipos y accesorios tienen en uso: esos siguen siendo del centro que los entregó. Sólo lo modifica quien ve todos los centros. Con más de un centro, el listado de equipos permite filtrar por centro y elegirlo en el alta.
 - **Transferencia entre centros** (tipo 32), con equipos y accesorios. Se inicia desde la selección de equipos o con «Enviar a otro centro» en un accesorio. La prepara y entrega el centro de origen; el de destino la ve marcada «Para recibir» y confirma. Requiere la API con `20261228_transferencia_entre_centros.sql`; con un solo centro no aparece.
 
-**Integración pendiente:** el flujo de completar todavía envía solamente `idEfectivoRecibe`. No consulta `opciones-completado` ni permite elegir estados de destino por equipo. Por eso no debe considerarse terminado frente al contrato actual del back.
+Al completar se consulta `opciones-completado`: si un equipo admite más de un estado de destino, se elige antes de confirmar.
 
 ### Movimientos de equipos
 
@@ -76,7 +76,7 @@ La pantalla Seguridad muestra información de la sesión y sus claims. No es una
 - Detalle con equipo, fecha, tipo, observaciones, documentos asociados y número/fecha Asset cuando existen.
 - Enlace al recibo de origen, si corresponde.
 
-Todavía no hay formulario para registrar un movimiento sin recibo, elegir su estado de destino ni cargar posteriormente el número Asset. Los estados origen/destino/retorno nuevos del back tampoco están incorporados en los tipos y vistas actuales del front.
+Los movimientos sin recibo se registran desde el equipo, con «Acciones disponibles». El listado y el detalle muestran de qué estado salió el equipo y a cuál pasó; los movimientos anteriores al registro de estados figuran sin ese dato. Falta poder cargar después el número Asset.
 
 ### Instalaciones en móviles
 
@@ -109,10 +109,6 @@ El selector de documentos no constituye un ABM documental. No hay pantalla de cr
 
 | Pendiente | Trabajo necesario en React | Dependencia |
 | --- | --- | --- |
-| Completar recibos con estados | Consultar `GET /api/Recibos/{id}/opciones-completado`, mostrar opciones por equipo y enviar `estadosDestino` cuando corresponda. Ante un 409, refrescar opciones y pedir revisar la elección. | Contrato disponible; reglas finales aún en revisión en el back. |
-| Movimientos sin recibo | Consultar `GET /api/Movimientos/opciones` y registrar con `POST /api/Movimientos`, documentos y destino permitido. | Matriz funcional validada; no inventar transiciones desde React. |
-| Mostrar trazabilidad de estados | Incorporar origen, destino y retorno en detalle de movimientos y recibos. | Campos documentados por el back. |
-| Tipo de instalación opcional | Adaptar tipos TypeScript, formulario y validaciones: el back acepta `IdTipoInstalacion` nulo, pero el front aún lo exige. | Diferencia confirmada en el código actual. |
 | Edición de cargo/custodia | Acordar cuándo se permite editar directamente y cuándo debe exigirse recibo/movimiento. El formulario actual permite cambiar esos campos. | Decisión de negocio y validación del back para preservar historial. |
 
 El [estado del backend](../../GestionEquipos/docs/estado-proyecto.md), actualizado también el 21/11/2026, indica que falta consolidar la matriz de estados: destinos múltiples, entradas/salidas de Radiomóvil y efectos de cada acción sobre cargo, custodia, propietario y disponibilidad. No conviene fijar esas reglas en el front antes de cerrar la definición.
@@ -129,7 +125,7 @@ Las unidades instaladas se retiran mediante el circuito de instalaciones. Las so
 
 ### Prioridad 3 — Consultas y experiencia del operador
 
-- **Dashboard:** usa datos de la API, pero conserva equivalencias fijas de estados (`idEstado` 1–4) y el campo anterior `tipoInst`. Debe adaptarse a `idTipoInstalacion` y al catálogo vigente; sus indicadores no están validados contra la nueva máquina de estados. También quedan textos fijos sobre marcas/modelos.
+- **Dashboard:** cuenta los equipos por la descripción del estado, no por su id. «En laboratorio» y «En reparación» se muestran por separado.
 - **Búsqueda por legajo:** la interfaz ya existe, pero descarga efectivos y filtra localmente. Para muchos efectivos debe consumir una búsqueda del servidor. El alta de usuarios todavía usa un desplegable de efectivos.
 - **ID lógico e historial:** el detalle del recibo aún no declara `identiLogico` en el DTO del back revisado. Se resuelve consultando el equipo actual. Definir si los recibos impresos deben conservar una fotografía histórica de esos datos.
 - **Instalaciones:** algunas filas de operaciones todavía muestran IDs de equipo, documento y responsable. Mejorar con serie/ID lógico, nombre y enlaces cuando el contrato lo permita.
