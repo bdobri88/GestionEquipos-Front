@@ -13,6 +13,7 @@ import { parseApiError } from '../../../services/errorHandler';
 import { useAuth } from '../../../context/AuthContext';
 import { AccionesEquipoButton } from '../../movimientos/AccionesEquipoButton';
 import { claseEstadoEquipo } from '../estadoEquipo';
+import { accesoriosService } from '../../accesorios/accesoriosService';
 
 const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
 const modeloDe = (item: IEquipo) => [item.marcaModelo, item.modelo].filter(Boolean).join(' ');
@@ -34,10 +35,14 @@ export function EquiposList() {
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [estados, setEstados] = useState<{ value: string; label: string }[]>([]);
+  // Los que el usuario puede ver. Con más de uno se muestra y se elige; al resto la API le asigna el suyo.
+  const [centros, setCentros] = useState<{ value: string; label: string }[]>([]);
   const [idsConEquipos, setIdsConEquipos] = useState<Set<number>>(new Set());
   const list = useCallback(async () => {
     setReady(false);
     setLoadError('');
+    // Si falla, la pantalla sigue como con un solo centro.
+    const centrosVisibles = accesoriosService.centros().catch(() => []);
     const results = await Promise.allSettled([
       equiposService.list(), modelosEquipoService.list(), dependenciasService.getDependencias(), equiposService.getTiposInstalacion(),
     ]);
@@ -53,6 +58,7 @@ export function EquiposList() {
     }
     if (modelosList.length && !modelosList.some(m => m.activo)) problems.push('No hay modelos activos para registrar equipos.');
     if (dependenciasList.length && !dependenciasList.some(d => d.activo !== false)) problems.push('No hay dependencias activas para registrar equipos.');
+    setCentros((await centrosVisibles).map(c => ({ value: String(c.idCentro), label: c.nombre })));
     setModelos(modelosList);
     setDependencias(dependenciasList);
     setIdsConEquipos(new Set(equipos.flatMap(e => [e.idPropietario, e.idCustodia, e.idCargo]).filter((id): id is number => id != null)));
@@ -87,13 +93,14 @@ export function EquiposList() {
       // El backend valida que el tipo sea activo solo cuando se lo envía.
       const { idTipoInstalacion, ...rest } = data;
       await equiposService.update(target.idEquipo, { ...rest, ...(idTipoInstalacion !== target.idTipoInstalacion ? { idTipoInstalacion } : {}), idEquipo: target.idEquipo, activo });
-    } else return await equiposService.create(data);
+    } else return await equiposService.create({ ...data, ...(values.idCentro ? { idCentro: Number(values.idCentro) } : {}) });
   }
 
   // Para filtrar, solo las dependencias que figuran en algún equipo.
   const dependenciasConEquipos = dependencias.filter(d => idsConEquipos.has(d.idDependencia))
     .map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') }));
   const opcionesDependencias = dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') + (d.activo === false ? ' (inactiva)' : ''), disabled: d.activo === false }));
+  const variosCentros = centros.length > 1;
   return <CatalogPage<IEquipo>
     headerActions={hasRole('Admin') && <Link className="btn btn-secondary" to="/equipos/seleccion">Seleccionar varios para un recibo</Link>}
     columns={COLUMNAS}
@@ -108,6 +115,7 @@ export function EquiposList() {
       { name: 'estado', label: 'Estado del equipo', options: estados, value: item => String(item.idEstado) },
       { name: 'dependencia', label: 'Dependencia (propietaria, custodia o cargo)', options: dependenciasConEquipos,
         matches: (item, elegido) => [item.idPropietario, item.idCustodia, item.idCargo].some(id => String(id ?? '') === elegido) },
+      ...(variosCentros ? [{ name: 'centro', label: 'Centro de despacho', options: centros, value: (item: IEquipo) => String(item.idCentro ?? '') }] : []),
     ]}
     formHint="Los equipos nuevos se registran como Disponibles. El identificador lógico, la custodia y el cargo, una vez asignados, pueden cambiarse pero por el momento no pueden vaciarse."
     fields={[
@@ -120,6 +128,7 @@ export function EquiposList() {
       { name: 'idPropietario', label: 'Dependencia propietaria', type: 'select', required: true, options: opcionesDependencias },
       { name: 'idCustodia', label: 'Dependencia en custodia', type: 'select', options: opcionesDependencias },
       { name: 'idCargo', label: 'Dependencia a cargo', type: 'select', options: opcionesDependencias },
+      ...(variosCentros ? [{ name: 'idCentro', label: 'Centro que lo administra (si no se elige, el de la dependencia a cargo)', type: 'select' as const, createOnly: true, options: centros }] : []),
     ]}
     values={item => ({ serie: item?.serie ?? '', idModelo: String(item?.idModelo ?? ''), idTipoInstalacion: String(item?.idTipoInstalacion ?? ''), identiLogico: String(item?.identiLogico ?? ''), alias: item?.alias ?? '', programacion: item?.programacion ?? '', idPropietario: String(item?.idPropietario ?? ''), idCustodia: String(item?.idCustodia ?? ''), idCargo: String(item?.idCargo ?? '') })}
     searchText={item => [item.serie, item.identiLogico, item.alias, item.programacion, item.marcaModelo, item.modelo, item.tipoInstalacion, item.estado, item.propietario, item.custodia, item.cargo].join(' ')}
@@ -133,6 +142,7 @@ export function EquiposList() {
       <p><strong>Propietario:</strong> {item.propietario || 'Sin información'}</p>
       <p><strong>Custodia:</strong> {item.custodia || 'Sin asignar'}</p>
       <p><strong>Cargo:</strong> {item.cargo || 'Sin asignar'}</p>
+      {variosCentros && <p><strong>Centro de despacho:</strong> {item.centro || 'Sin información'}</p>}
     </>}
     extraActions={(item, reload) => <><Link className="btn btn-secondary" to={`/equipos/${item.idEquipo}/historial-moviles`}>Historial de móviles</Link> <ObservacionesButton tipoEntidad="Equipo" entidadId={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} />{hasRole('Admin') && <> <AccionesEquipoButton onRegistrado={() => void reload(true)} idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} /></>}</>}
   />;

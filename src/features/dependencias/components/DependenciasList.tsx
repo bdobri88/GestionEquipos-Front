@@ -96,6 +96,7 @@ export function DependenciasList() {
       <p><strong>Localidad:</strong> {d.localidad || 'Sin cargar'}{d.partido ? ` · Partido de ${d.partido}` : ''}</p>
       <p><strong>Dirección:</strong> {direccion(d) || 'Sin cargar'}</p>
       <p><strong>Superintendencia:</strong> {nombreDe(d.idSuperintendencia) || 'Sin dependencia superior'}</p>
+      {(d.esCentroDespacho || d.idCentro !== undefined) && <p><strong>Centro de despacho:</strong> {d.esCentroDespacho ? 'Es un centro' : d.centro || 'Sin asignar'}</p>}
     </>}
     extraActions={d => <ObservacionesButton tipoEntidad="Dependencia" entidadId={d.idDependencia} nombre={d.nombre} />}
   />;

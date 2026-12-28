@@ -57,6 +57,9 @@ export interface IEquipo {
   idPropietario?: number | null;
   propietario?: string | null;       // Entidad propietaria (ej: "Ministerio de Seguridad PBA")
 
+  idCentro?: number | null;          // Centro de despacho que lo administra
+  centro?: string | null;
+
   // Campos de auditoría PostgreSQL
   activo: boolean;
   fechaCreacion?: string;
@@ -81,8 +84,10 @@ export interface IEquipoCreateDto {
   idPropietario: number;
   idCustodia: number | null;
   idCargo: number | null;
+  /** Si falta, la API lo deduce de quien tiene el equipo. */
+  idCentro?: number;
 }
-export type IEquipoUpdateDto = Partial<IEquipoCreateDto> & { idEquipo: number; activo?: boolean };
+export type IEquipoUpdateDto = Partial<Omit<IEquipoCreateDto, 'idCentro'>> & { idEquipo: number; activo?: boolean };
 export interface ITipoInstalacion { idTipoInstalacion: number; descripcion: string }
 
 export type TipoInstalacionDesc = 'Handy / Portátil' | 'Base Móvil (Patrulla)' | 'Base Fija (Comisaría)' | 'Repetidora';

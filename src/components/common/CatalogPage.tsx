@@ -24,6 +24,8 @@ export interface CatalogField {
   options?: { value: string; label: string; disabled?: boolean }[];
   required?: boolean;
   maxLength?: number;
+  /** Sólo se pide al agregar. */
+  createOnly?: boolean;
 }
 export type CatalogValues = Record<string, string>;
 
@@ -383,7 +385,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         {loading && props.formReady === false && <p role="status">Cargando opciones del formulario…</p>}
         {props.formHint && <p>{props.formHint}</p>}
         <fieldset disabled={busy || createdId !== null} style={{ border: 0, padding: 0, margin: 0 }}>
-        {props.fields.map(field => <div className="form-group" key={field.name}>
+        {props.fields.filter(field => !target || !field.createOnly).map(field => <div className="form-group" key={field.name}>
           <label className="form-label" htmlFor={`catalog-${field.name}`}>{field.label}{field.required ? ' *' : ''}</label>
           {field.type === 'select' && (field.options?.length ?? 0) > MIN_OPCIONES_BUSCADOR ? <SearchSelect id={`catalog-${field.name}`} required={field.required} value={values[field.name] || ''} onChange={v => setValues(prev => ({ ...prev, [field.name]: v }))}
             options={(field.options ?? []).map(option => ({ ...option, disabled: option.disabled && option.value !== values[field.name] }))}

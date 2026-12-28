@@ -1,0 +1,5 @@
+.centros-tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1.25rem; }
+.centros-asignar { margin: 1rem 0; }
+.centros-paginas { align-items: center; }
+.centros-en-uso { max-height: 200px; overflow-y: auto; margin: .5rem 0 0; padding-left: 1.25rem; }
+.alert.centros-aviso { display: block; }
