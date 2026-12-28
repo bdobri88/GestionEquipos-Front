@@ -4,10 +4,12 @@ export interface CategoriaBien {
   idCategoria: number; nombre: string; activo: boolean;
   /** Lleva alias, identificador lógico, programación y tipo de instalación. */
   usaDatosRadio: boolean;
+  /** Se registra qué efectivo lo tiene a su nombre. */
+  llevaResponsable?: boolean;
   /** Modelos activos. */
   modelos: number;
 }
-type Datos = Partial<Pick<CategoriaBien, 'nombre' | 'usaDatosRadio' | 'activo'>>;
+type Datos = Partial<Pick<CategoriaBien, 'nombre' | 'usaDatosRadio' | 'llevaResponsable' | 'activo'>>;
 
 export const categoriasBienService = createCatalogService<CategoriaBien, Datos, Datos>('/categoriasbien');
 

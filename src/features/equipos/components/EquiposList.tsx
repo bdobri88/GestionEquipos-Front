@@ -13,6 +13,7 @@ import { parseApiError } from '../../../services/errorHandler';
 import { useAuth } from '../../../context/AuthContext';
 import { AccionesEquipoButton } from '../../movimientos/AccionesEquipoButton';
 import { claseEstadoEquipo } from '../estadoEquipo';
+import { ResponsableEquipoButton } from '../../responsables/ResponsableButton';
 import { categoriasDeModelos } from '../../categoriasBien/categoriasBienService';
 import { accesoriosService } from '../../accesorios/accesoriosService';
 
@@ -141,7 +142,7 @@ export function EquiposList() {
       ...(variosCentros ? [{ name: 'idCentro', label: 'Centro que lo administra (si no se elige, el de la dependencia a cargo)', type: 'select' as const, createOnly: true, options: centros }] : []),
     ]}
     values={item => ({ serie: item?.serie ?? '', idModelo: String(item?.idModelo ?? ''), idTipoInstalacion: String(item?.idTipoInstalacion ?? ''), identiLogico: String(item?.identiLogico ?? ''), alias: item?.alias ?? '', programacion: item?.programacion ?? '', idPropietario: String(item?.idPropietario ?? ''), idCustodia: String(item?.idCustodia ?? ''), idCargo: String(item?.idCargo ?? '') })}
-    searchText={item => [item.serie, item.identiLogico, item.alias, item.programacion, item.marcaModelo, item.modelo, item.categoria, item.tipoInstalacion, item.estado, item.propietario, item.custodia, item.cargo].join(' ')}
+    searchText={item => [item.serie, item.identiLogico, item.alias, item.programacion, item.marcaModelo, item.modelo, item.categoria, item.tipoInstalacion, item.estado, item.propietario, item.custodia, item.cargo, item.responsable].join(' ')}
     details={item => <>
       <p><strong>Modelo:</strong> {[item.marcaModelo, item.modelo].filter(Boolean).join(' ') || 'Sin información'}</p>
       {variasCategorias && <p><strong>Categoría:</strong> {item.categoria}</p>}
@@ -155,8 +156,9 @@ export function EquiposList() {
       <p><strong>Propietario:</strong> {item.propietario || 'Sin información'}</p>
       <p><strong>Custodia:</strong> {item.custodia || 'Sin asignar'}</p>
       <p><strong>Cargo:</strong> {item.cargo || 'Sin asignar'}</p>
+      {item.llevaResponsable && <p><strong>Responsable:</strong> {item.responsable || 'Sin asignar'}</p>}
       {variosCentros && <p><strong>Centro de despacho:</strong> {item.centro || 'Sin información'}</p>}
     </>}
-    extraActions={(item, reload) => <><Link className="btn btn-secondary" to={`/equipos/${item.idEquipo}/historial-moviles`}>Historial de móviles</Link> <Link className="btn btn-secondary" to={`/reparaciones?idEquipo=${item.idEquipo}`}>Reparaciones</Link> {hasRole('Admin') && <Link className="btn btn-secondary" to={`/movimientos?idEquipo=${item.idEquipo}`}>Movimientos</Link>} <ObservacionesButton tipoEntidad="Equipo" entidadId={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} />{hasRole('Admin') && <> <AccionesEquipoButton onRegistrado={() => void reload(true)} idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} /></>}</>}
+    extraActions={(item, reload) => <>{item.llevaResponsable && <><ResponsableEquipoButton idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} admiteCambio={item.activo} onCambio={() => void reload(true)} /> </>}<Link className="btn btn-secondary" to={`/equipos/${item.idEquipo}/historial-moviles`}>Historial de móviles</Link> <Link className="btn btn-secondary" to={`/reparaciones?idEquipo=${item.idEquipo}`}>Reparaciones</Link> {hasRole('Admin') && <Link className="btn btn-secondary" to={`/movimientos?idEquipo=${item.idEquipo}`}>Movimientos</Link>} <ObservacionesButton tipoEntidad="Equipo" entidadId={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} />{hasRole('Admin') && <> <AccionesEquipoButton onRegistrado={() => void reload(true)} idEquipo={item.idEquipo} nombre={item.serie || 'Equipo #' + item.idEquipo} /></>}</>}
   />;
 }

@@ -3,6 +3,8 @@ import { CatalogPage } from '../../../components/common/CatalogPage';
 import type { CatalogColumn, CatalogValues } from '../../../components/common/CatalogPage';
 import { efectivosService, JERARQUIAS_PBA } from '../services/efectivosService';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
+import { categoriasBienService } from '../../categoriasBien/categoriasBienService';
+import { BienesEfectivoButton } from '../../responsables/ResponsableButton';
 import type { IEfectivo, IEfectivoCreateDto } from '../../../types/efectivo.types';
 import type { IDependencia } from '../../../types/dependencia.types';
 
@@ -28,11 +30,14 @@ export function EfectivosList() {
   const [dependencias, setDependencias] = useState<IDependencia[]>([]);
   const [cargados, setCargados] = useState<IEfectivo[]>([]);
   const [ready, setReady] = useState(false);
+  // Sólo si alguna categoría de bienes lleva responsable; con una API anterior, no.
+  const [conBienes, setConBienes] = useState(false);
   // La reactivación reenvía el registro completo (PUT), así que se busca por id entre los cargados.
   const porId = useRef(new Map<number, IEfectivo>());
 
   const list = useCallback(async () => {
     setReady(false);
+    void categoriasBienService.list().then(lista => setConBienes(lista.some(c => c.llevaResponsable))).catch(() => setConBienes(false));
     const [efectivos, deps] = await Promise.all([efectivosService.getEfectivos(), dependenciasService.getDependencias()]);
     porId.current = new Map(efectivos.map(ef => [ef.idEfectivo, ef]));
     setDependencias(deps);
@@ -95,5 +100,6 @@ export function EfectivosList() {
       <p><strong>Cargo:</strong> {ef.cargo || 'Sin cargar'}</p>
       <p><strong>Dependencia:</strong> {ef.dependenciaNombre || 'Sin asignar'}</p>
     </>}
+    extraActions={conBienes ? ef => <BienesEfectivoButton idEfectivo={ef.idEfectivo} nombre={nombreCompleto(ef)} /> : undefined}
   />;
 }

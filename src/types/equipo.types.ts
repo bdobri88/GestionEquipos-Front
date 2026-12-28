@@ -35,6 +35,9 @@ export interface IEquipo {
   categoria?: string | null;
   /** Falta si la API es anterior a las categorías: todo es de radio. */
   usaDatosRadio?: boolean;
+  llevaResponsable?: boolean;
+  /** Efectivo que lo tiene a su nombre. */
+  responsable?: string | null;
   idTipoInstalacion?: number | null;
   tipoInstalacion?: string | null;
   estado?: string | null;
