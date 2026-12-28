@@ -26,6 +26,8 @@ export interface CatalogField {
   maxLength?: number;
   /** Sólo se pide al agregar. */
   createOnly?: boolean;
+  /** Si devuelve false según lo ya elegido, no se muestra ni se exige, y se guarda vacío. */
+  visible?: (values: CatalogValues) => boolean;
 }
 export type CatalogValues = Record<string, string>;
 
@@ -198,8 +200,9 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
     event.preventDefault();
     if (busy || !canModify || (props.formReady === false && createdId === null)) return;
     setFormError('');
-    const trimmed = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()]));
-    if (props.fields.some(field => field.required && !trimmed[field.name])) {
+    const ocultos = new Set(props.fields.filter(field => field.visible?.(values) === false).map(field => field.name));
+    const trimmed = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, ocultos.has(key) ? '' : value.trim()]));
+    if (props.fields.some(field => field.required && !ocultos.has(field.name) && !trimmed[field.name])) {
       setFormError('Completá los campos obligatorios.');
       return;
     }
@@ -385,7 +388,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         {loading && props.formReady === false && <p role="status">Cargando opciones del formulario…</p>}
         {props.formHint && <p>{props.formHint}</p>}
         <fieldset disabled={busy || createdId !== null} style={{ border: 0, padding: 0, margin: 0 }}>
-        {props.fields.filter(field => !target || !field.createOnly).map(field => <div className="form-group" key={field.name}>
+        {props.fields.filter(field => (!target || !field.createOnly) && field.visible?.(values) !== false).map(field => <div className="form-group" key={field.name}>
           <label className="form-label" htmlFor={`catalog-${field.name}`}>{field.label}{field.required ? ' *' : ''}</label>
           {field.type === 'select' && (field.options?.length ?? 0) > MIN_OPCIONES_BUSCADOR ? <SearchSelect id={`catalog-${field.name}`} required={field.required} value={values[field.name] || ''} onChange={v => setValues(prev => ({ ...prev, [field.name]: v }))}
             options={(field.options ?? []).map(option => ({ ...option, disabled: option.disabled && option.value !== values[field.name] }))}

@@ -31,7 +31,11 @@ export interface EstadoEquipoNet {
 export interface IEquipo {
   marcaModelo?: string | null;
   modelo?: string | null;
-  idTipoInstalacion: number;
+  idCategoria?: number;
+  categoria?: string | null;
+  /** Falta si la API es anterior a las categorías: todo es de radio. */
+  usaDatosRadio?: boolean;
+  idTipoInstalacion?: number | null;
   tipoInstalacion?: string | null;
   estado?: string | null;
   idEquipo: number;
@@ -80,7 +84,7 @@ export interface IEquipoCreateDto {
   identiLogico: number | null;
   alias: string;
   programacion: string;
-  idTipoInstalacion: number;
+  idTipoInstalacion: number | null;
   idPropietario: number;
   idCustodia: number | null;
   idCargo: number | null;

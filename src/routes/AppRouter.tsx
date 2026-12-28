@@ -28,6 +28,7 @@ import { HistorialEquipoMovilesPage } from '../features/instalaciones/HistorialE
 import { PlantillaInstalacionPage } from '../features/instalaciones/PlantillaInstalacionPage';
 import { FichaReparacionPage } from '../features/reparaciones/FichaReparacionPage';
 import { ReparacionesPage } from '../features/reparaciones/ReparacionesPage';
+import { CategoriasBienPage } from '../features/categoriasBien/CategoriasBienPage';
 import { CentrosPage } from '../features/centros/CentrosPage';
 import { TalleresPage } from '../features/talleres/TalleresPage';
 import { AuditoriaPage } from '../features/auditoria/AuditoriaPage';
@@ -72,6 +73,7 @@ export const AppRouter: React.FC = () => {
         <Route path="/modelos-movil/:id/plantilla-instalacion" element={<PlantillaInstalacionPage />} />
         <Route path="/moviles" element={<MovilesList />} />
         <Route path="/moviles/:id/instalacion" element={<InstalacionMovilPage />} />
+        <Route path="/categorias-bien" element={<RoleRoute allowedRoles={['Admin']}><CategoriasBienPage /></RoleRoute>} />
         <Route path="/modelos-equipo" element={<ModelosEquipoList />} />
 
         <Route path="/unauthorized" element={<UnauthorizedView />} />

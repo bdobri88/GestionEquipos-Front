@@ -33,6 +33,7 @@ export const recibosService = {
           const equipo = unwrapResponse<IEquipo>((await apiClient.get(API_CONFIG.ENDPOINTS.EQUIPOS.BY_ID(linea.idEquipo))).data);
           equipos[start + offset] = {
             ...linea,
+            usaDatosRadio: equipo.usaDatosRadio,
             identiLogico: linea.identiLogico !== undefined ? linea.identiLogico : equipo.identiLogico ?? null,
             marca: linea.marca?.trim() ? linea.marca : equipo.marcaModelo ?? null,
             modelo: linea.modelo?.trim() ? linea.modelo : equipo.modelo ?? null,

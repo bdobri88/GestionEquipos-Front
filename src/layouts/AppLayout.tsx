@@ -45,6 +45,7 @@ const SECCIONES: SeccionMenu[] = [
       { to: '/dependencias', label: 'Dependencias' },
       { to: '/efectivos', label: 'Personal policial' },
       { to: '/localidades', label: 'Localidades' },
+      { to: '/categorias-bien', label: 'Categorías de bienes', soloAdmin: true },
       { to: '/modelos-equipo', label: 'Modelos de equipos' },
       { to: '/modelos-movil', label: 'Modelos de móviles' },
     ],

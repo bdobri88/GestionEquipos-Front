@@ -23,6 +23,7 @@ const TABLAS: Record<string, string> = {
   instalaciones_movil_eventos: 'Operaciones de instalación',
   localidades: 'Localidades',
   modelos_equipo: 'Modelos de equipos',
+  categorias_bien: 'Categorías de bienes',
   modelos_movil: 'Modelos de móviles',
   moviles: 'Móviles',
   movimientos_accesorios: 'Movimientos de accesorios',

@@ -3,11 +3,15 @@ export interface IModeloEquipoCreateDto {
   modelo: string;
   tipo?: string | null;
   descripcion?: string | null;
+  idCategoria?: number;
 }
 
 export interface IModeloEquipo extends IModeloEquipoCreateDto {
   idModelo: number;
   activo: boolean;
+  categoria?: string | null;
+  /** Falta si la API es anterior a las categorías: todo es de radio. */
+  usaDatosRadio?: boolean;
 }
 
 export type IModeloEquipoUpdateDto = IModeloEquipo;

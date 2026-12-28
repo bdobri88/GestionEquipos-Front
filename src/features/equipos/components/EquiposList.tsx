@@ -13,11 +13,13 @@ import { parseApiError } from '../../../services/errorHandler';
 import { useAuth } from '../../../context/AuthContext';
 import { AccionesEquipoButton } from '../../movimientos/AccionesEquipoButton';
 import { claseEstadoEquipo } from '../estadoEquipo';
+import { categoriasDeModelos } from '../../categoriasBien/categoriasBienService';
 import { accesoriosService } from '../../accesorios/accesoriosService';
 
 const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
 const modeloDe = (item: IEquipo) => [item.marcaModelo, item.modelo].filter(Boolean).join(' ');
 
+const COLUMNA_CATEGORIA: CatalogColumn<IEquipo> = { key: 'categoria', label: 'Categoría', sortValue: e => e.categoria, render: e => e.categoria };
 const COLUMNAS: CatalogColumn<IEquipo>[] = [
   { key: 'serie', label: 'Serie', className: 'catalog-celda-mono catalog-celda-principal', sortValue: e => e.serie, render: e => e.serie || vacio('Sin serie') },
   { key: 'modelo', label: 'Modelo', sortValue: modeloDe, render: e => modeloDe(e) || vacio('Sin información') },
@@ -63,13 +65,17 @@ export function EquiposList() {
     setDependencias(dependenciasList);
     setIdsConEquipos(new Set(equipos.flatMap(e => [e.idPropietario, e.idCustodia, e.idCargo]).filter((id): id is number => id != null)));
     setEstados(Array.from(new Map(equipos.map(e => [String(e.idEstado), { value: String(e.idEstado), label: e.estado || 'Sin información' }])).values()));
-    setTipos([...tiposList, ...equipos.filter((e, i, all) => !tiposList.some(t => t.idTipoInstalacion === e.idTipoInstalacion) && all.findIndex(other => other.idTipoInstalacion === e.idTipoInstalacion) === i)
-      .map(e => ({ idTipoInstalacion: e.idTipoInstalacion, descripcion: (e.tipoInstalacion || 'Tipo #' + e.idTipoInstalacion) + ' (inactivo)', disabled: true }))]);
+    setTipos([...tiposList, ...equipos.filter((e, i, all) => e.idTipoInstalacion != null && !tiposList.some(t => t.idTipoInstalacion === e.idTipoInstalacion) && all.findIndex(other => other.idTipoInstalacion === e.idTipoInstalacion) === i)
+      .map(e => ({ idTipoInstalacion: e.idTipoInstalacion!, descripcion: (e.tipoInstalacion || 'Tipo #' + e.idTipoInstalacion) + ' (inactivo)', disabled: true }))]);
     setLoadError(problems.join(' '));
     setReady([modelosResult, dependenciasResult, tiposResult].every(result => result.status === 'fulfilled'));
     if (equiposResult.status === 'rejected') throw equiposResult.reason;
     return equipos;
   }, []);
+
+  const categoriaDe = (idModelo?: number | null) => modelos.find(m => m.idModelo === idModelo)?.idCategoria;
+  // Los datos de radio se piden salvo que el modelo elegido sea de una categoría que no los lleva.
+  const conDatosDeRadio = (values: CatalogValues) => modelos.find(m => String(m.idModelo) === values.idModelo)?.usaDatosRadio !== false;
 
   async function save(values: CatalogValues, target: IEquipo | null, activo: boolean) {
     if (!ready) throw new Error('Actualizá el listado para cargar los modelos, tipos y dependencias antes de guardar.');
@@ -80,19 +86,20 @@ export function EquiposList() {
     if (identiLogico !== null && (!Number.isSafeInteger(identiLogico) || identiLogico <= 0)) throw new Error('El identificador lógico debe ser un entero positivo válido.');
     const data: IEquipoCreateDto = {
       serie: values.serie, alias: values.alias, programacion: values.programacion, identiLogico,
-      idModelo: Number(values.idModelo), idTipoInstalacion: Number(values.idTipoInstalacion),
+      idModelo: Number(values.idModelo), idTipoInstalacion: values.idTipoInstalacion ? Number(values.idTipoInstalacion) : null,
       idPropietario: Number(values.idPropietario), idCustodia: values.idCustodia ? Number(values.idCustodia) : null,
       idCargo: values.idCargo ? Number(values.idCargo) : null,
     };
     if (data.idModelo !== target?.idModelo && !modelos.some(m => m.idModelo === data.idModelo && m.activo)) throw new Error('Seleccioná un modelo activo.');
-    if (data.idTipoInstalacion !== target?.idTipoInstalacion && !tipos.some(t => t.idTipoInstalacion === data.idTipoInstalacion && !t.disabled)) throw new Error('Seleccioná un tipo de instalación activo.');
+    if (target && categoriaDe(target.idModelo) !== categoriaDe(data.idModelo)) throw new Error('Elegí un modelo de la misma categoría que el equipo.');
+    if (data.idTipoInstalacion !== null && data.idTipoInstalacion !== target?.idTipoInstalacion && !tipos.some(t => t.idTipoInstalacion === data.idTipoInstalacion && !t.disabled)) throw new Error('Seleccioná un tipo de instalación activo.');
     for (const key of ['idPropietario', 'idCustodia', 'idCargo'] as const) {
       if (data[key] !== null && data[key] !== target?.[key] && !dependencias.some(d => d.idDependencia === data[key] && d.activo !== false)) throw new Error('Seleccioná dependencias activas para las nuevas asignaciones.');
     }
     if (target) {
       // El backend valida que el tipo sea activo solo cuando se lo envía.
       const { idTipoInstalacion, ...rest } = data;
-      await equiposService.update(target.idEquipo, { ...rest, ...(idTipoInstalacion !== target.idTipoInstalacion ? { idTipoInstalacion } : {}), idEquipo: target.idEquipo, activo });
+      await equiposService.update(target.idEquipo, { ...rest, ...(idTipoInstalacion !== null && idTipoInstalacion !== target.idTipoInstalacion ? { idTipoInstalacion } : {}), idEquipo: target.idEquipo, activo });
     } else return await equiposService.create({ ...data, ...(values.idCentro ? { idCentro: Number(values.idCentro) } : {}) });
   }
 
@@ -100,16 +107,19 @@ export function EquiposList() {
   const dependenciasConEquipos = dependencias.filter(d => idsConEquipos.has(d.idDependencia))
     .map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') }));
   const opcionesDependencias = dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') + (d.activo === false ? ' (inactiva)' : ''), disabled: d.activo === false }));
+  const categorias = categoriasDeModelos(modelos);
+  const variasCategorias = categorias.length > 1;
   const variosCentros = centros.length > 1;
   return <CatalogPage<IEquipo>
     headerActions={hasRole('Admin') && <Link className="btn btn-secondary" to="/equipos/seleccion">Seleccionar varios para un recibo</Link>}
-    columns={COLUMNAS}
+    columns={variasCategorias ? [COLUMNAS[0], COLUMNA_CATEGORIA, ...COLUMNAS.slice(1)] : COLUMNAS}
     title="Equipos" singular="equipo" tipoObservaciones="Equipo" removalMode="deactivate"
     lookup={{ label: 'Número de serie / lectora de código de barras', field: 'serie', maxLength: 50, find: equiposService.findBySerie }}
     formReady={ready} formLoadError={loadError}
     list={list} save={save} remove={equiposService.deactivate} activate={equiposService.activate}
     id={item => item.idEquipo} label={item => item.serie || 'Equipo #' + item.idEquipo}
     filters={[
+      ...(variasCategorias ? [{ name: 'categoria', label: 'Categoría', options: categorias, value: (item: IEquipo) => String(item.idCategoria ?? '') }] : []),
       { name: 'modelo', label: 'Modelo', options: modelos.map(m => ({ value: String(m.idModelo), label: m.marca + ' ' + m.modelo })), value: item => String(item.idModelo) },
       { name: 'tipo', label: 'Tipo de instalación', options: tipos.map(t => ({ value: String(t.idTipoInstalacion), label: t.descripcion })), value: item => String(item.idTipoInstalacion) },
       { name: 'estado', label: 'Estado del equipo', options: estados, value: item => String(item.idEstado) },
@@ -120,25 +130,28 @@ export function EquiposList() {
     formHint="Los equipos nuevos se registran como Disponibles. El identificador lógico, la custodia y el cargo, una vez asignados, pueden cambiarse pero por el momento no pueden vaciarse."
     fields={[
       { name: 'serie', label: 'Número de serie', required: true, maxLength: 50 },
-      { name: 'idModelo', label: 'Modelo', type: 'select', required: true, options: modelos.map(m => ({ value: String(m.idModelo), label: m.marca + ' ' + m.modelo + (m.activo ? '' : ' (inactivo)'), disabled: !m.activo })) },
-      { name: 'idTipoInstalacion', label: 'Tipo de instalación', type: 'select', required: true, options: tipos.map(t => ({ value: String(t.idTipoInstalacion), label: t.descripcion, disabled: t.disabled })) },
-      { name: 'identiLogico', label: 'Identificador lógico', type: 'number', min: 1, max: Number.MAX_SAFE_INTEGER },
-      { name: 'alias', label: 'Alias', maxLength: 50 },
-      { name: 'programacion', label: 'Programación', maxLength: 50 },
+      { name: 'idModelo', label: 'Modelo', type: 'select', required: true, options: modelos.map(m => ({ value: String(m.idModelo), label: m.marca + ' ' + m.modelo + (variasCategorias ? ` · ${m.categoria}` : '') + (m.activo ? '' : ' (inactivo)'), disabled: !m.activo })) },
+      { name: 'idTipoInstalacion', label: 'Tipo de instalación', type: 'select', required: true, visible: conDatosDeRadio, options: tipos.map(t => ({ value: String(t.idTipoInstalacion), label: t.descripcion, disabled: t.disabled })) },
+      { name: 'identiLogico', label: 'Identificador lógico', type: 'number', visible: conDatosDeRadio, min: 1, max: Number.MAX_SAFE_INTEGER },
+      { name: 'alias', label: 'Alias', visible: conDatosDeRadio, maxLength: 50 },
+      { name: 'programacion', label: 'Programación', visible: conDatosDeRadio, maxLength: 50 },
       { name: 'idPropietario', label: 'Dependencia propietaria', type: 'select', required: true, options: opcionesDependencias },
       { name: 'idCustodia', label: 'Dependencia en custodia', type: 'select', options: opcionesDependencias },
       { name: 'idCargo', label: 'Dependencia a cargo', type: 'select', options: opcionesDependencias },
       ...(variosCentros ? [{ name: 'idCentro', label: 'Centro que lo administra (si no se elige, el de la dependencia a cargo)', type: 'select' as const, createOnly: true, options: centros }] : []),
     ]}
     values={item => ({ serie: item?.serie ?? '', idModelo: String(item?.idModelo ?? ''), idTipoInstalacion: String(item?.idTipoInstalacion ?? ''), identiLogico: String(item?.identiLogico ?? ''), alias: item?.alias ?? '', programacion: item?.programacion ?? '', idPropietario: String(item?.idPropietario ?? ''), idCustodia: String(item?.idCustodia ?? ''), idCargo: String(item?.idCargo ?? '') })}
-    searchText={item => [item.serie, item.identiLogico, item.alias, item.programacion, item.marcaModelo, item.modelo, item.tipoInstalacion, item.estado, item.propietario, item.custodia, item.cargo].join(' ')}
+    searchText={item => [item.serie, item.identiLogico, item.alias, item.programacion, item.marcaModelo, item.modelo, item.categoria, item.tipoInstalacion, item.estado, item.propietario, item.custodia, item.cargo].join(' ')}
     details={item => <>
       <p><strong>Modelo:</strong> {[item.marcaModelo, item.modelo].filter(Boolean).join(' ') || 'Sin información'}</p>
-      <p><strong>Instalación:</strong> {item.tipoInstalacion || 'Sin información'}</p>
+      {variasCategorias && <p><strong>Categoría:</strong> {item.categoria}</p>}
+      {item.usaDatosRadio !== false && <p><strong>Instalación:</strong> {item.tipoInstalacion || 'Sin información'}</p>}
       <p><strong>Estado:</strong> {item.estado || 'Sin información'}</p>
-      <p><strong>ID lógico:</strong> {item.identiLogico ?? 'Sin cargar'}</p>
-      <p><strong>Alias:</strong> {item.alias || 'Sin cargar'}</p>
-      <p><strong>Programación:</strong> {item.programacion || 'Sin cargar'}</p>
+      {item.usaDatosRadio !== false && <>
+        <p><strong>ID lógico:</strong> {item.identiLogico ?? 'Sin cargar'}</p>
+        <p><strong>Alias:</strong> {item.alias || 'Sin cargar'}</p>
+        <p><strong>Programación:</strong> {item.programacion || 'Sin cargar'}</p>
+      </>}
       <p><strong>Propietario:</strong> {item.propietario || 'Sin información'}</p>
       <p><strong>Custodia:</strong> {item.custodia || 'Sin asignar'}</p>
       <p><strong>Cargo:</strong> {item.cargo || 'Sin asignar'}</p>

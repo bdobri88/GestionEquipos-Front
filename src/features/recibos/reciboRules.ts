@@ -1,4 +1,4 @@
-import type { CrearRecibo, EstadoRecibo, ReciboAccesorio, ReciboDetalle, TiposDisponibles } from '../../types/recibo.types';
+import type { CrearRecibo, EstadoRecibo, ReciboAccesorio, ReciboDetalle, ReciboEquipo, TiposDisponibles } from '../../types/recibo.types';
 import type { IDependencia } from '../../types/dependencia.types';
 
 export const estadosRecibo: Record<EstadoRecibo, string> = {
@@ -64,3 +64,7 @@ export function validarRecibo(data: CrearRecibo): string | null {
   if ((!data.equiposIds.length && !data.accesorios?.length) || !data.equiposIds.every(positive) || new Set(data.equiposIds).size !== data.equiposIds.length) return 'Seleccioná al menos un equipo, sin duplicados.';
   return null;
 }
+/** Un equipo que no es de radio no lleva alias ni ID lógico: no es que falten. */
+type LineaRadio = Pick<ReciboEquipo, 'alias' | 'identiLogico' | 'usaDatosRadio' | 'datosNoDisponibles'>;
+export const textoAlias = (e: LineaRadio) => e.alias || (e.usaDatosRadio === false ? '—' : 'Sin alias');
+export const textoIdLogico = (e: LineaRadio) => e.identiLogico ?? (e.usaDatosRadio === false ? '—' : e.datosNoDisponibles ? 'No disponible' : 'Sin asignar');

@@ -30,6 +30,8 @@ export interface ReciboEquipo {
   idEquipo: number;
   identiLogico?: number | null;
   datosNoDisponibles?: boolean;
+  /** Con false no lleva alias ni ID lógico. */
+  usaDatosRadio?: boolean;
   serie: string | null;
   alias: string | null;
   marca: string | null;
