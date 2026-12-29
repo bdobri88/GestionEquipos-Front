@@ -139,6 +139,20 @@
   font-weight: 700;
 }
 
+/* Equipos que esperan en reparación */
+.pba-nav-pendientes {
+  display: inline-block;
+  min-width: 1.25rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: var(--radius-full);
+  background: #b45309;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+}
+
 /* Panel de Usuario a la Derecha */
 .pba-nav-right {
   display: flex;

@@ -10,4 +10,6 @@
 .reparaciones-datos dt:first-child { margin-top: 0; }
 .reparaciones-datos dd { margin: .25rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .reparaciones-datos ul { margin: 0; padding-left: 1.25rem; white-space: normal; }
+.reparaciones-observacion { display: block; max-width: 22rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reparaciones-acciones { display: flex; flex-wrap: wrap; gap: .4rem; }
 @media (max-width: 768px) { .reparaciones-falla { max-width: none; white-space: normal; } }

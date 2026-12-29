@@ -88,6 +88,7 @@ export function FichaReparacionPage() {
       <div><dt>Situación</dt><dd><span className={'badge ' + (ficha.resultado === 'REPARADO' ? 'badge-operativo' : ficha.resultado === 'SIN_REPARACION' ? 'badge-fueraservicio' : ficha.resultado ? 'badge-neutro' : 'badge-revision')}>{nombreResultado(ficha.resultado)}</span></dd></div>
       <div><dt>Área</dt><dd>{ficha.taller}</dd></div>
       <div><dt>Ingresó al área</dt><dd>{fecha(ficha.fechaIngreso)}</dd></div>
+      {ficha.recepcion && <div><dt>Lo recibió</dt><dd>{ficha.recepcion.recibidoPor} · {fecha(ficha.recepcion.fecha)}</dd></div>}
       {ficha.fechaCierre && <div><dt>Ficha cerrada</dt><dd>{fecha(ficha.fechaCierre)}</dd></div>}
       <div><dt>Estado del equipo</dt><dd>{ficha.estadoEquipo ?? 'Sin información'}</dd></div>
       {ficha.centro && <div><dt>Centro de despacho</dt><dd>{ficha.centro}</dd></div>}
@@ -150,7 +151,7 @@ function Impresion({ ficha }: { ficha: Reparacion }) {
     <header><h1>Ficha de reparación N.º {ficha.idReparacion}</h1><p>{ficha.centro} · {ficha.taller}</p></header>
     <dl>
       <div><dt>Equipo</dt><dd>{ficha.modelo} · Serie {ficha.serie ?? 'sin cargar'}</dd></div>
-      <div><dt>Ingreso al área</dt><dd>{fecha(ficha.fechaIngreso)}</dd></div>
+      <div><dt>Ingreso al área</dt><dd>{fecha(ficha.fechaIngreso)}{ficha.recepcion && ` · recibió ${ficha.recepcion.recibidoPor}`}</dd></div>
       <div><dt>Resultado</dt><dd>{nombreResultado(ficha.resultado)}{ficha.fechaCierre && ` · ${fecha(ficha.fechaCierre)}`}</dd></div>
     </dl>
     <DatosCerrados ficha={ficha} />

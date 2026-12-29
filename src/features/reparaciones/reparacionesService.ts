@@ -3,6 +3,7 @@ import { unwrapResponse } from '../../services/apiResponse';
 
 export type Resultado = 'REPARADO' | 'SIN_REPARACION' | 'DERIVADO';
 export interface Repuesto { descripcion: string; cantidad: number }
+export interface Recepcion { fecha: string; recibidoPor: string }
 export interface Reparacion {
   idReparacion: number; idEquipo: number; /** Falta con una API anterior. */ idModelo?: number; serie: string | null; modelo: string | null; estadoEquipo: string | null; centro: string | null;
   codigoIngreso: string; taller: string;
@@ -11,6 +12,8 @@ export interface Reparacion {
   fallaInformada: string; diagnostico: string | null; trabajoRealizado: string | null;
   idTecnico: number | null; tecnico: string | null;
   resultado: Resultado | null; fechaCierre: string | null; fechaCreacion: string; registradoPor: string | null;
+  /** null si el área no confirmó que lo recibió; falta con una API anterior. */
+  recepcion?: Recepcion | null;
   repuestos: Repuesto[];
 }
 export interface EquipoEnTaller {
@@ -18,6 +21,15 @@ export interface EquipoEnTaller {
   /** null si salió del taller y quedó la ficha abierta. */
   codigoIngreso: string | null; taller: string | null; desde: string | null;
   idReparacion: number | null; codigoIngresoFicha: string | null; tecnico: string | null;
+  // Los que siguen faltan con una API anterior.
+  /** false si ya estaba en reparación al cargar el sistema: no hay qué recibir. */
+  conIngreso?: boolean;
+  enviadoPor?: string | null;
+  /** Lo que escribió quien registró el ingreso. */
+  observaciones?: string | null;
+  recepcion?: Recepcion | null;
+  /** Ficha ya cerrada de este ingreso: falta registrar la salida. */
+  idReparacionCerrada?: number | null; resultado?: Resultado | null;
 }
 export interface FiltrosReparaciones { pageNumber: number; pageSize: number; idEquipo?: number; abiertas?: boolean; codigoIngreso?: string; serie?: string }
 export interface PaginaReparaciones { items: Reparacion[]; totalCount: number; totalPages: number; pageNumber: number; pageSize: number }
@@ -35,6 +47,8 @@ export const TALLERES = [{ codigo: '05', nombre: 'Técnica' }, { codigo: '06', n
 
 export const reparacionesService = {
   async enTaller() { return unwrapResponse<EquipoEnTaller[]>((await apiClient.get('/reparaciones/en-taller')).data); },
+  async pendientes() { return unwrapResponse<{ porRecibir: number; sinFicha: number }>((await apiClient.get('/reparaciones/pendientes')).data); },
+  async recibir(idEquipo: number) { unwrapResponse((await apiClient.post(`/reparaciones/en-taller/${idEquipo}/recepcion`)).data); },
   async list(params: FiltrosReparaciones, signal?: AbortSignal) {
     const data = unwrapResponse<PaginaReparaciones>((await apiClient.get('/reparaciones', { params, signal })).data);
     if (!data || !Array.isArray(data.items) || !Number.isInteger(data.totalPages)) throw new Error('Respuesta de reparaciones inválida.');
@@ -59,8 +73,8 @@ export function diasEnTaller(desde: string | null, ahora = new Date()): number |
 export const textoDias = (dias: number | null) => dias === null ? 'Sin fecha' : dias === 0 ? 'Hoy' : dias === 1 ? '1 día' : `${dias} días`;
 
 /** Qué hay que hacer con ese equipo. */
-export function situacionFicha(e: EquipoEnTaller): 'sin-ficha' | 'abierta' | 'por-cerrar' {
-  if (e.idReparacion === null) return 'sin-ficha';
+export function situacionFicha(e: EquipoEnTaller): 'por-recibir' | 'sin-ficha' | 'abierta' | 'terminada' | 'por-cerrar' {
+  if (e.idReparacion === null) return e.idReparacionCerrada ? 'terminada' : e.conIngreso && !e.recepcion ? 'por-recibir' : 'sin-ficha';
   return e.codigoIngreso === e.codigoIngresoFicha ? 'abierta' : 'por-cerrar';
 }
 

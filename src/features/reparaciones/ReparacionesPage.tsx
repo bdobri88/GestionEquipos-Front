@@ -12,9 +12,12 @@ import '../../components/common/CatalogPage.css';
 import '../recibos/components/Recibos.css';
 import './Reparaciones.css';
 import { REPARAN } from '../../permisos';
+import { avisarCambioReparaciones } from './usePendientes';
 
-const SITUACIONES = { 'sin-ficha': { texto: 'Sin ficha', badge: 'badge-neutro' }, abierta: { texto: 'Ficha abierta', badge: 'badge-revision' }, 'por-cerrar': { texto: 'Falta cerrar', badge: 'badge-mantenimiento' } };
+const SITUACIONES = { 'por-recibir': { texto: 'Por recibir', badge: 'badge-mantenimiento' }, 'sin-ficha': { texto: 'Sin ficha', badge: 'badge-neutro' }, abierta: { texto: 'Ficha abierta', badge: 'badge-revision' },
+  terminada: { texto: 'Ficha cerrada', badge: 'badge-operativo' }, 'por-cerrar': { texto: 'Falta cerrar', badge: 'badge-mantenimiento' } };
 const POR_PAGINA = 50;
+const nombreEquipo = (e: EquipoEnTaller) => e.serie || 'Equipo #' + e.idEquipo;
 
 export function ReparacionesPage() {
   const [search, setSearch] = useSearchParams();
@@ -35,6 +38,7 @@ function EnTaller() {
   const { hasRole } = useAuth();
   const navigate = useNavigate();
   const dialog = useRef<HTMLDialogElement>(null);
+  const recepcion = useRef<HTMLDialogElement>(null);
   const lock = useRef(false);
   const [equipos, setEquipos] = useState<EquipoEnTaller[] | null>(null);
   const [error, setError] = useState('');
@@ -44,6 +48,8 @@ function EnTaller() {
   const [busqueda, setBusqueda] = useState('');
   const [pagina, setPagina] = useState(1);
   const [elegido, setElegido] = useState<EquipoEnTaller | null>(null);
+  const [porRecibir, setPorRecibir] = useState<EquipoEnTaller | null>(null);
+  const [aviso, setAviso] = useState('');
   const [falla, setFalla] = useState('');
   const [tecnico, setTecnico] = useState('');
   const [busy, setBusy] = useState(false);
@@ -60,7 +66,7 @@ function EnTaller() {
   const visibles = useMemo(() => {
     const texto = busqueda.trim().toLocaleLowerCase('es');
     return (equipos ?? []).filter(e => (!taller || e.codigoIngreso === taller) && (!situacion || situacionFicha(e) === situacion)
-      && (!texto || [e.serie, e.alias, e.modelo, e.cargo].join(' ').toLocaleLowerCase('es').includes(texto)));
+      && (!texto || [e.serie, e.alias, e.modelo, e.cargo, e.enviadoPor, e.observaciones].join(' ').toLocaleLowerCase('es').includes(texto)));
   }, [equipos, taller, situacion, busqueda]);
   const paginas = Math.max(1, Math.ceil(visibles.length / POR_PAGINA));
   const actual = Math.min(pagina, paginas);
@@ -71,43 +77,77 @@ function EnTaller() {
     if (!elegido || lock.current) return;
     if (!falla.trim()) { setDialogError('Indicá la falla informada.'); return; }
     lock.current = true; setBusy(true); setDialogError('');
-    try { navigate('/reparaciones/' + await reparacionesService.abrir(elegido.idEquipo, falla.trim(), tecnico ? Number(tecnico) : null)); }
+    try {
+      const id = await reparacionesService.abrir(elegido.idEquipo, falla.trim(), tecnico ? Number(tecnico) : null);
+      avisarCambioReparaciones(); navigate('/reparaciones/' + id);
+    }
     catch (err) { setDialogError(parseApiError(err).message); }
     finally { lock.current = false; setBusy(false); }
   }
+
+  async function recibir() {
+    if (!porRecibir || lock.current) return;
+    lock.current = true; setBusy(true); setDialogError('');
+    try {
+      await reparacionesService.recibir(porRecibir.idEquipo);
+      setAviso(`Recibido: ${nombreEquipo(porRecibir)}.`); recepcion.current?.close(); setRecarga(n => n + 1); avisarCambioReparaciones();
+    }
+    catch (err) { setDialogError(parseApiError(err).message); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  /** El rol Técnico trabaja sólo con los de su Técnica. */
+  const esSuyo = (e: EquipoEnTaller) => hasRole(REPARAN) && (!hasRole('Tecnico') || e.codigoIngreso === TECNICA);
+  function pedirFicha(e: EquipoEnTaller) { setElegido(e); setFalla(e.observaciones ?? ''); setTecnico(''); setDialogError(''); setAviso(''); dialog.current?.showModal(); }
+  function pedirRecepcion(e: EquipoEnTaller) { setPorRecibir(e); setDialogError(''); setAviso(''); recepcion.current?.showModal(); }
 
   if (error) return <p role="alert" className="alert alert-error">{error} <button className="btn btn-secondary" onClick={() => { setError(''); setRecarga(n => n + 1); }}>Reintentar</button></p>;
   if (!equipos) return <p role="status">Cargando equipos en reparación…</p>;
   return <>
     <div className="glass-card recibo-block recibo-inline">
-      <label>Buscar<input className="form-input" type="search" placeholder="Serie, alias, modelo o a cargo de" value={busqueda} onChange={e => { setBusqueda(e.target.value); setPagina(1); }} /></label>
+      <label>Buscar<input className="form-input" type="search" placeholder="Serie, modelo, quién lo envió…" value={busqueda} onChange={e => { setBusqueda(e.target.value); setPagina(1); }} /></label>
       <label>Área<select className="form-select" value={taller} onChange={e => { setTaller(e.target.value); setPagina(1); }}><option value="">Todas</option>
         {TALLERES.map(t => <option key={t.codigo} value={t.codigo}>{t.nombre} · {equipos.filter(e => e.codigoIngreso === t.codigo).length}</option>)}</select></label>
-      <label>Ficha<select className="form-select" value={situacion} onChange={e => { setSituacion(e.target.value); setPagina(1); }}><option value="">Todas</option>
+      <label>Situación<select className="form-select" value={situacion} onChange={e => { setSituacion(e.target.value); setPagina(1); }}><option value="">Todas</option>
         {Object.entries(SITUACIONES).map(([valor, s]) => <option key={valor} value={valor}>{s.texto} · {equipos.filter(e => situacionFicha(e) === valor).length}</option>)}</select></label>
     </div>
+    {aviso && <p role="status">{aviso}</p>}
     <p role="status">{visibles.length === 1 ? '1 equipo' : `${visibles.length} equipos`}</p>
     {visibles.length ? <div className="glass-card catalog-tabla-contenedor"><table className="catalog-tabla">
-      <thead><tr><th>Serie</th><th>Modelo</th><th>Área</th><th>Hace</th><th>A cargo de</th>{conCentro && <th>Centro</th>}<th>Técnico</th><th>Ficha</th><th><span className="sr-only">Acción</span></th></tr></thead>
+      <thead><tr><th>Serie</th><th>Modelo</th><th>Área</th><th>Hace</th><th>Enviado por</th><th>A cargo de</th>{conCentro && <th>Centro</th>}<th>Técnico</th><th>Situación</th><th><span className="sr-only">Acción</span></th></tr></thead>
       <tbody>{visibles.slice((actual - 1) * POR_PAGINA, actual * POR_PAGINA).map(e => { const s = SITUACIONES[situacionFicha(e)]; return <tr key={e.idEquipo}>
         <td data-label="Serie" className="catalog-celda-mono catalog-celda-principal">{e.serie || 'Sin serie'}</td>
         <td data-label="Modelo">{e.modelo}</td>
         <td data-label="Área">{e.taller ?? `Ya salió (${e.estado})`}</td>
         <td data-label="Hace">{e.taller ? textoDias(diasEnTaller(e.desde)) : '—'}</td>
+        <td data-label="Enviado por">{e.enviadoPor ?? '—'}{e.observaciones && <small className="reparaciones-observacion">{e.observaciones}</small>}</td>
         <td data-label="A cargo de">{e.cargo ?? 'Sin asignar'}</td>
         {conCentro && <td data-label="Centro">{e.centro ?? '—'}</td>}
         <td data-label="Técnico">{e.tecnico ?? '—'}</td>
-        <td data-label="Ficha"><span className={'badge ' + s.badge}>{s.texto}</span></td>
-        <td>{e.idReparacion !== null ? <Link className="btn btn-secondary btn-sm" to={'/reparaciones/' + e.idReparacion}>Ver ficha</Link>
-          : hasRole(REPARAN) && (!hasRole('Tecnico') || e.codigoIngreso === TECNICA) && <button className="btn btn-primary btn-sm" onClick={() => { setElegido(e); setFalla(''); setTecnico(''); setDialogError(''); dialog.current?.showModal(); }}>Abrir ficha</button>}</td>
+        <td data-label="Situación"><span className={'badge ' + s.badge}>{s.texto}</span>{e.resultado && <small className="reparaciones-observacion">{nombreResultado(e.resultado)}</small>}</td>
+        <td><div className="reparaciones-acciones">
+          {(e.idReparacion ?? e.idReparacionCerrada) && <Link className="btn btn-secondary btn-sm" to={'/reparaciones/' + (e.idReparacion ?? e.idReparacionCerrada)}>Ver ficha</Link>}
+          {e.idReparacion === null && esSuyo(e) && <>
+            {situacionFicha(e) === 'por-recibir' && <button className="btn btn-primary btn-sm" aria-label={'Recibir ' + nombreEquipo(e)} onClick={() => pedirRecepcion(e)}>Recibir</button>}
+            <button className={'btn btn-sm ' + (situacionFicha(e) === 'sin-ficha' ? 'btn-primary' : 'btn-secondary')} onClick={() => pedirFicha(e)}>{e.idReparacionCerrada ? 'Abrir otra' : 'Abrir ficha'}</button></>}
+        </div></td>
       </tr>; })}</tbody></table></div>
       : <div className="glass-card catalog-empty"><p>{equipos.length ? 'Ningún equipo coincide con los filtros.' : 'No hay equipos en reparación.'}</p></div>}
     {paginas > 1 && <nav className="catalog-paginacion" aria-label="Páginas"><button className="btn btn-secondary" disabled={actual === 1} onClick={() => setPagina(actual - 1)}>Anterior</button><span>Página {actual} de {paginas}</span><button className="btn btn-secondary" disabled={actual === paginas} onClick={() => setPagina(actual + 1)}>Siguiente</button></nav>}
+    <dialog ref={recepcion} className="catalog-dialog" aria-labelledby="recibir-equipo" onCancel={e => { if (busy) e.preventDefault(); }} onClose={() => setPorRecibir(null)}>
+      {porRecibir && <form className="catalog-form" onSubmit={e => { e.preventDefault(); void recibir(); }}>
+        <h2 id="recibir-equipo">¿Llegó {nombreEquipo(porRecibir)}?</h2>
+        <p>{porRecibir.modelo} · a {porRecibir.taller}{porRecibir.enviadoPor && <> · lo envió {porRecibir.enviadoPor}</>}{porRecibir.desde && ` el ${new Date(porRecibir.desde).toLocaleDateString('es-AR')}`}</p>
+        {porRecibir.observaciones && <p className="reparaciones-observacion">{porRecibir.observaciones}</p>}
+        <p>Queda anotado que lo recibiste vos, con la fecha y la hora.</p>
+        {dialogError && <p role="alert" className="alert alert-error">{dialogError}</p>}
+        <div className="catalog-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => recepcion.current?.close()}>Cancelar</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Recibido'}</button></div>
+      </form>}
+    </dialog>
     <dialog ref={dialog} className="catalog-dialog" aria-labelledby="abrir-ficha" onCancel={e => { if (busy) e.preventDefault(); }} onClose={() => setElegido(null)}>
       {elegido && <form className="catalog-form" onSubmit={e => void abrir(e)}>
-        <h2 id="abrir-ficha">Abrir ficha · {elegido.serie || 'Equipo #' + elegido.idEquipo}</h2>
+        <h2 id="abrir-ficha">Abrir ficha · {nombreEquipo(elegido)}</h2>
         <p>{elegido.modelo} · en {elegido.taller}</p>
-        <label>Falla informada *<textarea className="form-input" rows={3} maxLength={2000} required value={falla} disabled={busy} onChange={e => setFalla(e.target.value)} /></label>
+        <label>Falla informada *<textarea className="form-input" rows={3} maxLength={2000} required value={falla} disabled={busy} onChange={e => setFalla(e.target.value)} />{elegido.observaciones && <small className="reparaciones-observacion">Viene de lo que escribió {elegido.enviadoPor ?? 'quien lo envió'}. La podés corregir.</small>}</label>
         <label>Técnico<SearchSelect value={tecnico} onChange={setTecnico} disabled={busy || tecnicos.cargando} emptyLabel="Sin asignar" placeholder={tecnicos.cargando ? 'Cargando…' : 'Sin asignar'} options={tecnicos.opciones} /></label>
         {(dialogError || tecnicos.error) && <p role="alert" className="alert alert-error">{dialogError || tecnicos.error}</p>}
         <div className="catalog-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => dialog.current?.close()}>Cancelar</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Abriendo…' : 'Abrir ficha'}</button></div>

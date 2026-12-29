@@ -4,7 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { PbaLogo } from '../components/common/PbaLogo';
 import { ThemeToggle } from '../components/common/ThemeToggle';
 import './AppLayout.css';
-import { ADMINISTRAN, VEN_RECIBOS, nombreRol } from '../permisos';
+import { usePendientes } from '../features/reparaciones/usePendientes';
+import { ADMINISTRAN, REPARAN, VEN_RECIBOS, nombreRol } from '../permisos';
 import type { UserRole } from '../types/auth.types';
 
 interface ItemMenu {
@@ -66,6 +67,10 @@ const SECCIONES: SeccionMenu[] = [
   },
 ];
 
+const CON_PENDIENTES = '/reparaciones';
+const Pendientes = ({ cantidad }: { cantidad: number }) => cantidad > 0
+  ? <span className="pba-nav-pendientes" title={cantidad === 1 ? '1 equipo espera en reparación' : `${cantidad} equipos esperan en reparación`}>{cantidad > 99 ? '99+' : cantidad}</span> : null;
+
 export const AppLayout: React.FC = () => {
   const { user, logout, hasRole } = useAuth();
   const navigate = useNavigate();
@@ -73,6 +78,7 @@ export const AppLayout: React.FC = () => {
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
   const [seccionAbierta, setSeccionAbierta] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
+  const pendientes = usePendientes(hasRole(REPARAN), location.pathname);
 
   const secciones = SECCIONES
     .map(s => ({ ...s, items: s.items.filter(i => !i.roles || hasRole(i.roles)) }))
@@ -141,13 +147,13 @@ export const AppLayout: React.FC = () => {
                     aria-controls={`menu-${s.id}`}
                     onClick={() => setSeccionAbierta(actual => (actual === s.id ? null : s.id))}
                   >
-                    {s.label} <span className="pba-nav-flecha" aria-hidden="true">▾</span>
+                    {s.label} {s.items.some(i => i.to === CON_PENDIENTES) && <Pendientes cantidad={pendientes} />}<span className="pba-nav-flecha" aria-hidden="true">▾</span>
                   </button>
                   <ul id={`menu-${s.id}`} className="pba-nav-desplegable">
                     {s.items.map(i => (
                       <li key={i.to}>
                         <NavLink to={i.to} onClick={cerrarMenus} className={({ isActive }) => `pba-nav-item ${isActive ? 'active' : ''}`}>
-                          {i.label}
+                          {i.label} {i.to === CON_PENDIENTES && <Pendientes cantidad={pendientes} />}
                         </NavLink>
                       </li>
                     ))}

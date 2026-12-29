@@ -35,6 +35,13 @@ test('reparaciones: una ficha de otra área queda por cerrar', () => {
   assert.equal(situacionFicha({ ...equipo, codigoIngreso: null }), 'por-cerrar');
   assert.equal(situacionFicha({ ...equipo, idReparacion: null }), 'sin-ficha');
 });
+test('reparaciones: la bandeja separa lo que falta recibir, lo que espera ficha y lo terminado', () => {
+  const equipo = { idReparacion: null, codigoIngreso: '05', codigoIngresoFicha: null, conIngreso: true, recepcion: null, idReparacionCerrada: null };
+  assert.equal(situacionFicha(equipo), 'por-recibir');
+  assert.equal(situacionFicha({ ...equipo, conIngreso: false }), 'sin-ficha');
+  assert.equal(situacionFicha({ ...equipo, recepcion: { fecha: '2026-12-29', recibidoPor: 'A' } }), 'sin-ficha');
+  assert.equal(situacionFicha({ ...equipo, idReparacionCerrada: 4 }), 'terminada');
+});
 test('reparaciones: repuestos vacíos se ignoran y los incompletos se avisan', () => {
   assert.deepEqual(repuestosParaEnviar([{ descripcion: ' Batería ', cantidad: '2' }, { descripcion: '', cantidad: '1' }]), [{ descripcion: 'Batería', cantidad: 2 }]);
   assert.throws(() => repuestosParaEnviar([{ descripcion: '', cantidad: '3' }]), /qué repuesto/);
