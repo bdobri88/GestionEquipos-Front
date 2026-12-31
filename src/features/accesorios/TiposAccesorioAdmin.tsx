@@ -46,15 +46,15 @@ export function TiposAccesorioAdmin({ onChanged }: { onChanged: () => void }) {
         <label>Nuevo tipo<input className="form-input" maxLength={50} value={nuevo} disabled={busy} onChange={e => setNuevo(e.target.value)} /></label>
         <button className="btn btn-primary" disabled={busy}>Agregar</button>
       </form>
-      <p>Los nombres se guardan en mayúsculas y no pueden repetirse.</p>
+      <p>Los nombres se guardan en mayúsculas y no pueden repetirse.{tipos.some(t => t.modificable === false) && ' Los usan todos los centros de despacho: los corrige quien ve todos.'}</p>
       <ul>{tipos.map(t => <li key={t.idTipoAccesorio}>
         {editando?.id === t.idTipoAccesorio
           ? <><input className="form-input" maxLength={50} value={editando.texto} disabled={busy} onChange={e => setEditando({ id: t.idTipoAccesorio, texto: e.target.value })} />
             <button type="button" className="btn btn-primary" disabled={busy || !editando.texto.trim()} onClick={() => void ejecutar(() => accesoriosService.actualizarTipo(t.idTipoAccesorio, { descripcion: editando.texto.trim() }))}>Guardar</button>
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setEditando(null)}>Cancelar</button></>
-          : <><strong>{t.descripcion}</strong>{t.activo === false && ' (de baja)'}{' '}
+          : <><strong>{t.descripcion}</strong>{t.activo === false && ' (de baja)'}{t.modificable !== false && <>{' '}
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setEditando({ id: t.idTipoAccesorio, texto: t.descripcion })}>Renombrar</button>{' '}
-            <button type="button" className={t.activo === false ? 'btn btn-primary' : 'btn btn-danger'} disabled={busy} onClick={() => void ejecutar(() => accesoriosService.actualizarTipo(t.idTipoAccesorio, { activo: t.activo === false }))}>{t.activo === false ? 'Reactivar' : 'Dar de baja'}</button></>}
+            <button type="button" className={t.activo === false ? 'btn btn-primary' : 'btn btn-danger'} disabled={busy} onClick={() => void ejecutar(() => accesoriosService.actualizarTipo(t.idTipoAccesorio, { activo: t.activo === false }))}>{t.activo === false ? 'Reactivar' : 'Dar de baja'}</button></>}</>}
       </li>)}</ul>
       <div className="catalog-actions"><button type="button" className="btn btn-secondary" onClick={() => dialog.current?.close()}>Cerrar</button></div>
     </dialog>

@@ -7,6 +7,8 @@ export interface ILocalidad {
   nombre: string;
   partido: string;
   activo: boolean;
+  /** Falso para quien es de un centro y no el único: lo usan todos. */
+  modificable?: boolean;
 }
 
 export interface ILocalidadCreateDto {

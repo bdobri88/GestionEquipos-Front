@@ -53,10 +53,18 @@ function Detalle({ id }: { id: number }) {
     void recibosService.getParaMostrar(id).then(data => { if (current) setRecibo(data); })
       .catch(err => { if (current) { setError(parseApiError(err).message); setRecibo(null); } })
       .finally(() => { if (current) setLoading(false); });
-    void efectivosService.getEfectivos().then(data => { if (current) { setEfectivos(data); setPersonError(''); } })
-      .catch(() => { if (current) setPersonError('No se pudieron cargar los nombres de los efectivos. Se muestran sus IDs.'); });
     return () => { current = false; };
   }, [id, retry]);
+
+  // Quién entrega y quién recibe.
+  const [idEntrega, idRecibe] = [recibo?.idEfectivoEntrega ?? null, recibo?.idEfectivoRecibe ?? null];
+  useEffect(() => {
+    let current = true;
+    const ids = [...new Set([idEntrega, idRecibe])].filter(x => x !== null);
+    Promise.all(ids.map(x => efectivosService.getEfectivoById(x))).then(data => { if (current) { setEfectivos(data); setPersonError(''); } })
+      .catch(() => { if (current) setPersonError('No se pudieron cargar los nombres de los efectivos. Se muestran sus IDs.'); });
+    return () => { current = false; };
+  }, [idEntrega, idRecibe, retry]);
 
   const abierto = recibo ? puedeEditarRecibo(recibo.estado) : false;
   const { modificar: editable, completar: puedeCompletar } = recibo && opera ? permisosRecibo(recibo) : { modificar: false, completar: false };

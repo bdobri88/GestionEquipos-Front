@@ -2,10 +2,10 @@ import { apiClient } from '../../services/apiClient';
 import { unwrapResponse } from '../../services/apiResponse';
 import { parseApiError } from '../../services/errorHandler';
 export interface Accesorio {
- idAccesorio: number; tipo: number; tipoDescripcion: string | null; marca: string | null; modelo: string | null; detalle: string | null; activo: boolean;
+ idAccesorio: number; tipo: number; tipoDescripcion: string | null; marca: string | null; modelo: string | null; detalle: string | null; activo: boolean; modificable?: boolean;
  cantidadTotal: number; cantidadOperativa: number; cantidadDisponible: number; cantidadQrt: number; cantidadSumariado: number; cantidadBaja: number;
 }
-export interface TipoAccesorio { idTipoAccesorio: number; descripcion: string; activo?: boolean }
+export interface TipoAccesorio { idTipoAccesorio: number; descripcion: string; activo?: boolean; modificable?: boolean }
 export interface DependenciaAccesorio { idDependencia: number; nombre: string; cantidadOperativa: number; cantidadLibre: number }
 export interface CentroStock { idCentro: number; nombre: string }
 export interface AccesorioDatos { tipo: number; marca: string; modelo: string; detalle: string }

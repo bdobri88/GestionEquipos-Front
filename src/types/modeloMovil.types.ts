@@ -7,6 +7,8 @@ export interface IModeloMovilCreateDto {
 export interface IModeloMovil extends IModeloMovilCreateDto {
   idModeloMovil: number;
   activo: boolean;
+  /** Falso para quien es de un centro y no el único: lo usan todos. */
+  modificable?: boolean;
 }
 
 export type IModeloMovilUpdateDto = IModeloMovil;

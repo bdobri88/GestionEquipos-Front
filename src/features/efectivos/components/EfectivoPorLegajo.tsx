@@ -19,11 +19,10 @@ export function EfectivoPorLegajo({ label, value, onChange, disabled = false }: 
     const current = ++version.current;
     setBusy(true); setMessage(''); setResults([]);
     try {
-      // El endpoint actual no filtra: limitar los resultados mostrados al legajo exacto.
-      const items = (await efectivosService.getEfectivos()).filter(e => e.legajo === number && e.activo);
+      const item = await efectivosService.porLegajo(number);
       if (current !== version.current) return;
-      setResults(items);
-      if (!items.length) setMessage('No hay un efectivo activo con ese legajo.');
+      setResults(item?.activo ? [item] : []);
+      if (!item?.activo) setMessage('No hay un efectivo activo con ese legajo.');
     } catch (err) { if (current === version.current) setMessage(parseApiError(err).message); }
     finally { if (current === version.current) setBusy(false); }
   }

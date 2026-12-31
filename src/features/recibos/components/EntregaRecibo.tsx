@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { parseApiError } from '../../../services/errorHandler';
@@ -23,7 +23,8 @@ export function EntregaRecibo({ recibo, editable, disabled, onSaved }: { recibo:
   const version = useRef(0);
   const [filas, setFilas] = useState<Record<number, Fila>>({});
   const [lineas, setLineas] = useState<Linea[]>([]);
-  const [moviles, setMoviles] = useState<IMovil[]>([]);
+  /** Por RO, a medida que se escriben. Null: no hay un móvil con ese RO. */
+  const [moviles, setMoviles] = useState<Record<number, IMovil | null>>({});
   const [creando, setCreando] = useState<number | null>(null); // equipo cuyo móvil se está creando
   const [catalogo, setCatalogo] = useState<Accesorio[]>([]);
   const [cargando, setCargando] = useState(false);
@@ -32,22 +33,33 @@ export function EntregaRecibo({ recibo, editable, disabled, onSaved }: { recibo:
   const accesorios = recibo.accesorios ?? [];
   const indicados = recibo.equipos.filter(e => e.instalacion);
 
+  const porBuscar = [...new Set(Object.values(filas).filter(f => f.instalacion === 'MOVIL' && esEntero(f.ro)).map(f => Number(f.ro)))].filter(ro => !(ro in moviles)).join();
+  useEffect(() => {
+    if (!porBuscar) return;
+    let vigente = true;
+    const espera = setTimeout(() => {
+      Promise.all(porBuscar.split(',').map(async ro => [ro, await movilesService.porRo(Number(ro))] as const))
+        .then(nuevos => { if (vigente) setMoviles(actual => ({ ...actual, ...Object.fromEntries(nuevos) })); })
+        .catch(err => { if (vigente) setError('No se pudo buscar el móvil: ' + parseApiError(err).message); });
+    }, 300);
+    return () => { vigente = false; clearTimeout(espera); };
+  }, [porBuscar]);
+
   if (!recibo.admiteInstalacion || (!editable && !indicados.length && !accesorios.length)) return null;
 
   function abrir() {
     const actual = ++version.current;
     setFilas(Object.fromEntries(recibo.equipos.map(e => [e.idEquipo, { instalacion: e.instalacion ?? '', ro: e.ro?.toString() ?? '', vehiculo: e.vehiculo ?? '' }])));
     setLineas(accesorios.map(a => ({ idAccesorio: a.idAccesorio, nombre: nombreAccesorio(a), cantidad: String(a.cantidad), disponible: a.cantidadDisponible })));
-    setError(''); setCreando(null); setCargando(true);
+    setError(''); setCreando(null); setMoviles({}); setCargando(true);
     dialog.current?.showModal();
-    void Promise.all([movilesService.list(), recibo.admiteAccesorios ? accesoriosService.list(recibo.idDependenciaOrigen ?? undefined) : []]).then(([m, a]) => {
-      if (actual !== version.current) return;
-      setMoviles(m); setCatalogo(a.filter(x => x.activo));
-    }).catch(err => { if (actual === version.current) setError('No se pudieron cargar los móviles y accesorios: ' + parseApiError(err).message); })
+    void (recibo.admiteAccesorios ? accesoriosService.list(recibo.idDependenciaOrigen ?? undefined) : Promise.resolve([])).then(a => {
+      if (actual === version.current) setCatalogo(a.filter(x => x.activo));
+    }).catch(err => { if (actual === version.current) setError('No se pudieron cargar los accesorios: ' + parseApiError(err).message); })
       .finally(() => { if (actual === version.current) setCargando(false); });
   }
   const cambiar = (id: number, cambio: Partial<Fila>) => setFilas(actual => ({ ...actual, [id]: { ...actual[id], ...cambio } }));
-  const conRo = (ro: string) => esEntero(ro) ? moviles.find(m => m.ro === Number(ro)) : undefined;
+  const conRo = (ro: string) => esEntero(ro) ? moviles[Number(ro)] : undefined;
 
   async function guardar(event: FormEvent) {
     event.preventDefault();
@@ -84,7 +96,7 @@ export function EntregaRecibo({ recibo, editable, disabled, onSaved }: { recibo:
     <dialog ref={dialog} className="catalog-dialog recibo-modal" aria-labelledby="entrega-title" onCancel={e => { if (busy) e.preventDefault(); }} onClose={() => { version.current++; }}>
       <form className="recibo-fields" onSubmit={guardar}>
         <h2 id="entrega-title">Instalación y accesorios del recibo N.º {recibo.numeroRecibo}</h2>
-        {cargando && <p role="status">Cargando móviles y accesorios…</p>}
+        {cargando && <p role="status">Cargando accesorios…</p>}
         {recibo.equipos.map(e => {
           const fila = filas[e.idEquipo];
           if (!fila) return null;
@@ -105,9 +117,9 @@ export function EntregaRecibo({ recibo, editable, disabled, onSaved }: { recibo:
                 ? <p role="status">Móvil registrado: {[movil.marcaModelo, movil.modelo, movil.dominio && 'dominio ' + movil.dominio, movil.dependenciaNombre].filter(Boolean).join(' · ')}</p>
                 : creando !== e.idEquipo && <label>Marca y modelo del vehículo (opcional)<input className="form-input" autoComplete="off" maxLength={150} value={fila.vehiculo} onChange={ev => cambiar(e.idEquipo, { vehiculo: ev.target.value })} /></label>}
               {existente && !movil && <p className="alert alert-warning" role="status"><span>El móvil con ese RO está dado de baja. Podés guardarlo igual o reactivarlo desde <Link to="/moviles">Móviles</Link>.</span></p>}
-              {!existente && !cargando && esEntero(fila.ro) && (creando === e.idEquipo
+              {existente === null && (creando === e.idEquipo
                 ? <CrearMovilRecibo ro={Number(fila.ro)} idDependencia={recibo.idDependenciaDestino!} dependencia={recibo.dependenciaDestino || 'la dependencia de destino'} disabled={busy} onCancelar={() => setCreando(null)}
-                  onCreado={async () => { setMoviles(await movilesService.list()); setCreando(null); setError(''); }} />
+                  onCreado={async () => { const ro = Number(fila.ro), nuevo = await movilesService.porRo(ro); setMoviles(m => ({ ...m, [ro]: nuevo })); setCreando(null); setError(''); }} />
                 : <div className="recibo-entrega-linea"><p role="status">No hay un móvil registrado con ese RO. Podés guardarlo igual o registrarlo ahora.</p>
                   <button type="button" className="btn btn-secondary" disabled={creando !== null || !recibo.idDependenciaDestino} onClick={() => setCreando(e.idEquipo)}>Crear el móvil</button></div>)}
               {!fila.ro.trim() && !fila.vehiculo.trim() && <p>Si lo dejás vacío, en el recibo impreso queda el espacio para que lo complete el técnico.</p>}

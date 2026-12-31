@@ -202,7 +202,7 @@ export function InstalacionMovilPage() {
       </div>}
 
       {/* 4. Configuración: se usa poco, queda plegada */}
-      {configura && <details className="glass-card instalacion-block instalacion-plegable">
+      {configura && datos.modificable !== false && <details className="glass-card instalacion-block instalacion-plegable">
         <summary>Configuración de la instalación</summary>
         {datos.idModeloMovil && <>
           <h3>Plantilla del modelo{plantilla ? ` · ${plantilla.modelo}` : ''}</h3>

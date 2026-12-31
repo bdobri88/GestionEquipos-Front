@@ -1,12 +1,15 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CatalogPage } from '../../../components/common/CatalogPage';
 import type { CatalogColumn, CatalogValues } from '../../../components/common/CatalogPage';
-import { GRUPOS, grupoDeEstado } from '../../dashboard/estadosEquipo';
+import { GRUPOS } from '../../dashboard/estadosEquipo';
 import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
 import { modelosEquipoService } from '../../modelosEquipo/services/modelosEquipoService';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
 import { equiposService } from '../services/equiposService';
+import type { FiltrosEquipos } from '../services/equiposService';
+import type { ConsultaPagina } from '../../../services/listadoPagina';
+import { idsDeEstado } from '../filtroEstado';
 import type { IEquipo, IEquipoCreateDto, ITipoInstalacion } from '../../../types/equipo.types';
 import type { IModeloEquipo } from '../../../types/modeloEquipo.types';
 import type { IDependencia } from '../../../types/dependencia.types';
@@ -47,16 +50,26 @@ export function EquiposList() {
   // Los que el usuario puede ver. Con más de uno se muestra y se elige; al resto la API le asigna el suyo.
   const [centros, setCentros] = useState<{ value: string; label: string }[]>([]);
   const [idsConEquipos, setIdsConEquipos] = useState<Set<number>>(new Set());
+  // El grupo de estados se elige por nombre y se pide por id: hace falta tener los estados.
+  const filtros = useRef<Promise<FiltrosEquipos> | null>(null);
+  const pagina = useCallback(async (consulta: ConsultaPagina) => {
+    const { grupo, estado } = consulta.filtros;
+    if (!grupo) return equiposService.pagina(consulta, estado ? [Number(estado)] : undefined);
+    const ids = idsDeEstado((await (filtros.current ??= equiposService.filtros())).estados, grupo, estado);
+    return ids.length ? equiposService.pagina(consulta, ids) : { items: [], totalCount: 0 };
+  }, []);
   const list = useCallback(async () => {
     setReady(false);
     setLoadError('');
     // Si falla, la pantalla sigue como con un solo centro.
     const centrosVisibles = accesoriosService.centros().catch(() => []);
+    filtros.current = equiposService.filtros();
     const results = await Promise.allSettled([
-      equiposService.list(), modelosEquipoService.list(), dependenciasService.getDependencias(), equiposService.getTiposInstalacion(),
+      filtros.current, modelosEquipoService.list(), dependenciasService.getDependencias(), equiposService.getTiposInstalacion(),
     ]);
-    const [equiposResult, modelosResult, dependenciasResult, tiposResult] = results;
-    const equipos = equiposResult.status === 'fulfilled' ? equiposResult.value : [];
+    const [filtrosResult, modelosResult, dependenciasResult, tiposResult] = results;
+    const usados = filtrosResult.status === 'fulfilled' ? filtrosResult.value : { estados: [], tiposInstalacion: [], idsDependencias: [] };
+    if (filtrosResult.status === 'rejected') filtros.current = null;
     const modelosList = modelosResult.status === 'fulfilled' ? modelosResult.value : [];
     const dependenciasList = dependenciasResult.status === 'fulfilled' ? dependenciasResult.value : [];
     const tiposList = tiposResult.status === 'fulfilled' ? tiposResult.value : [];
@@ -70,14 +83,13 @@ export function EquiposList() {
     setCentros((await centrosVisibles).map(c => ({ value: String(c.idCentro), label: c.nombre })));
     setModelos(modelosList);
     setDependencias(dependenciasList);
-    setIdsConEquipos(new Set(equipos.flatMap(e => [e.idPropietario, e.idCustodia, e.idCargo]).filter((id): id is number => id != null)));
-    setEstados(Array.from(new Map(equipos.map(e => [String(e.idEstado), { value: String(e.idEstado), label: e.estado || 'Sin información' }])).values()));
-    setTipos([...tiposList, ...equipos.filter((e, i, all) => e.idTipoInstalacion != null && !tiposList.some(t => t.idTipoInstalacion === e.idTipoInstalacion) && all.findIndex(other => other.idTipoInstalacion === e.idTipoInstalacion) === i)
-      .map(e => ({ idTipoInstalacion: e.idTipoInstalacion!, descripcion: (e.tipoInstalacion || 'Tipo #' + e.idTipoInstalacion) + ' (inactivo)', disabled: true }))]);
+    setIdsConEquipos(new Set(usados.idsDependencias));
+    setEstados(usados.estados.map(e => ({ value: String(e.id), label: e.nombre || 'Sin información' })));
+    setTipos([...tiposList, ...usados.tiposInstalacion.filter(u => !tiposList.some(t => t.idTipoInstalacion === u.id))
+      .map(u => ({ idTipoInstalacion: u.id!, descripcion: (u.nombre || 'Tipo #' + u.id) + ' (inactivo)', disabled: true }))]);
     setLoadError(problems.join(' '));
     setReady([modelosResult, dependenciasResult, tiposResult].every(result => result.status === 'fulfilled'));
-    if (equiposResult.status === 'rejected') throw equiposResult.reason;
-    return equipos;
+    if (filtrosResult.status === 'rejected') throw filtrosResult.reason;
   }, []);
 
   const categoriaDe = (idModelo?: number | null) => modelos.find(m => m.idModelo === idModelo)?.idCategoria;
@@ -124,18 +136,17 @@ export function EquiposList() {
     title="Equipos" singular="equipo" tipoObservaciones="Equipo" removalMode="deactivate"
     lookup={{ label: 'Número de serie / lectora de código de barras', field: 'serie', maxLength: 50, find: equiposService.findBySerie }}
     formReady={ready} formLoadError={loadError}
-    list={list} save={save} remove={equiposService.deactivate} activate={equiposService.activate}
+    list={list} pagina={pagina} obtener={equiposService.obtener} save={save} remove={equiposService.deactivate} activate={equiposService.activate}
     key={grupo} initialFilters={{ grupo }} printable
     id={item => item.idEquipo} label={item => item.serie || 'Equipo #' + item.idEquipo}
     filters={[
-      ...(variasCategorias ? [{ name: 'categoria', label: 'Categoría', options: categorias, value: (item: IEquipo) => String(item.idCategoria ?? '') }] : []),
-      { name: 'modelo', label: 'Modelo', options: modelos.map(m => ({ value: String(m.idModelo), label: m.marca + ' ' + m.modelo })), value: item => String(item.idModelo) },
-      { name: 'tipo', label: 'Tipo de instalación', options: tipos.map(t => ({ value: String(t.idTipoInstalacion), label: t.descripcion })), value: item => String(item.idTipoInstalacion) },
-      { name: 'grupo', label: 'Grupo de estados', options: Object.entries(GRUPOS).map(([value, label]) => ({ value, label })), value: item => grupoDeEstado(item.estado) },
-      { name: 'estado', label: 'Estado del equipo', options: estados, value: item => String(item.idEstado) },
-      { name: 'dependencia', label: 'Dependencia (propietaria, custodia o cargo)', options: dependenciasConEquipos,
-        matches: (item, elegido) => [item.idPropietario, item.idCustodia, item.idCargo].some(id => String(id ?? '') === elegido) },
-      ...(variosCentros ? [{ name: 'centro', label: 'Centro de despacho', options: centros, value: (item: IEquipo) => String(item.idCentro ?? '') }] : []),
+      ...(variasCategorias ? [{ name: 'categoria', label: 'Categoría', options: categorias }] : []),
+      { name: 'modelo', label: 'Modelo', options: modelos.map(m => ({ value: String(m.idModelo), label: m.marca + ' ' + m.modelo })) },
+      { name: 'tipo', label: 'Tipo de instalación', options: tipos.map(t => ({ value: String(t.idTipoInstalacion), label: t.descripcion })) },
+      { name: 'grupo', label: 'Grupo de estados', options: Object.entries(GRUPOS).map(([value, label]) => ({ value, label })) },
+      { name: 'estado', label: 'Estado del equipo', options: estados },
+      { name: 'dependencia', label: 'Dependencia (propietaria, custodia o cargo)', options: dependenciasConEquipos },
+      ...(variosCentros ? [{ name: 'centro', label: 'Centro de despacho', options: centros }] : []),
     ]}
     formHint="Los equipos nuevos se registran como Disponibles. El tipo de instalación, el identificador lógico, la custodia y el cargo, una vez asignados, pueden cambiarse pero por el momento no pueden vaciarse."
     fields={[
@@ -151,7 +162,6 @@ export function EquiposList() {
       ...(variosCentros ? [{ name: 'idCentro', label: 'Centro que lo administra (si no se elige, el de la dependencia a cargo)', type: 'select' as const, createOnly: true, options: centros }] : []),
     ]}
     values={item => ({ serie: item?.serie ?? '', idModelo: String(item?.idModelo ?? ''), idTipoInstalacion: String(item?.idTipoInstalacion ?? ''), identiLogico: String(item?.identiLogico ?? ''), alias: item?.alias ?? '', programacion: item?.programacion ?? '', idPropietario: String(item?.idPropietario ?? ''), idCustodia: String(item?.idCustodia ?? ''), idCargo: String(item?.idCargo ?? '') })}
-    searchText={item => [item.serie, item.identiLogico, item.alias, item.programacion, item.marcaModelo, item.modelo, item.categoria, item.tipoInstalacion, item.estado, item.propietario, item.custodia, item.cargo, item.responsable].join(' ')}
     details={item => <>
       <p><strong>Modelo:</strong> {[item.marcaModelo, item.modelo].filter(Boolean).join(' ') || 'Sin información'}</p>
       {variasCategorias && <p><strong>Categoría:</strong> {item.categoria}</p>}

@@ -17,9 +17,10 @@ export function grupoDeEstado(estado: string | null | undefined): GrupoEstado {
   return 'otro';
 }
 
-export function contarPorGrupo(equipos: { estado?: string | null }[]): Record<GrupoEstado, number> {
+/** Equipos activos de cada grupo, a partir de cuántos hay en cada estado. */
+export function contarPorGrupo(estados: { nombre: string | null; activos: number }[]): Record<GrupoEstado, number> {
   const total: Record<GrupoEstado, number> = { operativo: 0, reparacion: 0, laboratorio: 0, baja: 0, otro: 0 };
-  for (const e of equipos) total[grupoDeEstado(e.estado)]++;
+  for (const e of estados) total[grupoDeEstado(e.nombre)] += e.activos;
   return total;
 }
 

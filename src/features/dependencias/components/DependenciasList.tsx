@@ -3,6 +3,7 @@ import { CatalogPage } from '../../../components/common/CatalogPage';
 import type { CatalogColumn, CatalogValues } from '../../../components/common/CatalogPage';
 import { ObservacionesButton } from '../../observaciones/components/ObservacionesButton';
 import { AccesoriosDependenciaButton } from '../../accesorios/AccesoriosDependenciaButton';
+import { SOLO_PROPIOS } from '../../../services/filtrosListado';
 import { dependenciasService } from '../services/dependenciasService';
 import type { IDependencia, IDependenciaCreateDto } from '../../../types/dependencia.types';
 import type { ILocalidad } from '../../../types/localidad.types';
@@ -80,7 +81,9 @@ export function DependenciasList() {
     singular="dependencia" tipoObservaciones="Dependencia" removalMode="deactivate"
     list={list} remove={dependenciasService.deleteDependencia} activate={activate} save={save}
     id={d => d.idDependencia} label={d => d.nombre}
+    avisoNoModificable="A las dependencias de otro centro de despacho las modifica ese centro o quien ve todos."
     filters={[
+      ...(cargadas.some(d => d.modificable === false) ? [{ ...SOLO_PROPIOS, matches: (d: Dep) => d.modificable !== false }] : []),
       { name: 'localidad', label: 'Localidad', options: conDependencias(localidades.map(l => ({ value: String(l.idLocalidad), label: `${l.nombre} (${l.partido})` })), cargadas.map(d => String(d.idLocalidad))), value: d => String(d.idLocalidad) },
       { name: 'superior', label: 'Superintendencia', options: superiores, value: d => String(d.idSuperintendencia ?? '') },
     ]}

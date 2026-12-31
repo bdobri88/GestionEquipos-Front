@@ -21,9 +21,11 @@ export interface InstalacionMovil {
   instalacionAnteriorSinConciliar: boolean;
   equiposActuales: EquipoInstalado[]; equiposDisponibles: EquipoDisponibleInstalacion[]; componentes: ComponenteInstalado[];
   historialEquipos: HistorialEquipoMovil[]; eventos: EventoInstalacion[];
+  /** Falso si el móvil es de otro centro: se instala, pero no se cambian sus requisitos. */
+  modificable?: boolean;
 }
 export interface ComponentePlantilla { idAccesorio: number; nombre: string; cantidadRequerida: number }
-export interface PlantillaInstalacion { idModeloMovil: number; modelo: string; activo: boolean; componentes: ComponentePlantilla[] }
+export interface PlantillaInstalacion { idModeloMovil: number; modelo: string; activo: boolean; componentes: ComponentePlantilla[]; modificable?: boolean }
 export interface OperacionInstalacion {
   accion: string; idEquipo?: number; idAccesorio?: number; cantidad?: number;
   idDocumento?: number; observaciones?: string;

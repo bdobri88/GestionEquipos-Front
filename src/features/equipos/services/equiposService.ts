@@ -1,19 +1,33 @@
 import { apiClient } from '../../../services/apiClient';
 import { API_CONFIG } from '../../../config/api.config';
 import { unwrapResponse } from '../../../services/apiResponse';
+import { parametrosPagina, pedirPagina } from '../../../services/listadoPagina';
+import type { Cantidad, ConsultaPagina } from '../../../services/listadoPagina';
 import { createCatalogService } from '../../../services/catalogService';
 import type { BusquedaEquipos, EstadoEquipo, PaginaEquipos } from '../../../types/seleccionEquipos.types';
 import type { IEquipo, IEquipoCreateDto, IEquipoUpdateDto, ITipoInstalacion } from '../../../types/equipo.types';
 
+export interface FiltrosEquipos { estados: Cantidad[]; tiposInstalacion: Cantidad[]; idsDependencias: number[] }
+export interface ResumenEquipos { activos: number; porEstado: Cantidad[]; porModelo: Cantidad[] }
+
 const endpoint = API_CONFIG.ENDPOINTS.EQUIPOS;
-const { list, create, update, remove } = createCatalogService<IEquipo, IEquipoCreateDto, IEquipoUpdateDto>(endpoint.BASE);
+const { create, update, remove } = createCatalogService<IEquipo, IEquipoCreateDto, IEquipoUpdateDto>(endpoint.BASE);
 export const equiposService = {
   async buscarAsignacion(params: BusquedaEquipos, signal?: AbortSignal): Promise<PaginaEquipos> {
     const result = unwrapResponse<PaginaEquipos>((await apiClient.get(endpoint.BASE + '/busqueda-asignacion', { params, signal })).data);
     if (!result || !Array.isArray(result.items) || !Number.isInteger(result.totalPages)) throw new Error('La API devolvió una búsqueda inválida.');
     return result;
   },
-  list, getEquipos: list, create, update, deactivate: remove,
+  create, update, deactivate: remove,
+  /** `idsEstado`: los que resultan de elegir un grupo, un estado o los dos. */
+  pagina(consulta: ConsultaPagina, idsEstado?: number[]) {
+    const { categoria, modelo, tipo, dependencia, centro } = consulta.filtros;
+    return pedirPagina<IEquipo>(endpoint.BASE, parametrosPagina(consulta, { idCategoria: categoria, idModelo: modelo, idTipoInstalacion: tipo, idsEstado, idDependencia: dependencia, idCentro: centro }));
+  },
+  async obtener(id: number): Promise<IEquipo> { return unwrapResponse<IEquipo>((await apiClient.get(`${endpoint.BASE}/${id}`)).data); },
+  /** Lo que figura en algún equipo, para armar los filtros. */
+  async filtros(): Promise<FiltrosEquipos> { return unwrapResponse<FiltrosEquipos>((await apiClient.get(endpoint.BASE + '/filtros')).data); },
+  async resumen(): Promise<ResumenEquipos> { return unwrapResponse<ResumenEquipos>((await apiClient.get(endpoint.BASE + '/resumen')).data); },
   async findBySerie(serie: string): Promise<IEquipo | null> {
     const value = serie.trim();
     if (!value || value.length > 50) throw new Error('Ingresá una serie de hasta 50 caracteres.');

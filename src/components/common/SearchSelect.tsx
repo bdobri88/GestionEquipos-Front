@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { parseApiError } from '../../services/errorHandler';
 import './SearchSelect.css';
 
 export interface SearchSelectOption {
@@ -11,7 +12,10 @@ interface SearchSelectProps {
   id?: string;
   value: string;
   onChange: (value: string) => void;
+  /** Con `buscar`, sólo hace falta la elegida, para mostrar su nombre. */
   options: SearchSelectOption[];
+  /** Para listas que no conviene bajar enteras: devuelve las que tienen el texto. No debe cambiar entre renders. */
+  buscar?: (texto: string) => Promise<SearchSelectOption[]>;
   /** Texto cuando no hay nada elegido. */
   placeholder?: string;
   /** Si se indica, agrega al principio una opción con valor "" (por ejemplo "Todas"). */
@@ -36,7 +40,7 @@ const coincide = (label: string, terminos: string[]) => {
  * Pensado para listas largas (dependencias, modelos, efectivos).
  */
 export const SearchSelect: React.FC<SearchSelectProps> = ({
-  id, value, onChange, options, placeholder = 'Seleccionar…', emptyLabel, required, disabled, sort = true, ...rest
+  id, value, onChange, options, buscar, placeholder = 'Seleccionar…', emptyLabel, required, disabled, sort = true, ...rest
 }) => {
   const autoId = useId();
   const inputId = id ?? `ss-${autoId}`;
@@ -47,17 +51,38 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({
   const [busqueda, setBusqueda] = useState('');
   const [activo, setActivo] = useState(0);
 
+  const [encontradas, setEncontradas] = useState<{ texto: string; opciones: SearchSelectOption[]; error?: string } | null>(null);
+  const [elegida, setElegida] = useState<SearchSelectOption | null>(null);
+  useEffect(() => {
+    if (!buscar || !abierto) return;
+    let vigente = true;
+    const espera = setTimeout(() => {
+      buscar(busqueda.trim()).then(opciones => { if (vigente) setEncontradas({ texto: busqueda, opciones }); })
+        .catch(err => { if (vigente) setEncontradas({ texto: busqueda, opciones: [], error: parseApiError(err).message }); });
+    }, busqueda ? 250 : 0);
+    return () => { vigente = false; clearTimeout(espera); };
+  }, [buscar, abierto, busqueda]);
+  // Mientras se busca no se ofrece lo anterior: Enter elegiría a otra persona.
+  const buscando = !!buscar && encontradas?.texto !== busqueda;
+
   const ordenadas = useMemo(() => {
+    if (buscar) {
+      const base = buscando ? [] : encontradas!.opciones;
+      return emptyLabel !== undefined && !busqueda.trim() ? [{ value: '', label: emptyLabel }, ...base] : base;
+    }
     const base = sort ? [...options].sort((a, b) => a.label.localeCompare(b.label, 'es', { sensitivity: 'base', numeric: true })) : options;
     return emptyLabel !== undefined ? [{ value: '', label: emptyLabel }, ...base] : base;
-  }, [options, sort, emptyLabel]);
+  }, [options, sort, emptyLabel, buscar, buscando, encontradas, busqueda]);
 
-  const seleccionada = ordenadas.find(o => o.value === value && (o.value !== '' || emptyLabel !== undefined));
+  const seleccionada = buscar && value ? (elegida?.value === value ? elegida : options.find(o => o.value === value))
+    : buscar && emptyLabel !== undefined ? { value: '', label: emptyLabel }
+    : ordenadas.find(o => o.value === value && (o.value !== '' || emptyLabel !== undefined));
 
   const filtradas = useMemo(() => {
+    if (buscar) return ordenadas;
     const terminos = normalizar(busqueda).split(/\s+/).filter(Boolean);
     return terminos.length ? ordenadas.filter(o => coincide(o.label, terminos)) : ordenadas;
-  }, [ordenadas, busqueda]);
+  }, [ordenadas, busqueda, buscar]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -106,6 +131,7 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({
 
   const elegir = (opcion?: SearchSelectOption) => {
     if (!opcion || opcion.disabled) return;
+    setElegida(opcion);
     onChange(opcion.value);
     cerrar();
   };
@@ -153,7 +179,8 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({
         onInvalid={e => (e.target as HTMLInputElement).setCustomValidity(value ? '' : 'Elegí una opción de la lista.')}
         onFocus={() => document.getElementById(inputId)?.focus()} />}
       {abierto && <ul className="ss-lista" id={listId} role="listbox" ref={lista}>
-        {filtradas.length === 0 && <li className="ss-vacio">Sin resultados para “{busqueda}”</li>}
+        {buscando ? <li className="ss-vacio">Buscando…</li> : encontradas?.error ? <li className="ss-vacio">{encontradas.error}</li>
+          : filtradas.length === 0 && <li className="ss-vacio">Sin resultados{busqueda && ` para “${busqueda}”`}</li>}
         {filtradas.map((o, i) => (
           <li
             key={o.value || '__vacio'}

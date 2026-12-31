@@ -27,6 +27,7 @@ export function EventosList() {
   return <CatalogPage<IEvento>
     title="Eventos" singular="evento"
     removalMode="deactivate"
+    avisoNoModificable="Los eventos los usan todos los centros de despacho. Cada uno lo modifica el centro que lo cargó o quien ve todos."
     permisos={{ agregar: OPERAN, editar: OPERAN }}
     columns={COLUMNAS}
     fields={[
@@ -38,7 +39,7 @@ export function EventosList() {
     list={eventosService.list} remove={eventosService.deactivate}
     id={item => item.idEvento} label={item => item.descripcion}
     values={item => ({ descripcion: item?.descripcion || '', desde: calendarDate(item?.desde), hasta: calendarDate(item?.hasta) })}
-    details={item => <><p>Inicio: {displayDate(item.desde)}</p><p>Finalización: {item.hasta ? displayDate(item.hasta) : 'Sin fecha de finalización'}</p></>}
+    details={item => <><p>Inicio: {displayDate(item.desde)}</p><p>Finalización: {item.hasta ? displayDate(item.hasta) : 'Sin fecha de finalización'}</p>{item.centro && <p>Lo cargó: {item.centro}</p>}</>}
     save={async (values, target, activo) => {
       const desde = new Date(values.desde);
       const hasta = values.hasta ? new Date(values.hasta) : null;

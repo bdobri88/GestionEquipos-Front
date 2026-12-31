@@ -14,6 +14,8 @@ export interface IMovil extends IMovilCreateDto {
   modelo: string | null;
   dependenciaNombre: string | null;
   activo: boolean;
+  /** El usuario lo puede corregir, si su rol lo permite: es de su centro o ve todos. */
+  modificable?: boolean;
 }
 
 export interface IMovilUpdateDto extends IMovilCreateDto {

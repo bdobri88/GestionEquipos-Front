@@ -6,7 +6,7 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { SearchSelect } from '../../components/common/SearchSelect';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../services/errorHandler';
-import { useOpcionesTecnico } from './useOpcionesTecnico';
+import { buscarEfectivo } from '../efectivos/opcionesEfectivo';
 import { TECNICA, RESULTADOS, nombreResultado, reparacionesService, repuestosParaEnviar } from './reparacionesService';
 import type { DatosFicha, Reparacion, Resultado } from './reparacionesService';
 import '../../components/common/CatalogPage.css';
@@ -46,10 +46,8 @@ export function FichaReparacionPage() {
   }, [id, recarga]);
 
   const editable = hasRole(REPARAN) && !!ficha && !ficha.fechaCierre && (!hasRole('Tecnico') || ficha.codigoIngreso === TECNICA);
-  const tecnicos = useOpcionesTecnico(editable);
-  // El técnico actual puede estar dado de baja: se mantiene en la lista.
-  const opciones = ficha?.idTecnico && !tecnicos.opciones.some(o => o.value === String(ficha.idTecnico))
-    ? [{ value: String(ficha.idTecnico), label: ficha.tecnico ?? 'Técnico actual' }, ...tecnicos.opciones] : tecnicos.opciones;
+  // El actual, aunque esté dado de baja.
+  const tecnicoActual = ficha?.idTecnico ? [{ value: String(ficha.idTecnico), label: ficha.tecnico ?? 'Técnico actual' }] : [];
   const cambio = !!ficha && !!form && JSON.stringify(datosComparables(form)) !== JSON.stringify(datosComparables(formularioDe(ficha)));
   useEffect(() => {
     if (!cambio) return;
@@ -99,8 +97,7 @@ export function FichaReparacionPage() {
     {editable ? <form className="glass-card recibo-block" onSubmit={e => { e.preventDefault(); void ejecutar(async () => reparacionesService.guardar(id, datos()), 'Ficha guardada.'); }}>
       <fieldset className="recibo-fields" disabled={busy}>
         <label>Falla informada *<textarea className="form-input" rows={2} maxLength={2000} required value={form.fallaInformada} onChange={e => poner({ fallaInformada: e.target.value })} /></label>
-        <label>Técnico<SearchSelect value={form.idTecnico} onChange={v => poner({ idTecnico: v })} disabled={busy || tecnicos.cargando} emptyLabel="Sin asignar" placeholder={tecnicos.cargando ? 'Cargando…' : 'Sin asignar'} options={opciones} /></label>
-        {tecnicos.error && <p role="alert" className="alert alert-error">{tecnicos.error}</p>}
+        <label>Técnico<SearchSelect value={form.idTecnico} onChange={v => poner({ idTecnico: v })} disabled={busy} emptyLabel="Sin asignar" options={tecnicoActual} buscar={buscarEfectivo} /></label>
         <label>Diagnóstico<textarea className="form-input" rows={4} maxLength={4000} value={form.diagnostico} onChange={e => poner({ diagnostico: e.target.value })} /></label>
         <label>Trabajo realizado<textarea className="form-input" rows={4} maxLength={4000} value={form.trabajoRealizado} onChange={e => poner({ trabajoRealizado: e.target.value })} /></label>
         <div className="reparaciones-repuestos" role="group" aria-label="Repuestos usados"><strong>Repuestos usados</strong>

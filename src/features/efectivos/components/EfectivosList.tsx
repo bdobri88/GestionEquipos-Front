@@ -1,7 +1,9 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { CatalogPage } from '../../../components/common/CatalogPage';
 import type { CatalogColumn, CatalogValues } from '../../../components/common/CatalogPage';
 import { efectivosService, JERARQUIAS_PBA } from '../services/efectivosService';
+import type { FiltrosEfectivos } from '../services/efectivosService';
+import { conCantidad, SOLO_PROPIOS } from '../../../services/filtrosListado';
 import { OPERAN } from '../../../permisos';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
 import { categoriasBienService } from '../../categoriasBien/categoriasBienService';
@@ -20,31 +22,20 @@ const COLUMNAS: CatalogColumn<IEfectivo>[] = [
   { key: 'dependencia', label: 'Dependencia', sortValue: ef => ef.dependenciaNombre, render: ef => ef.dependenciaNombre || vacio('Sin asignar') },
 ];
 
-/** Solo las opciones que tienen al menos un efectivo, con la cantidad. */
-function conEfectivos(opciones: { value: string; label: string }[], valores: string[]) {
-  const cuenta = new Map<string, number>();
-  for (const v of valores) if (v) cuenta.set(v, (cuenta.get(v) ?? 0) + 1);
-  return opciones.filter(o => cuenta.has(o.value)).map(o => ({ ...o, label: `${o.label} · ${cuenta.get(o.value)}` }));
-}
-
 export function EfectivosList() {
   const [dependencias, setDependencias] = useState<IDependencia[]>([]);
-  const [cargados, setCargados] = useState<IEfectivo[]>([]);
+  const [usados, setUsados] = useState<FiltrosEfectivos | null>(null);
   const [ready, setReady] = useState(false);
   // Sólo si alguna categoría de bienes lleva responsable; con una API anterior, no.
   const [conBienes, setConBienes] = useState(false);
-  // La reactivación reenvía el registro completo (PUT), así que se busca por id entre los cargados.
-  const porId = useRef(new Map<number, IEfectivo>());
 
   const list = useCallback(async () => {
     setReady(false);
     void categoriasBienService.list().then(lista => setConBienes(lista.some(c => c.llevaResponsable))).catch(() => setConBienes(false));
-    const [efectivos, deps] = await Promise.all([efectivosService.getEfectivos(), dependenciasService.getDependencias()]);
-    porId.current = new Map(efectivos.map(ef => [ef.idEfectivo, ef]));
+    const [filtros, deps] = await Promise.all([efectivosService.filtros(), dependenciasService.getDependencias()]);
     setDependencias(deps);
-    setCargados(efectivos);
+    setUsados(filtros);
     setReady(true);
-    return efectivos;
   }, []);
 
   async function save(values: CatalogValues, target: IEfectivo | null, activo: boolean) {
@@ -66,25 +57,22 @@ export function EfectivosList() {
     else await efectivosService.createEfectivo(data);
   }
 
-  async function activate(id: number) {
-    const ef = porId.current.get(id);
-    if (!ef) throw new Error('Actualizá el listado e intentá de nuevo.');
-    await efectivosService.activarEfectivo(id, ef);
-  }
-
   // Si un efectivo tiene una jerarquía que no está en la lista oficial, se agrega para no perderla al editar.
-  const jerarquias = [...JERARQUIAS_PBA, ...new Set(cargados.map(ef => ef.jerarquia).filter(j => j && !JERARQUIAS_PBA.includes(j)))];
+  const jerarquias = [...JERARQUIAS_PBA, ...new Set((usados?.jerarquias ?? []).map(j => j.nombre ?? '').filter(j => j && !JERARQUIAS_PBA.includes(j)))];
 
   return <CatalogPage<IEfectivo>
     permisos={{ agregar: OPERAN }}
     columns={COLUMNAS}
     title="Personal policial" subtitle="Efectivos, jerarquías y dependencia asignada"
     singular="efectivo" removalMode="deactivate"
-    list={list} remove={efectivosService.deleteEfectivo} activate={activate} save={save}
+    avisoNoModificable="Al personal de otro centro de despacho lo modifica ese centro o quien ve todos."
+    // La reactivación reenvía el registro completo.
+    list={list} pagina={efectivosService.pagina} obtener={efectivosService.getEfectivoById} remove={efectivosService.deleteEfectivo} activate={efectivosService.activarEfectivo} save={save}
     id={ef => ef.idEfectivo} label={ef => `${nombreCompleto(ef)} · Legajo ${ef.legajo}`}
     filters={[
-      { name: 'jerarquia', label: 'Jerarquía', options: conEfectivos(jerarquias.map(j => ({ value: j, label: j })), cargados.map(ef => ef.jerarquia)), value: ef => ef.jerarquia },
-      { name: 'dependencia', label: 'Dependencia', options: conEfectivos(dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') })), cargados.map(ef => String(ef.idDependencia))), value: ef => String(ef.idDependencia) },
+      ...(usados?.hayDeOtroCentro ? [SOLO_PROPIOS] : []),
+      { name: 'jerarquia', label: 'Jerarquía', options: conCantidad(jerarquias.map(j => ({ value: j, label: j })), usados?.jerarquias) },
+      { name: 'dependencia', label: 'Dependencia', options: conCantidad(dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') })), usados?.dependencias) },
     ]}
     fields={[
       { name: 'legajo', label: 'Legajo', type: 'number', min: 1, max: 2147483647, required: true },
@@ -95,7 +83,6 @@ export function EfectivosList() {
       { name: 'idDependencia', label: 'Dependencia', type: 'select', required: true, options: dependencias.map(d => ({ value: String(d.idDependencia), label: `${d.nombre}${d.localidad ? ` (${d.localidad})` : ''}${d.activo === false ? ' (inactiva)' : ''}`, disabled: d.activo === false })) },
     ]}
     values={ef => ({ legajo: ef?.legajo?.toString() ?? '', jerarquia: ef?.jerarquia ?? '', apellido: ef?.apellido ?? '', nombres: ef?.nombres ?? '', cargo: ef?.cargo ?? '', idDependencia: ef?.idDependencia?.toString() ?? '' })}
-    searchText={ef => [ef.legajo, ef.apellido, ef.nombres, ef.jerarquia, ef.cargo, ef.dependenciaNombre].join(' ')}
     details={ef => <>
       <p><strong>Legajo:</strong> {ef.legajo}</p>
       <p><strong>Jerarquía:</strong> {ef.jerarquia || 'Sin cargar'}</p>

@@ -9,10 +9,8 @@ import { recibosService } from '../recibos/services/recibosService';
 import { accesoriosService } from '../accesorios/accesoriosService';
 import { estadosRecibo } from '../recibos/reciboRules';
 import type { EstadoRecibo } from '../../types/recibo.types';
-import type { IEquipo } from '../../types/equipo.types';
-import type { IMovil } from '../../types/movil.types';
+import type { Cantidad } from '../../services/listadoPagina';
 import { GraficoBarras } from './GraficoBarras';
-import { contar } from './graficoDatos';
 import type { DatoBarra } from './graficoDatos';
 import { contarPorGrupo, GRUPOS } from './estadosEquipo';
 import type { GrupoEstado } from './estadosEquipo';
@@ -24,12 +22,15 @@ interface Resumen {
   moviles: number;
   /** null cuando el rol no puede ver recibos. */
   recibosAbiertos: number | null;
-  equiposActivos: IEquipo[];
-  movilesActivos: IMovil[];
+  equiposPorModelo: DatoBarra[];
+  movilesPorDependencia: DatoBarra[];
+  movilesPorModelo: DatoBarra[];
   /** null si no se pudo leer o el rol no lo ve. */
   recibosPorEstado: DatoBarra[] | null;
   accesorios: DatoBarra[] | null;
 }
+
+const barras = (cantidades: Cantidad[], sinDato: string): DatoBarra[] => cantidades.map(c => ({ etiqueta: c.nombre?.trim() || sinDato, valor: c.activos }));
 
 const ESTADOS: { grupo: GrupoEstado; descripcion: string; tono: string }[] = [
   { grupo: 'operativo', descripcion: 'En servicio', tono: 'ok' },
@@ -64,17 +65,18 @@ export const DashboardView: React.FC = () => {
         { etiqueta: 'En QRT', valor: suma('cantidadQrt') }, { etiqueta: 'Sumariados', valor: suma('cantidadSumariado') }, { etiqueta: 'De baja', valor: suma('cantidadBaja') },
       ];
     };
-    Promise.all([equiposService.list(), movilesService.list(), contarRecibos().catch(() => null), contarAccesorios().catch(() => null)])
+    Promise.all([equiposService.resumen(), movilesService.resumen(), contarRecibos().catch(() => null), contarAccesorios().catch(() => null)])
       .then(([equipos, moviles, recibosPorEstado, accesorios]) => {
         if (cancelado) return;
-        const activos = equipos.filter(e => e.activo !== false);
-        const movilesActivos = moviles.filter(m => m.activo !== false);
         const abiertos = recibosPorEstado?.filter(r => r.etiqueta === estadosRecibo.Pendiente || r.etiqueta === estadosRecibo.EnProceso).reduce((s, r) => s + r.valor, 0) ?? null;
         setResumen({
-          equipos: { ...contarPorGrupo(activos), total: activos.length },
-          moviles: movilesActivos.length,
+          equipos: { ...contarPorGrupo(equipos.porEstado), total: equipos.activos },
+          moviles: moviles.activos,
           recibosAbiertos: abiertos,
-          equiposActivos: activos, movilesActivos, recibosPorEstado, accesorios,
+          equiposPorModelo: barras(equipos.porModelo, 'Sin dato'),
+          movilesPorDependencia: barras(moviles.porDependencia, 'Sin dependencia'),
+          movilesPorModelo: barras(moviles.porModelo, 'Sin modelo'),
+          recibosPorEstado, accesorios,
         });
       })
       .catch(err => { if (!cancelado) setError(parseApiError(err).message); });
@@ -84,7 +86,6 @@ export const DashboardView: React.FC = () => {
   const cargando = !resumen && !error;
   const valor = (n: number | undefined) => (cargando ? '…' : n ?? 0);
   const sinEquipos = resumen?.equipos.total === 0;
-  const modelo = (marca?: string | null, nombre?: string | null) => [marca, nombre].filter(Boolean).join(' ') || null;
 
   return (
     <div className="inicio">
@@ -163,13 +164,13 @@ export const DashboardView: React.FC = () => {
           datos={ESTADOS.map(e => ({ etiqueta: GRUPOS[e.grupo], valor: resumen?.equipos[e.grupo] ?? 0 }))}
           vacio="Todavía no hay equipos cargados." enlace={{ to: '/equipos', texto: 'Ver equipos' }} />
         <GraficoBarras titulo="Equipos por modelo" detalle="Los modelos con más equipos activos" cargando={cargando}
-          datos={contar(resumen?.equiposActivos ?? [], e => modelo(e.marcaModelo, e.modelo))}
+          datos={resumen?.equiposPorModelo ?? []}
           vacio="Todavía no hay equipos cargados." enlace={{ to: '/equipos', texto: 'Ver equipos' }} />
         <GraficoBarras titulo="Móviles por dependencia" detalle="Las dependencias con más móviles activos" maximo={10} cargando={cargando}
-          datos={contar(resumen?.movilesActivos ?? [], m => m.dependenciaNombre, 'Sin dependencia')}
+          datos={resumen?.movilesPorDependencia ?? []}
           vacio="Todavía no hay móviles cargados." enlace={{ to: '/moviles', texto: 'Ver móviles' }} />
         <GraficoBarras titulo="Móviles por modelo" detalle="Móviles activos" cargando={cargando}
-          datos={contar(resumen?.movilesActivos ?? [], m => modelo(m.marcaModelo, m.modelo), 'Sin modelo')}
+          datos={resumen?.movilesPorModelo ?? []}
           vacio="Todavía no hay móviles cargados." enlace={{ to: '/moviles', texto: 'Ver móviles' }} />
         {veRecibos && <GraficoBarras titulo="Recibos por estado" cargando={cargando}
           datos={resumen?.recibosPorEstado ?? []}

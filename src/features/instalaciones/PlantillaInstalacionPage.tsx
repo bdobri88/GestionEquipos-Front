@@ -14,8 +14,8 @@ export function PlantillaInstalacionPage() {
   const { id } = useParams();
   const idModelo = Number(id);
   const { hasRole } = useAuth();
-  const admin = hasRole('Admin');
   const [plantilla, setPlantilla] = useState<PlantillaInstalacion | null>(null);
+  const admin = hasRole('Admin') && plantilla?.modificable !== false;
   const [accesorios, setAccesorios] = useState<Accesorio[]>([]);
   const [cantidades, setCantidades] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
@@ -84,6 +84,7 @@ export function PlantillaInstalacionPage() {
             </td></tr>)}
         </tbody></table></div>
         {admin && plantilla.activo && <button className="btn btn-primary" disabled={busy || loading} style={{ marginTop: '1rem' }}>Guardar plantilla</button>}
+        {hasRole('Admin') && !admin && <p>La usan todos los centros de despacho: la corrige quien ve todos.</p>}
         {!plantilla.activo && <p>El modelo está inactivo; su plantilla solo puede consultarse.</p>}
       </form>
     </div>}

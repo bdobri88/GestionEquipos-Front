@@ -7,6 +7,8 @@ import { modelosMovilService } from '../../modelosMovil/services/modelosMovilSer
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
 import { OPERAN } from '../../../permisos';
 import { movilesService } from '../services/movilesService';
+import type { ResumenMoviles } from '../services/movilesService';
+import { conCantidad, SOLO_PROPIOS } from '../../../services/filtrosListado';
 import type { IMovil } from '../../../types/movil.types';
 import type { IMovilCreateDto } from '../../../types/movil.types';
 import type { IModeloMovil } from '../../../types/modeloMovil.types';
@@ -21,13 +23,6 @@ function numero(value: string, label: string): number | null {
   const result = Number(value);
   if (!Number.isSafeInteger(result) || result <= 0 || result > 2147483647) throw new Error(`${label} debe ser un entero entre 1 y 2147483647.`);
   return result;
-}
-
-/** Solo las opciones que tienen al menos un móvil, con la cantidad entre paréntesis. */
-function conMoviles(opciones: { value: string; label: string }[], ids: (number | null | undefined)[]) {
-  const cuenta = new Map<string, number>();
-  for (const id of ids) if (id != null) cuenta.set(String(id), (cuenta.get(String(id)) ?? 0) + 1);
-  return opciones.filter(o => cuenta.has(o.value)).map(o => ({ ...o, label: `${o.label} · ${cuenta.get(o.value)}` }));
 }
 
 const vacio = (texto: string) => <span className="catalog-celda-vacia">{texto}</span>;
@@ -45,17 +40,16 @@ export function MovilesList() {
   const [modelos, setModelos] = useState<IModeloMovil[]>([]);
   const [dependencias, setDependencias] = useState<IDependencia[]>([]);
   const [ready, setReady] = useState(false);
-  const [cargados, setCargados] = useState<IMovil[]>([]);
+  const [usados, setUsados] = useState<ResumenMoviles | null>(null);
   const list = useCallback(async () => {
     setReady(false);
-    const [moviles, modelosList, dependenciasList] = await Promise.all([
-      movilesService.list(), modelosMovilService.list(), dependenciasService.getDependencias(),
+    const [resumen, modelosList, dependenciasList] = await Promise.all([
+      movilesService.resumen(), modelosMovilService.list(), dependenciasService.getDependencias(),
     ]);
     setModelos(modelosList);
     setDependencias(dependenciasList);
-    setCargados(moviles);
+    setUsados(resumen);
     setReady(true);
-    return moviles;
   }, []);
 
   async function save(values: CatalogValues, target: IMovil | null, activo: boolean) {
@@ -80,12 +74,14 @@ export function MovilesList() {
   return <CatalogPage<IMovil>
     permisos={{ agregar: OPERAN, editar: OPERAN }}
     columns={COLUMNAS}
+    avisoNoModificable="Los móviles de otro centro de despacho se ven e instalan, pero los modifica ese centro o quien ve todos."
     title="Móviles" singular="móvil" tipoObservaciones="Movil" removalMode="deactivate"
-    list={list} remove={movilesService.deactivate} activate={movilesService.activate} save={save}
+    list={list} pagina={movilesService.pagina} obtener={movilesService.obtener} remove={movilesService.deactivate} activate={movilesService.activate} save={save}
     id={item => item.id} label={nombre}
     filters={[
-      { name: 'dependencia', label: 'Dependencia', options: conMoviles(dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') })), cargados.map(m => m.idDependencia)), value: item => String(item.idDependencia ?? '') },
-      { name: 'modelo', label: 'Modelo', options: conMoviles(modelos.map(m => ({ value: String(m.idModeloMovil), label: `${m.marca} ${m.modelo}` })), cargados.map(m => m.idModelo)), value: item => String(item.idModelo ?? '') },
+      ...(usados?.hayDeOtroCentro ? [SOLO_PROPIOS] : []),
+      { name: 'dependencia', label: 'Dependencia', options: conCantidad(dependencias.map(d => ({ value: String(d.idDependencia), label: d.nombre + (d.localidad ? ` (${d.localidad})` : '') })), usados?.porDependencia) },
+      { name: 'modelo', label: 'Modelo', options: conCantidad(modelos.map(m => ({ value: String(m.idModeloMovil), label: `${m.marca} ${m.modelo}` })), usados?.porModelo) },
     ]}
     formHint="El número ploteado identifica lo que figura en el móvil y puede diferir de RO o NI. RO y NI son opcionales."
     fields={[
@@ -98,7 +94,6 @@ export function MovilesList() {
       { name: 'estado', label: 'Estado', type: 'select', options: [{ value: 'OPERATIVO', label: 'Operativo' }] },
     ]}
     values={item => ({ numeroPloteado: item?.numeroPloteado ?? '', ro: item?.ro?.toString() ?? '', ni: item?.ni?.toString() ?? '', dominio: item?.dominio ?? '', idModelo: item?.idModelo?.toString() ?? '', idDependencia: item?.idDependencia?.toString() ?? '', estado: item?.estado ?? 'OPERATIVO' })}
-    searchText={item => [nombre(item), item.numeroPloteado, item.dominio, item.ro, item.ni, item.estado, item.marcaModelo, item.modelo, item.dependenciaNombre].join(' ')}
     details={item => <>
       <p><strong>Modelo:</strong> {[item.marcaModelo, item.modelo].filter(Boolean).join(' ') || 'Sin asignar'}</p>
       <p><strong>RO:</strong> {item.ro ?? 'Sin cargar'} · <strong>NI:</strong> {item.ni ?? 'Sin cargar'}</p>

@@ -8,7 +8,11 @@ export interface IEvento {
   descripcion: string;
   desde?: string | null;
   hasta?: string | null;
+  /** Centro que lo cargó; sin él, quien ve todos. */
+  centro?: string | null;
   activo: boolean;
+  /** El usuario lo puede corregir, si su rol lo permite: es de su centro o ve todos. */
+  modificable?: boolean;
   fechaCreacion?: string;
   fechaModificacion?: string | null;
 }

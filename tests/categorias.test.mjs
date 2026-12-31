@@ -15,7 +15,7 @@ const catalogo = load('src/services/catalogService.ts', { './apiClient': { apiCl
 const { categoriasDeModelos } = load('src/features/categoriasBien/categoriasBienService.ts', { '../../services/catalogService': catalogo });
 const { equiposService } = load('src/features/equipos/services/equiposService.ts', {
   '../../../services/apiClient': { apiClient }, '../../../services/apiResponse': load('src/services/apiResponse.ts'),
-  '../../../services/catalogService': catalogo, '../../../config/api.config': { API_CONFIG: { ENDPOINTS: { EQUIPOS: { BASE: '/equipos' } } } },
+  '../../../services/listadoPagina': {}, '../../../services/catalogService': catalogo, '../../../config/api.config': { API_CONFIG: { ENDPOINTS: { EQUIPOS: { BASE: '/equipos' } } } },
 });
 const { textoAlias, textoIdLogico } = load('src/features/recibos/reciboRules.ts');
 

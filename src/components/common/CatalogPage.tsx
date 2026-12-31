@@ -13,6 +13,8 @@ const MIN_OPCIONES_BUSCADOR = 12;
 /** Sin tildes ni mayúsculas, para que "policia" encuentre "POLICÍA". */
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es');
 import { parseApiError } from '../../services/errorHandler';
+import { pedirTodas } from '../../services/listadoPagina';
+import type { ConsultaPagina, Pagina } from '../../services/listadoPagina';
 import './CatalogPage.css';
 import { observacionesService } from '../../features/observaciones/services/observacionesService';
 import { ObservacionesResumen } from '../../features/observaciones/components/ObservacionesResumen';
@@ -51,9 +53,16 @@ interface Props<T> {
   printable?: boolean;
   singular: string;
   fields: CatalogField[];
-  list: () => Promise<T[]>;
+  /** Trae todos los registros. Con `pagina`, carga sólo las opciones de los filtros y del formulario. */
+  list: () => Promise<T[] | void>;
+  /** Para listados grandes: el servidor busca, filtra, ordena y devuelve una página. No debe cambiar entre renders. */
+  pagina?: (consulta: ConsultaPagina) => Promise<Pagina<T>>;
+  /** Con `pagina`: relee el registro del detalle abierto. */
+  obtener?: (id: number) => Promise<T>;
+  /** Por qué algunos registros no se pueden modificar (los que la API marca con `modificable: false`). */
+  avisoNoModificable?: string;
   remove: (id: number) => Promise<void>;
-  activate?: (id: number) => Promise<void>;
+  activate?: (id: number, item: T) => Promise<void>;
   removalMode?: 'delete' | 'deactivate';
   /** Quiénes agregan y editan. Por defecto, solo administradores. Dar de baja o de alta es siempre de ellos. */
   permisos?: { agregar?: UserRole[]; editar?: UserRole[] };
@@ -83,15 +92,22 @@ interface Props<T> {
   filters?: { name: string; label: string; options: { value: string; label: string }[]; value?: (item: T) => string; matches?: (item: T, selected: string) => boolean }[];
 }
 
+/** Espera desde la última tecla antes de buscar en el servidor. */
+const ESPERA_BUSQUEDA = 300;
 const TAMANOS_PAGINA = [12, 24, 48, 96];
 const TAMANOS_PAGINA_TABLA = [25, 50, 100, 200];
 const comparador = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 
-export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
+export function CatalogPage<T extends { activo: boolean; modificable?: boolean }>(props: Props<T>) {
   const { hasRole } = useAuth();
   const canAdd = hasRole(props.permisos?.agregar ?? ADMINISTRAN);
   const canModify = hasRole(props.permisos?.editar ?? ADMINISTRAN);
   const canRemove = hasRole(ADMINISTRAN);
+  // La API avisa cuáles son de otro centro de despacho o los usan todos.
+  const puedeEditar = (item: T) => canModify && item.modificable !== false && (!props.canEdit || props.canEdit(item));
+  const puedeDarDeBaja = (item: T) => canRemove && item.modificable !== false;
+  const ajeno = (item: T) => (canModify || canRemove) && item.modificable === false;
+  const avisoNoModificable = props.avisoNoModificable ?? 'Lo usan todos los centros de despacho: lo corrige quien ve todos.';
   const deactivates = props.removalMode === 'deactivate';
   const [items, setItems] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
@@ -108,7 +124,13 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const tabla = admiteLista && vista === 'lista';
   const tamanos = tabla ? TAMANOS_PAGINA_TABLA : TAMANOS_PAGINA;
   const [page, setPage] = useState(1);
-  const [imprimiendo, setImprimiendo] = useState(false);
+  const [paraImprimir, setParaImprimir] = useState<T[] | null>(null);
+  const [preparando, setPreparando] = useState(false);
+  // Sólo con `pagina`.
+  const [totalServidor, setTotalServidor] = useState(0);
+  const [buscado, setBuscado] = useState('');
+  const [actualizando, setActualizando] = useState(false);
+  const [opcionesError, setOpcionesError] = useState('');
   const [pageSize, setPageSize] = useState(tabla ? 50 : 24);
   const setVista = (nueva: 'lista' | 'mosaico') => {
     if (nueva === vista) return;
@@ -139,19 +161,67 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const deletion = useRef<HTMLDialogElement>(null);
   const request = useRef({ version: 0 });
+  const pedidoPagina = useRef({ version: 0 });
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupError, setLookupError] = useState('');
   const [found, setFound] = useState<T | null>(null);
   const lookupLock = useRef(false);
   const lookupInput = useRef<HTMLInputElement>(null);
   const lookupDialog = useRef<HTMLDialogElement>(null);
-  const { list } = props;
+  const { list, pagina } = props;
+  const consulta: ConsultaPagina = {
+    buscar: buscado, situacion: status, orden: orden?.key, descendente: orden?.asc === false, pageNumber: page, pageSize,
+    filtros: Object.fromEntries(Object.entries(filters).filter(([, valor]) => valor)),
+  };
+  const claveConsulta = JSON.stringify(consulta);
+
+  async function cargarOpciones() {
+    const version = ++request.current.version;
+    try {
+      await list();
+      if (version === request.current.version) setOpcionesError('');
+    } catch (err) { if (version === request.current.version) setOpcionesError(parseApiError(err).message); }
+  }
+
+  async function cargarPagina(silent = false) {
+    if (!pagina) return;
+    const version = ++pedidoPagina.current.version;
+    if (!silent) setActualizando(true);
+    try {
+      const resultado = await pagina(consulta);
+      if (version !== pedidoPagina.current.version) return;
+      const ultima = Math.max(1, Math.ceil(resultado.totalCount / pageSize));
+      // Se dieron de baja o cambiaron los últimos: esa página ya no existe.
+      if (page > ultima) { setPage(ultima); return; }
+      setItems(resultado.items);
+      setTotalServidor(resultado.totalCount);
+      setError('');
+    } catch (err) {
+      if (version === pedidoPagina.current.version && !silent) setError(parseApiError(err).message);
+    } finally {
+      if (version === pedidoPagina.current.version) { setLoading(false); setActualizando(false); }
+    }
+  }
+
+  /** El panel de detalle abierto muestra los datos recién cargados (por ejemplo, tras un movimiento). */
+  async function releerDetalle() {
+    if (!found || !props.obtener || !lookupDialog.current?.open) return;
+    const id = props.id(found);
+    try {
+      const actual = await props.obtener(id);
+      setFound(prev => prev && props.id(prev) === id ? actual : prev);
+    } catch { /* Dejó de verlo: queda lo último que se mostró. */ }
+  }
 
   async function reload(silent = false) {
+    if (pagina) {
+      await Promise.all([silent ? undefined : cargarOpciones(), cargarPagina(silent), releerDetalle()]);
+      return;
+    }
     const version = ++request.current.version;
     if (!silent) { setLoading(true); setError(''); }
     try {
-      const result = await list();
+      const result = await list() ?? [];
       if (version === request.current.version) {
         setItems(result);
         // El panel de detalle abierto muestra los datos recién cargados (por ejemplo, tras un movimiento).
@@ -167,15 +237,38 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
 
   useEffect(() => {
     const pending = request.current;
-    void reload();
+    if (pagina) void cargarOpciones(); else void reload();
     return () => { pending.version++; };
     // The service list function is stable across renders.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list]);
 
+  useEffect(() => {
+    const espera = setTimeout(() => setBuscado(query.trim()), ESPERA_BUSQUEDA);
+    return () => clearTimeout(espera);
+  }, [query]);
+
+  // Después del efecto que carga las opciones: hay filtros que las necesitan.
+  useEffect(() => {
+    const pending = pedidoPagina.current;
+    void cargarPagina();
+    return () => { pending.version++; };
+    // La clave reúne todo lo que cambia el resultado.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pagina, claveConsulta]);
+
+  async function imprimir() {
+    if (!pagina) { setParaImprimir(filtered); return; }
+    setPreparando(true);
+    setActionError('');
+    try { setParaImprimir(await pedirTodas(pagina, consulta)); }
+    catch (err) { setActionError('No se pudo preparar el listado: ' + parseApiError(err).message); }
+    finally { setPreparando(false); }
+  }
+
   function open(item: T | null, initialValues?: CatalogValues) {
     if (!(item ? canModify : canAdd)) return;
-    if (item && props.canEdit && !props.canEdit(item)) return;
+    if (item && !puedeEditar(item)) return;
     setCreatedId(null);
     setObservacion('');
     setTarget(item);
@@ -199,9 +292,11 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
     try {
       const item = await props.lookup.find(value);
       setFound(item);
-      if (item) lookupDialog.current?.showModal();
-      else if (loading) setLookupError('Todavía se está cargando la lista. Probá de nuevo en un momento.');
-      else if (filtered.length) setLookupPartial(value);
+      if (item) { lookupDialog.current?.showModal(); return; }
+      if (loading && !pagina) { setLookupError('Todavía se está cargando la lista. Probá de nuevo en un momento.'); return; }
+      // La lectora escribe y busca antes de que llegue la lista de lo que escribió.
+      const parecidos = pagina ? (await pagina({ ...consulta, buscar: value, pageNumber: 1, pageSize: 1 })).totalCount : filtered.length;
+      if (parecidos) setLookupPartial(value);
       else if (canAdd) setLookupMissing(value);
       else setLookupError(`No existe un ${props.singular} con la serie «${value}». Pedile a Patrimonial o a un administrador que lo registre.`);
     } catch (err) { setLookupError(parseApiError(err).message); }
@@ -239,7 +334,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   }
 
   async function confirmDelete() {
-    if (!deleteTarget || busy || !canRemove) return;
+    if (!deleteTarget || busy || !puedeDarDeBaja(deleteTarget)) return;
     setBusy(true);
     setFormError('');
     try {
@@ -252,12 +347,12 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
   }
 
   async function activate(item: T) {
-    if (!props.activate || item.activo || busy || !canRemove) return;
+    if (!props.activate || item.activo || busy || !puedeDarDeBaja(item)) return;
     setBusy(true);
     setActionError('');
     setNotice('');
     try {
-      await props.activate(props.id(item));
+      await props.activate(props.id(item), item);
       setNotice('Registro dado de alta correctamente.');
       await reload();
     } catch (err) { setActionError(parseApiError(err).message); }
@@ -266,7 +361,8 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
 
   const terminos = normalizar(query).split(/\s+/).filter(Boolean);
   const filtrosVisibles = (props.filters ?? []).filter(f => f.options.length > 0);
-  const filtered = items.filter(item => {
+  // Con `pagina`, el servidor ya buscó, filtró y ordenó.
+  const filtered = pagina ? items : items.filter(item => {
     const texto = normalizar(props.searchText?.(item) ?? Object.values(props.values(item)).join(' '));
     return terminos.every(t => texto.includes(t)) &&
       (status === 'todos' || item.activo === (status === 'activos')) &&
@@ -277,7 +373,7 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
       });
   });
   const columnaOrden = props.columns?.find(c => c.key === orden?.key && c.sortValue);
-  if (columnaOrden && orden) {
+  if (columnaOrden && orden && !pagina) {
     const valor = columnaOrden.sortValue!;
     filtered.sort((a, b) => {
       const x = valor(a), y = valor(b);
@@ -295,10 +391,11 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
     ...filtrosVisibles.filter(f => filters[f.name]).map(f => f.label + ': ' + (f.options.find(o => o.value === filters[f.name])?.label ?? filters[f.name])),
     ...(query.trim() ? ['Búsqueda: ' + query.trim()] : []),
   ];
-  const totalPaginas = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const cantidad = pagina ? totalServidor : filtered.length;
+  const totalPaginas = Math.max(1, Math.ceil(cantidad / pageSize));
   const paginaActual = Math.min(page, totalPaginas);
   const desde = (paginaActual - 1) * pageSize;
-  const visibles = filtered.slice(desde, desde + pageSize);
+  const visibles = pagina ? items : filtered.slice(desde, desde + pageSize);
   const irAPagina = (n: number) => { setPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   return <section className="catalog-page">
@@ -327,29 +424,31 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         </div>
       </div>
       {lookupError && <div className="alert alert-error" role="alert">{lookupError}</div>}
-      {lookupPartial && !!filtered.length && <p role="status">No hay una serie exacta «{lookupPartial}». {filtered.length === 1 ? 'Este registro la contiene' : `Estos ${filtered.length} registros la contienen`}.</p>}
+      {lookupPartial && buscado === query.trim() && !actualizando && !!cantidad && <p role="status">No hay una serie exacta «{lookupPartial}». {cantidad === 1 ? 'Este registro la contiene' : `Estos ${cantidad} registros la contienen`}.</p>}
       {lookupMissing && <div className="alert catalog-no-existe" role="status">No existe un {props.singular} con la serie «{lookupMissing}».
         <button type="button" className="btn btn-primary" onClick={() => { open(null, { [props.lookup!.field]: lookupMissing }); setLookupMissing(''); }}>Registrar {props.singular}</button></div>}
     </form>
     {notice && <p role="status">{notice}</p>}
     {actionError && <div className="alert alert-error" role="alert">{actionError}</div>}
+    {opcionesError && <div className="alert alert-error" role="alert">No se pudieron cargar los filtros ni las opciones del formulario: {opcionesError}</div>}
     {error && <div className="alert alert-error" role="alert">{error} Usá Actualizar para reintentar.</div>}
     {loading ? <p role="status">Cargando…</p> : !error && <>
       <div className="catalog-barra-resultados">
-        <p className="catalog-conteo" role="status">{filtered.length === 0 ? 'Sin resultados'
-          : filtered.length <= pageSize ? `${filtered.length} ${filtered.length === 1 ? 'registro' : 'registros'}`
-          : `Mostrando ${desde + 1}–${desde + visibles.length} de ${filtered.length} registros`}</p>
+        <p className="catalog-conteo" role="status">{cantidad === 0 ? 'Sin resultados'
+          : cantidad <= pageSize ? `${cantidad} ${cantidad === 1 ? 'registro' : 'registros'}`
+          : `Mostrando ${desde + 1}–${desde + visibles.length} de ${cantidad} registros`}{actualizando && ' · Actualizando…'}</p>
         {admiteLista && <div className="catalog-vista" role="group" aria-label="Forma de ver los registros">
           <button type="button" aria-pressed={vista === 'lista'} onClick={() => setVista('lista')}><span aria-hidden="true">☰</span> Lista</button>
           <button type="button" aria-pressed={vista === 'mosaico'} onClick={() => setVista('mosaico')}><span aria-hidden="true">▦</span> Mosaico</button>
         </div>}
-        {props.printable && props.columns && !!filtered.length && <button type="button" className="btn btn-secondary btn-sm" disabled={imprimiendo} onClick={() => setImprimiendo(true)}>Imprimir listado ({filtered.length})</button>}
-        {imprimiendo && <ListadoImpresion titulo={props.title} criterios={criterios} columnas={props.columns!} items={filtered} id={props.id} onFin={() => setImprimiendo(false)} />}
+        {props.printable && props.columns && !!cantidad && <button type="button" className="btn btn-secondary btn-sm" disabled={preparando || !!paraImprimir} onClick={() => void imprimir()}>{preparando ? 'Preparando…' : `Imprimir listado (${cantidad})`}</button>}
+        {paraImprimir && <ListadoImpresion titulo={props.title} criterios={criterios} columnas={props.columns!} items={paraImprimir} id={props.id} onFin={() => setParaImprimir(null)} />}
       </div>
-      {!filtered.length && <div className="glass-card catalog-empty">{items.length === 0
-        ? <><p>Todavía no hay {props.title.toLowerCase()} cargados.</p>{canAdd && <button className="btn btn-primary" onClick={() => open(null)}>Agregar {props.singular}</button>}</>
+      {visibles.some(ajeno) && <p className="catalog-ajeno">{avisoNoModificable}</p>}
+      {!cantidad && <div className="glass-card catalog-empty">{(pagina ? !hayFiltros : items.length === 0)
+        ? <><p>{pagina ? 'No hay registros activos.' : `Todavía no hay ${props.title.toLowerCase()} cargados.`}</p>{canAdd && <button className="btn btn-primary" onClick={() => open(null)}>Agregar {props.singular}</button>}</>
         : <><p>Ningún registro coincide con la búsqueda y los filtros elegidos.</p><button className="btn btn-secondary" onClick={limpiarFiltros}>Limpiar filtros</button></>}</div>}
-      {tabla && !!visibles.length && <div className="glass-card catalog-tabla-contenedor"><table className="catalog-tabla">
+      {tabla && !!visibles.length && <div className="glass-card catalog-tabla-contenedor" aria-busy={actualizando}><table className="catalog-tabla">
         <thead><tr>{props.columns!.map(c => <th key={c.key} aria-sort={orden?.key === c.key ? (orden.asc ? 'ascending' : 'descending') : undefined}>
           {c.sortValue ? <button type="button" className="catalog-orden" onClick={() => ordenarPor(c.key)}>
             {c.label}<span aria-hidden="true">{orden?.key === c.key ? (orden.asc ? ' ↑' : ' ↓') : ''}</span>
@@ -361,21 +460,21 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
             aria-label={`Ver ${props.label(item)}`}>Ver</button></td>
         </tr>)}</tbody>
       </table></div>}
-      {!tabla && <div className="catalog-grid">{visibles.map(item => <article className="glass-card catalog-item" key={props.id(item)}>
+      {!tabla && <div className="catalog-grid" aria-busy={actualizando}>{visibles.map(item => <article className="glass-card catalog-item" key={props.id(item)}>
         <h2>{props.label(item)}</h2>
         <span className={`badge ${item.activo ? 'badge-operativo' : 'badge-fueraservicio'}`}>{item.activo ? 'Activo' : 'Inactivo'}</span>
         <div className="catalog-details">{props.details(item)}</div>
         <div className="catalog-actions">
           {props.extraActions?.(item, reload)}
-          {canModify && (!props.canEdit || props.canEdit(item)) && <button className="btn btn-secondary" disabled={busy} onClick={() => open(item)}>Editar</button>}
+          {puedeEditar(item) && <button className="btn btn-secondary" disabled={busy} onClick={() => open(item)}>Editar</button>}
         </div>
         {/* Alta y baja quedan aparte y discretas: no se confunden con las acciones de todos los días. */}
-        {canRemove && ((!item.activo && props.activate) || !deactivates || item.activo) && <div className="catalog-acciones-estado">
+        {puedeDarDeBaja(item) && ((!item.activo && props.activate) || !deactivates || item.activo) && <div className="catalog-acciones-estado">
           {!item.activo && props.activate && <button className="catalog-accion-texto" disabled={busy} onClick={() => void activate(item)}>Dar de alta</button>}
           {(!deactivates || item.activo) && <button className="catalog-accion-texto catalog-accion-peligro" disabled={busy} onClick={() => { setDeleteTarget(item); setFormError(''); setNotice(''); deletion.current?.showModal(); }}>{deactivates ? 'Dar de baja' : 'Eliminar'}</button>}
         </div>}
       </article>)}</div>}
-      {filtered.length > tamanos[0] && <nav className="catalog-paginacion" aria-label={`Páginas de ${props.title.toLowerCase()}`}>
+      {cantidad > tamanos[0] && <nav className="catalog-paginacion" aria-label={`Páginas de ${props.title.toLowerCase()}`}>
         <button className="btn btn-secondary" disabled={paginaActual <= 1} onClick={() => irAPagina(paginaActual - 1)}>Anterior</button>
         <span>Página {paginaActual} de {totalPaginas}</span>
         <button className="btn btn-secondary" disabled={paginaActual >= totalPaginas} onClick={() => irAPagina(paginaActual + 1)}>Siguiente</button>
@@ -397,9 +496,10 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
         <div className="catalog-details">{props.details(found)}</div>
         <div className="catalog-actions">
           {props.extraActions?.(found, reload)}
-          {canModify && (!props.canEdit || props.canEdit(found)) && <button className="btn btn-secondary" onClick={() => { lookupDialog.current?.close(); open(found); }}>Editar</button>}
+          {puedeEditar(found) && <button className="btn btn-secondary" onClick={() => { lookupDialog.current?.close(); open(found); }}>Editar</button>}
         </div>
-        {canRemove && ((!found.activo && props.activate) || !deactivates || found.activo) && <div className="catalog-acciones-estado">
+        {ajeno(found) && <p className="catalog-ajeno">{avisoNoModificable}</p>}
+        {puedeDarDeBaja(found) && ((!found.activo && props.activate) || !deactivates || found.activo) && <div className="catalog-acciones-estado">
           {!found.activo && props.activate && <button className="catalog-accion-texto" disabled={busy} onClick={() => void activate(found)}>Dar de alta</button>}
           {(!deactivates || found.activo) && <button className="catalog-accion-texto catalog-accion-peligro" disabled={busy}
             onClick={() => { lookupDialog.current?.close(); setDeleteTarget(found); setFormError(''); setNotice(''); deletion.current?.showModal(); }}>{deactivates ? 'Dar de baja' : 'Eliminar'}</button>}
@@ -409,8 +509,8 @@ export function CatalogPage<T extends { activo: boolean }>(props: Props<T>) {
     <dialog ref={dialog} className="catalog-dialog" aria-labelledby="catalog-form-title" onClose={() => { lookupInput.current?.focus(); lookupInput.current?.select(); }} onCancel={e => { if (busy || createdId) e.preventDefault(); }}>
       <h2 id="catalog-form-title">{target ? 'Editar' : 'Agregar'} {props.singular}</h2>
       <form onSubmit={submit}>
-        {props.formLoadError && <div className="alert alert-error" role="alert">{props.formLoadError}<button type="button" className="btn btn-secondary" disabled={loading || busy} onClick={() => void reload()}>Reintentar carga</button></div>}
-        {loading && props.formReady === false && <p role="status">Cargando opciones del formulario…</p>}
+        {(props.formLoadError || opcionesError) && <div className="alert alert-error" role="alert">{props.formLoadError || opcionesError}<button type="button" className="btn btn-secondary" disabled={loading || busy} onClick={() => void reload()}>Reintentar carga</button></div>}
+        {(loading || pagina) && props.formReady === false && !props.formLoadError && !opcionesError && <p role="status">Cargando opciones del formulario…</p>}
         {props.formHint && <p>{props.formHint}</p>}
         <fieldset disabled={busy || createdId !== null} style={{ border: 0, padding: 0, margin: 0 }}>
         {props.fields.filter(field => (!target || !field.createOnly) && field.visible?.(values) !== false).map(field => <div className="form-group" key={field.name}>

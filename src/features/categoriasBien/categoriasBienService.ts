@@ -1,7 +1,7 @@
 import { createCatalogService } from '../../services/catalogService';
 
 export interface CategoriaBien {
-  idCategoria: number; nombre: string; activo: boolean;
+  idCategoria: number; nombre: string; activo: boolean; modificable?: boolean;
   /** Lleva alias, identificador lógico, programación y tipo de instalación. */
   usaDatosRadio: boolean;
   /** Se registra qué efectivo lo tiene a su nombre. */

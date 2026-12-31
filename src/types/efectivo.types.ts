@@ -13,6 +13,8 @@ export interface IEfectivo {
   idDependencia: number;
   dependenciaNombre?: string | null;
   activo: boolean;
+  /** El usuario lo puede corregir, si su rol lo permite: es de su centro o ve todos. */
+  modificable?: boolean;
 }
 
 export interface IEfectivoCreateDto {
@@ -33,10 +35,4 @@ export interface IEfectivoUpdateDto {
   nombres?: string;
   idDependencia?: number;
   activo?: boolean;
-}
-
-export interface IEfectivoFiltros {
-  busqueda?: string;
-  idDependencia?: number | 'Todas';
-  jerarquia?: string | 'Todas';
 }

@@ -12,6 +12,8 @@ export interface IDependencia {
   localidad?: string | null;      // Proyección desde Localidad.Nombre
   partido?: string | null;        // Proyección desde Localidad.Partido
   activo?: boolean;               // Auditoría / estado activo
+  /** El usuario lo puede corregir, si su rol lo permite: es de su centro o ve todos. */
+  modificable?: boolean;
   esCentroDespacho?: boolean;     // Administra equipos de otras dependencias
   idCentro?: number | null;       // Centro que administra sus equipos
   centro?: string | null;

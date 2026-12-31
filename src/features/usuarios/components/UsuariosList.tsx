@@ -6,13 +6,12 @@ import { SearchSelect } from '../../../components/common/SearchSelect';
 import '../../../components/common/CatalogPage.css';
 import { parseApiError } from '../../../services/errorHandler';
 import { usuariosService } from '../services/usuariosService';
-import { efectivosService } from '../../efectivos/services/efectivosService';
+import { buscarSinUsuario } from '../../efectivos/opcionesEfectivo';
 import { dependenciasService } from '../../dependencias/services/dependenciasService';
 import { useAuth } from '../../../context/AuthContext';
 import { alcanceInicial, alcanceParaRol, datosAlcance, estaLimitado, informaAlcance, opcionesAlcance, textoAlcance, TODOS_LOS_CENTROS } from '../usuarioAlcance';
 import type { IDependencia } from '../../../types/dependencia.types';
 import type { IUsuario } from '../../../types/usuario.types';
-import type { IEfectivo } from '../../../types/efectivo.types';
 import { talleresService } from '../../talleres/talleresService';
 import type { Taller } from '../../talleres/talleresService';
 import { ROLES, nombreRol } from '../../../permisos';
@@ -22,7 +21,6 @@ const nombre = (usuario: IUsuario) => usuario.nombreCompleto || `Usuario #${usua
 export function UsuariosList() {
   const { user } = useAuth();
   const [usuarios, setUsuarios] = useState<IUsuario[]>([]);
-  const [efectivos, setEfectivos] = useState<IEfectivo[]>([]);
   const [dependencias, setDependencias] = useState<IDependencia[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -50,10 +48,9 @@ export function UsuariosList() {
     setLoading(true);
     setError('');
     try {
-      const [users, personnel, units] = await Promise.all([usuariosService.list(), efectivosService.getEfectivos(), dependenciasService.getDependencias()]);
+      const [users, units] = await Promise.all([usuariosService.list(), dependenciasService.getDependencias()]);
       if (version === request.current.version) {
         setUsuarios(users);
-        setEfectivos(personnel);
         setDependencias(units);
       }
     } catch (err) {
@@ -66,8 +63,8 @@ export function UsuariosList() {
   useEffect(() => {
     const pending = request.current;
     const version = ++pending.version;
-    Promise.all([usuariosService.list(), efectivosService.getEfectivos(), dependenciasService.getDependencias()]).then(([users, personnel, units]) => {
-      if (version === pending.version) { setUsuarios(users); setEfectivos(personnel); setDependencias(units); }
+    Promise.all([usuariosService.list(), dependenciasService.getDependencias()]).then(([users, units]) => {
+      if (version === pending.version) { setUsuarios(users); setDependencias(units); }
     }).catch(err => {
       if (version === pending.version) setError(parseApiError(err).message);
     }).finally(() => {
@@ -87,7 +84,6 @@ export function UsuariosList() {
   const esTaller = rol === 'Taller';
   const alcances = opcionesAlcance(dependencias, yo, target, rol);
   const roles = ROLES.filter(r => r.value !== 'Taller' || target?.rol === 'Taller' || (talleres.length > 0 && !estaLimitado(yo)));
-  const disponibles = efectivos.filter(ef => !usuarios.some(u => u.idEfectivo === ef.idEfectivo));
   const visibles = usuarios.filter(u =>
     `${nombre(u)} ${u.legajo ?? ''} ${nombreRol(u.rol)} ${informaAlcance(u) ? textoAlcance(u) : ''}`.toLocaleLowerCase('es').includes(busqueda.trim().toLocaleLowerCase('es')) &&
     (estado === 'todos' || (estado === 'activos' ? u.activo === true : u.activo === false))
@@ -122,7 +118,7 @@ export function UsuariosList() {
     event.preventDefault();
     if (busy) return;
     setFormError('');
-    if (!target && !disponibles.some(ef => ef.idEfectivo === Number(idEfectivo))) {
+    if (!target && !idEfectivo) {
       setFormError('Seleccioná un efectivo sin cuenta asignada.');
       return;
     }
@@ -191,19 +187,13 @@ export function UsuariosList() {
     </>}
     <dialog ref={formDialog} className="catalog-dialog" aria-labelledby="usuario-title" onCancel={e => { if (busy) e.preventDefault(); else cerrar(); }} onClose={() => { setPassword(''); setConfirmacion(''); }}>
       <h2 id="usuario-title">{target ? 'Editar usuario' : 'Agregar usuario'}</h2>
-      {!target && !disponibles.length ? <>
-        <p>Cada usuario se crea a partir de un efectivo, y todos los efectivos cargados ya tienen cuenta.</p>
-        <p>Primero agregá a la persona en <strong>Personal policial</strong> y después volvé acá para crearle el usuario. Si la cuenta ya existe pero está inactiva, reactivala desde Editar.</p>
-        <div className="catalog-actions">
-          <button className="btn btn-secondary" type="button" onClick={cerrar}>Cerrar</button>
-          <Link className="btn btn-primary" to="/efectivos">Ir a Personal policial</Link>
-        </div>
-      </> : <form onSubmit={guardar}>
+      <form onSubmit={guardar}>
         {target ? <p>{nombre(target)} · Legajo: {target.legajo ?? 'Sin informar'}</p> : <div className="form-group">
           <label className="form-label" htmlFor="usuario-efectivo">Efectivo *</label>
           <SearchSelect id="usuario-efectivo" value={idEfectivo} onChange={setIdEfectivo} required disabled={busy}
             placeholder="Buscá por legajo o apellido…"
-            options={disponibles.map(ef => ({ value: String(ef.idEfectivo), label: `${ef.legajo} — ${ef.apellido}, ${ef.nombres}` }))} />
+            options={[]} buscar={buscarSinUsuario} />
+          <p>Aparecen quienes todavía no tienen cuenta. Si falta alguien, agregalo en <Link to="/efectivos">Personal policial</Link>; si su cuenta está inactiva, reactivala desde Editar.</p>
         </div>}
         <div className="form-group"><label className="form-label" htmlFor="usuario-rol">Rol *</label>
           <select id="usuario-rol" className="form-select" value={rol} onChange={e => cambiarRol(e.target.value)} required aria-describedby="usuario-rol-ayuda" disabled={busy}>{roles.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}</select>
@@ -233,7 +223,7 @@ export function UsuariosList() {
         {target && <label><input type="checkbox" checked={activo} onChange={e => setActivo(e.target.checked)} disabled={busy} /> Activo</label>}
         {formError && <div className="alert alert-error" role="alert">{formError}</div>}
         <div className="catalog-actions"><button className="btn btn-secondary" type="button" disabled={busy} onClick={cerrar}>Cancelar</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button></div>
-      </form>}
+      </form>
     </dialog>
     <dialog ref={bajaDialog} className="catalog-dialog" aria-labelledby="usuario-baja-title" onCancel={e => { if (busy) e.preventDefault(); }}>
       <h2 id="usuario-baja-title">Dar de baja al usuario</h2>

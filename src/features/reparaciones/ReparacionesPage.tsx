@@ -5,7 +5,7 @@ import { PageHeader } from '../../components/common/PageHeader';
 import { SearchSelect } from '../../components/common/SearchSelect';
 import { useAuth } from '../../context/AuthContext';
 import { parseApiError } from '../../services/errorHandler';
-import { useOpcionesTecnico } from './useOpcionesTecnico';
+import { buscarEfectivo } from '../efectivos/opcionesEfectivo';
 import { TECNICA, TALLERES, diasEnTaller, nombreResultado, reparacionesService, situacionFicha, textoDias } from './reparacionesService';
 import type { EquipoEnTaller, FiltrosReparaciones, PaginaReparaciones } from './reparacionesService';
 import '../../components/common/CatalogPage.css';
@@ -54,7 +54,6 @@ function EnTaller() {
   const [tecnico, setTecnico] = useState('');
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState('');
-  const tecnicos = useOpcionesTecnico(!!elegido);
 
   useEffect(() => {
     let vigente = true;
@@ -148,8 +147,8 @@ function EnTaller() {
         <h2 id="abrir-ficha">Abrir ficha · {nombreEquipo(elegido)}</h2>
         <p>{elegido.modelo} · en {elegido.taller}</p>
         <label>Falla informada *<textarea className="form-input" rows={3} maxLength={2000} required value={falla} disabled={busy} onChange={e => setFalla(e.target.value)} />{elegido.observaciones && <small className="reparaciones-observacion">Viene de lo que escribió {elegido.enviadoPor ?? 'quien lo envió'}. La podés corregir.</small>}</label>
-        <label>Técnico<SearchSelect value={tecnico} onChange={setTecnico} disabled={busy || tecnicos.cargando} emptyLabel="Sin asignar" placeholder={tecnicos.cargando ? 'Cargando…' : 'Sin asignar'} options={tecnicos.opciones} /></label>
-        {(dialogError || tecnicos.error) && <p role="alert" className="alert alert-error">{dialogError || tecnicos.error}</p>}
+        <label>Técnico<SearchSelect value={tecnico} onChange={setTecnico} disabled={busy} emptyLabel="Sin asignar" options={[]} buscar={buscarEfectivo} /></label>
+        {dialogError && <p role="alert" className="alert alert-error">{dialogError}</p>}
         <div className="catalog-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => dialog.current?.close()}>Cancelar</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Abriendo…' : 'Abrir ficha'}</button></div>
       </form>}
     </dialog>
