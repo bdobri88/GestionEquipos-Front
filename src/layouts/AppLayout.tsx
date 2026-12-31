@@ -61,6 +61,7 @@ const SECCIONES: SeccionMenu[] = [
       { to: '/usuarios', label: 'Usuarios', roles: ADMINISTRAN },
       { to: '/centros', label: 'Centros de despacho', roles: ADMINISTRAN },
       { to: '/talleres', label: 'Talleres', roles: ADMINISTRAN },
+      { to: '/carga-excel', label: 'Carga desde Excel', roles: ADMINISTRAN },
       { to: '/auditoria', label: 'Auditoría', roles: ADMINISTRAN },
       { to: '/contrasena', label: 'Cambiar contraseña' },
     ],

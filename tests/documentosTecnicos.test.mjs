@@ -11,8 +11,10 @@ function load(path, imports = {}) {
 }
 const calls = [];
 const apiClient = Object.fromEntries(['get', 'post', 'delete'].map(m => [m, async (...args) => { calls.push([m, ...args]); return { data: { success: true, data: 7 } }; }]));
-const { documentosTecnicosService, problemaArchivo, textoTamano, nombreTipo } = load('src/features/documentosTecnicos/documentosTecnicosService.ts', {
-  '../../services/apiClient': { apiClient }, '../../services/apiResponse': load('src/services/apiResponse.ts'),
+const archivos = load('src/services/archivos.ts', { './apiClient': { apiClient } });
+const { textoTamano } = archivos;
+const { documentosTecnicosService, problemaArchivo, nombreTipo } = load('src/features/documentosTecnicos/documentosTecnicosService.ts', {
+  '../../services/apiClient': { apiClient }, '../../services/apiResponse': load('src/services/apiResponse.ts'), '../../services/archivos': archivos,
 });
 
 test('documentos técnicos: se envía como formulario, no como JSON', async () => {

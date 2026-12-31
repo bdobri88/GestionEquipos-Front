@@ -1,5 +1,6 @@
 import { apiClient } from '../../services/apiClient';
 import { unwrapResponse } from '../../services/apiResponse';
+import { ESPERA_ARCHIVO, pedirArchivo, textoTamano } from '../../services/archivos';
 
 export type TipoDocumentoTecnico = 'FICHA_TECNICA' | 'PROCEDIMIENTO';
 export interface DocumentoTecnico {
@@ -18,10 +19,6 @@ export const TIPOS: { value: TipoDocumentoTecnico; label: string }[] = [
 export const nombreTipo = (tipo: string) => TIPOS.find(t => t.value === tipo)?.label ?? tipo;
 
 export const MAXIMO_MB = 20;
-export function textoTamano(bytes: number): string {
-  const mb = bytes / (1024 * 1024);
-  return mb >= 1 ? `${mb.toLocaleString('es-AR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
 /** Null si se puede enviar. La API vuelve a comprobarlo, mirando el contenido. */
 export function problemaArchivo(archivo: { name: string; size: number } | null): string | null {
   if (!archivo) return 'Elegí un archivo PDF.';
@@ -29,9 +26,6 @@ export function problemaArchivo(archivo: { name: string; size: number } | null):
   if (!archivo.size) return 'El archivo está vacío.';
   return archivo.size > MAXIMO_MB * 1024 * 1024 ? `El archivo pesa ${textoTamano(archivo.size)}: no puede superar los ${MAXIMO_MB} MB.` : null;
 }
-
-/** Con una conexión lenta, un archivo grande tarda más que cualquier otro pedido. */
-const ESPERA = 5 * 60 * 1000;
 
 export const documentosTecnicosService = {
   async list(idModelo: number) { return unwrapResponse<DocumentoTecnico[]>((await apiClient.get('/documentostecnicos', { params: { idModelo } })).data); },
@@ -41,17 +35,8 @@ export const documentosTecnicosService = {
     formulario.append('tipo', tipo);
     formulario.append('titulo', titulo);
     formulario.append('archivo', archivo);
-    return unwrapResponse<number>((await apiClient.post('/documentostecnicos', formulario, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: ESPERA })).data);
+    return unwrapResponse<number>((await apiClient.post('/documentostecnicos', formulario, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: ESPERA_ARCHIVO })).data);
   },
-  async archivo(id: number) {
-    try {
-      return (await apiClient.get(`/documentostecnicos/${id}/archivo`, { responseType: 'blob', headers: { Accept: 'application/pdf, application/json' }, timeout: ESPERA })).data as Blob;
-    } catch (err) {
-      // Al pedir un archivo, el mensaje de error también llega como archivo.
-      const respuesta = (err as { response?: { data?: unknown } }).response;
-      if (respuesta?.data instanceof Blob) respuesta.data = await respuesta.data.text().then(t => JSON.parse(t)).catch(() => '');
-      throw err;
-    }
-  },
+  archivo(id: number) { return pedirArchivo(`/documentostecnicos/${id}/archivo`, 'application/pdf'); },
   async quitar(id: number) { unwrapResponse((await apiClient.delete(`/documentostecnicos/${id}`)).data); },
 };

@@ -1,0 +1,10 @@
+.carga-resultado > * + * { margin-top: 1rem; }
+.carga-resultado dt { font-weight: 600; }
+.carga-resultado dd { margin: 0 0 .75rem; overflow-wrap: anywhere; }
+.carga-problemas { max-height: 26rem; overflow: auto; }
+.carga-problemas thead th { position: sticky; top: 0; background: var(--bg-surface, #fff); }
+.carga-problemas td:last-child { min-width: 16rem; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .carga-resultado th, .carga-resultado td { padding: .5rem .35rem; }
+  .carga-problemas td:last-child { min-width: 0; }
+}

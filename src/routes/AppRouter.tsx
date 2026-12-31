@@ -29,6 +29,7 @@ import { PlantillaInstalacionPage } from '../features/instalaciones/PlantillaIns
 import { FichaReparacionPage } from '../features/reparaciones/FichaReparacionPage';
 import { ReparacionesPage } from '../features/reparaciones/ReparacionesPage';
 import { CategoriasBienPage } from '../features/categoriasBien/CategoriasBienPage';
+import { CargaExcelPage } from '../features/cargaExcel/CargaExcelPage';
 import { CentrosPage } from '../features/centros/CentrosPage';
 import { TalleresPage } from '../features/talleres/TalleresPage';
 import { CambiarContrasenaPage } from '../features/auth/components/CambiarContrasenaPage';
@@ -70,6 +71,7 @@ export const AppRouter: React.FC = () => {
         <Route path="/reparaciones/:id" element={<FichaReparacionPage />} />
         <Route path="/centros" element={<RoleRoute allowedRoles={ADMINISTRAN}><CentrosPage /></RoleRoute>} />
         <Route path="/talleres" element={<RoleRoute allowedRoles={ADMINISTRAN}><TalleresPage /></RoleRoute>} />
+        <Route path="/carga-excel" element={<RoleRoute allowedRoles={ADMINISTRAN}><CargaExcelPage /></RoleRoute>} />
         <Route path="/auditoria" element={<RoleRoute allowedRoles={ADMINISTRAN}><AuditoriaPage /></RoleRoute>} />
         <Route path="/modelos-movil" element={<ModelosMovilList />} />
         <Route path="/modelos-movil/:id/plantilla-instalacion" element={<PlantillaInstalacionPage />} />

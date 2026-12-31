@@ -3,8 +3,9 @@ import type { FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../../context/AuthContext';
 import { INSTALAN } from '../../permisos';
+import { guardarArchivo, textoTamano } from '../../services/archivos';
 import { parseApiError } from '../../services/errorHandler';
-import { documentosTecnicosService, MAXIMO_MB, nombreTipo, problemaArchivo, textoTamano, TIPOS } from './documentosTecnicosService';
+import { documentosTecnicosService, MAXIMO_MB, nombreTipo, problemaArchivo, TIPOS } from './documentosTecnicosService';
 import type { DocumentoTecnico, TipoDocumentoTecnico } from './documentosTecnicosService';
 import '../../components/common/CatalogPage.css';
 import '../recibos/components/Recibos.css';
@@ -59,10 +60,7 @@ export function DocumentosTecnicosButton({ idModelo, modelo, admiteCarga = true 
   }
   function descargar(d: DocumentoTecnico) {
     void ejecutar('Descargando…', async () => {
-      const url = URL.createObjectURL(await documentosTecnicosService.archivo(d.idDocumentoTecnico));
-      const enlace = document.createElement('a');
-      enlace.href = url; enlace.download = d.nombreArchivo; enlace.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      guardarArchivo(await documentosTecnicosService.archivo(d.idDocumentoTecnico), d.nombreArchivo);
     });
   }
   function ver(d: DocumentoTecnico) {
